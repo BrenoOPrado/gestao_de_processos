@@ -1,0 +1,519 @@
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { FAB } from 'react-native-paper';
+import { useFocusEffect } from 'expo-router';
+import { Card } from '@/components/ui/Card';
+import { CategoryTag } from '@/components/ui/CategoryTag';
+import { ProcessDistributionModal } from '@/components/process/ProcessDistributionModal';
+import { ProcessFormModal } from '@/components/process/ProcessFormModal';
+import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
+import { colors, categoryColors, spacing } from '@/config/theme';
+import {
+  listProcessesWithProgress,
+  listDemoTeam,
+  buildProcessAssigneeLabel,
+  buildProcessFormFromExisting,
+} from '@/services/processes.service';
+import { countUnassignedActiveSteps } from '@/domain/step-assignees';
+import { isReactiveTemplate, resolveProcessDeadline } from '@/domain/process-instance';
+import { formatDeadline } from '@/domain/date-format';
+import { ProcessFormValues } from '@/domain/process-form';
+import { useCurrentUser, useProcessDistributionStore, useProcessesStore } from '@/stores';
+import { useAsyncData } from '@/hooks/useApi';
+import {
+  CATEGORY_LABELS,
+  RECURRENCE_LABELS,
+  TaskCategory,
+  ProcessScheduleMode,
+  ProcessWithSteps,
+} from '@/types';
+
+type FormMode = 'create' | 'edit';
+
+export default function ProcessesScreen() {
+  const user = useCurrentUser();
+  const version = useProcessesStore((state) => state.version);
+  const syncProcesses = useProcessesStore((state) => state.syncFromMock);
+  const pendingOpenProcessId = useProcessDistributionStore((state) => state.pendingOpenProcessId);
+  const consumePendingOpenProcess = useProcessDistributionStore(
+    (state) => state.consumePendingOpenProcess,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      syncProcesses();
+    }, [syncProcesses]),
+  );
+
+  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: rawProcesses = [] } = useAsyncData(() => listProcessesWithProgress(), [version]);
+
+  const teamById = useMemo(
+    () => Object.fromEntries(team.map((member) => [member.id, member.name])),
+    [team],
+  );
+
+  const processes = useMemo(() => {
+    return rawProcesses.map((process) => {
+      const effectiveDeadline = resolveProcessDeadline(process);
+      const unassignedStepCount = isReactiveTemplate(process)
+        ? 0
+        : countUnassignedActiveSteps(process.steps);
+      return {
+        ...process,
+        hours: process.totalEstimatedHours,
+        assignee: buildProcessAssigneeLabel(process.steps, teamById),
+        deadline: formatDeadline(effectiveDeadline),
+        urgency: process.urgency,
+        progress: process.progressPercentage,
+        unassignedStepCount,
+        scheduleLabel:
+          process.scheduleMode === 'recurring' && process.recurrence
+            ? RECURRENCE_LABELS[process.recurrence]
+            : 'Ocasional',
+      };
+    });
+  }, [rawProcesses, teamById]);
+
+  const [catFilter, setCatFilter] = useState<'all' | TaskCategory>('all');
+  const [scheduleFilter, setScheduleFilter] = useState<'all' | ProcessScheduleMode>('all');
+  const [formVisible, setFormVisible] = useState(false);
+  const [formMode, setFormMode] = useState<FormMode>('create');
+  const [editingProcessId, setEditingProcessId] = useState<string | null>(null);
+  const [formInitialValues, setFormInitialValues] = useState<ProcessFormValues | undefined>();
+  const [activateTemplateId, setActivateTemplateId] = useState<string | null>(null);
+  const [selectedProcessId, setSelectedProcessId] = useState<string | null>(null);
+
+  const openPendingProcess = useCallback(() => {
+    const processId = consumePendingOpenProcess();
+    if (processId) setSelectedProcessId(processId);
+  }, [consumePendingOpenProcess]);
+
+  useFocusEffect(
+    useCallback(() => {
+      openPendingProcess();
+    }, [openPendingProcess]),
+  );
+
+  useEffect(() => {
+    if (pendingOpenProcessId) openPendingProcess();
+  }, [pendingOpenProcessId, openPendingProcess]);
+
+  const selectedProcess = processes.find((process) => process.id === selectedProcessId);
+
+  const filtered = useMemo(
+    () =>
+      processes
+        .filter((process) => (catFilter === 'all' ? true : process.category === catFilter))
+        .filter((process) =>
+          scheduleFilter === 'all' ? true : process.scheduleMode === scheduleFilter,
+        )
+        .sort((a, b) => {
+          const aDormant = isReactiveTemplate(a);
+          const bDormant = isReactiveTemplate(b);
+          if (aDormant !== bDormant) return aDormant ? 1 : -1;
+          return 0;
+        }),
+    [processes, catFilter, scheduleFilter],
+  );
+
+  const [expandedProcessId, setExpandedProcessId] = useState<string | null>(null);
+
+  const toggleExpanded = (processId: string) => {
+    setExpandedProcessId((current) => (current === processId ? null : processId));
+  };
+
+  const activateTemplate = processes.find((process) => process.id === activateTemplateId);
+
+  const openCreateForm = () => {
+    setFormMode('create');
+    setEditingProcessId(null);
+    setFormInitialValues(undefined);
+    setFormVisible(true);
+  };
+
+  const openEditForm = async (processId: string) => {
+    const values = await buildProcessFormFromExisting(processId);
+    if (!values) return;
+    setFormMode('edit');
+    setEditingProcessId(processId);
+    setFormInitialValues(values);
+    setFormVisible(true);
+  };
+
+  const closeForm = () => {
+    setFormVisible(false);
+    setEditingProcessId(null);
+    setFormInitialValues(undefined);
+  };
+
+  const CATEGORY_FILTERS = ['all', 'active', 'reactive', 'preventive'] as const;
+
+  return (
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View>
+          <Text style={styles.title}>Gestão de Processos</Text>
+          <Text style={styles.subtitle}>{processes.length} processos · TechVance · Jul/2026</Text>
+        </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          {CATEGORY_FILTERS.map((filter) => {
+            const active = catFilter === filter;
+            const color = filter === 'all' ? colors.indigo : categoryColors[filter];
+            const label = filter === 'all' ? 'Todas' : CATEGORY_LABELS[filter];
+            return (
+              <Pressable
+                key={filter}
+                onPress={() => setCatFilter(filter)}
+                style={[styles.chip, active && { backgroundColor: color, borderColor: color }]}
+              >
+                <Text style={[styles.chipText, active && { color: colors.white }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          {(
+            [
+              { key: 'all', label: 'Todas frequências' },
+              { key: 'occasional', label: 'Ocasional' },
+              { key: 'recurring', label: 'Frequente' },
+            ] as const
+          ).map((filter) => {
+            const active = scheduleFilter === filter.key;
+            return (
+              <Pressable
+                key={filter.key}
+                onPress={() => setScheduleFilter(filter.key)}
+                style={[styles.chip, active && styles.chipScheduleActive]}
+              >
+                <Text style={[styles.chipText, active && { color: colors.white }]}>{filter.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {filtered.length === 0 && (
+          <Card style={styles.emptyCard}>
+            <MaterialCommunityIcons name="layers-off-outline" size={32} color={colors.muted} />
+            <Text style={styles.emptyTitle}>Nenhum processo encontrado</Text>
+            <Text style={styles.emptyText}>
+              {processes.length === 0
+                ? 'Os dados ainda não foram carregados ou não há processos cadastrados. Toque em + para criar o primeiro.'
+                : 'Nenhum processo corresponde ao filtro selecionado.'}
+            </Text>
+          </Card>
+        )}
+
+        {filtered.map((process) => (
+          <ProcessListItem
+            key={process.id}
+            process={process}
+            expanded={expandedProcessId === process.id}
+            onToggleExpand={() => toggleExpanded(process.id)}
+            onEdit={() => openEditForm(process.id)}
+            onDistribute={() => setSelectedProcessId(process.id)}
+            onActivate={() => setActivateTemplateId(process.id)}
+          />
+        ))}
+      </ScrollView>
+
+      <FAB icon="plus" style={styles.fab} onPress={openCreateForm} color={colors.white} />
+
+      {selectedProcess && !isReactiveTemplate(selectedProcess) && (
+        <ProcessDistributionModal
+          process={selectedProcess}
+          team={team}
+          teamById={teamById}
+          visible={Boolean(selectedProcessId)}
+          onDismiss={() => setSelectedProcessId(null)}
+          onSaved={() => {
+            syncProcesses();
+            setSelectedProcessId(null);
+          }}
+        />
+      )}
+
+      {activateTemplate && user && (
+        <ActivateReactiveModal
+          template={activateTemplate}
+          team={team}
+          userId={user.id}
+          visible={Boolean(activateTemplateId)}
+          onDismiss={() => setActivateTemplateId(null)}
+          onActivated={(instanceId) => {
+            syncProcesses();
+            setActivateTemplateId(null);
+            setSelectedProcessId(instanceId);
+          }}
+        />
+      )}
+
+      {formVisible && user && (
+        <ProcessFormModal
+          visible={formVisible}
+          mode={formMode}
+          processId={editingProcessId ?? undefined}
+          initialValues={formInitialValues}
+          team={team}
+          organizationId={user.organizationId}
+          managerId={user.id}
+          onDismiss={closeForm}
+          onSaved={(processId) => {
+            syncProcesses();
+            if (formMode === 'create') {
+              setSelectedProcessId(processId);
+            }
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+type ProcessListItemData = ProcessWithSteps & {
+  hours: number;
+  assignee: string;
+  deadline: string;
+  urgency: number;
+  progress: number;
+  unassignedStepCount: number;
+  scheduleLabel: string;
+};
+
+interface ProcessListItemProps {
+  process: ProcessListItemData;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onEdit: () => void;
+  onDistribute: () => void;
+  onActivate: () => void;
+}
+
+function ProcessListItem({
+  process,
+  expanded,
+  onToggleExpand,
+  onEdit,
+  onDistribute,
+  onActivate,
+}: ProcessListItemProps) {
+  const dormant = isReactiveTemplate(process);
+  const categoryColor = categoryColors[process.category];
+
+  return (
+    <Card
+      style={[
+        expanded ? styles.processCard : styles.processCardCollapsed,
+        process.unassignedStepCount > 0 && styles.processCardUnassigned,
+        dormant && styles.processCardDormant,
+      ]}
+    >
+      <Pressable onPress={onToggleExpand} style={styles.collapsedRow}>
+        <Text style={styles.processTitle} numberOfLines={expanded ? 3 : 1}>
+          {process.title}
+        </Text>
+        <CategoryTag category={process.category} />
+        <Text style={[styles.progressValueCompact, { color: categoryColor }]}>
+          {process.progress}%
+        </Text>
+        <MaterialCommunityIcons
+          name={expanded ? 'chevron-up' : 'chevron-down'}
+          size={18}
+          color={colors.muted}
+        />
+      </Pressable>
+
+      <View style={styles.progressTrackCompact}>
+        <View
+          style={[
+            styles.progressFill,
+            { width: `${process.progress}%`, backgroundColor: categoryColor },
+          ]}
+        />
+      </View>
+
+      {expanded && (
+        <View style={styles.expandedBody}>
+          {dormant && (
+            <View style={styles.dormantBanner}>
+              <MaterialCommunityIcons name="sleep" size={14} color={colors.indigo} />
+              <Text style={styles.dormantBannerText}>Modelo reativo — aguardando ativação</Text>
+            </View>
+          )}
+          {process.unassignedStepCount > 0 && (
+            <View style={styles.unassignedBanner}>
+              <MaterialCommunityIcons name="account-off-outline" size={14} color={colors.red} />
+              <Text style={styles.unassignedBannerText}>
+                {process.unassignedStepCount === 1
+                  ? '1 etapa sem responsável'
+                  : `${process.unassignedStepCount} etapas sem responsável`}
+              </Text>
+            </View>
+          )}
+
+          {process.instanceDescription ? (
+            <Text style={styles.instanceDesc}>{process.instanceDescription}</Text>
+          ) : null}
+
+          <Text style={styles.assignee}>
+            <MaterialCommunityIcons name="account-group-outline" size={11} /> {process.assignee}
+          </Text>
+
+          <View style={styles.meta}>
+            <Text style={styles.metaText}>
+              <MaterialCommunityIcons name="clock-outline" size={10} /> {process.hours}h est.
+            </Text>
+            <Text style={styles.metaText}>
+              {process.steps.length} etapa{process.steps.length === 1 ? '' : 's'}
+            </Text>
+            <Text style={styles.metaText}>{process.scheduleLabel}</Text>
+            <Text style={styles.metaText}>até {process.deadline}</Text>
+            <Text style={[styles.metaText, process.urgency >= 100 && { color: colors.red }]}>
+              {process.deadline === 'Sem prazo'
+                ? 'Sem urgência'
+                : `Urgência ${Math.round(process.urgency)}%`}
+            </Text>
+          </View>
+
+          <View style={styles.expandedActions}>
+            <Pressable onPress={onEdit} style={styles.secondaryAction}>
+              <MaterialCommunityIcons name="pencil-outline" size={14} color={colors.indigo} />
+              <Text style={styles.secondaryActionText}>Editar</Text>
+            </Pressable>
+            {dormant ? (
+              <Pressable onPress={onActivate} style={styles.activateButton}>
+                <MaterialCommunityIcons name="flash" size={14} color={colors.white} />
+                <Text style={styles.activateButtonText}>Ativar processo</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={onDistribute} style={styles.primaryAction}>
+                <MaterialCommunityIcons name="account-switch" size={14} color={colors.white} />
+                <Text style={styles.primaryActionText}>Distribuir etapas</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 100 },
+  title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
+  subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
+  filters: { gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.midGray,
+    backgroundColor: colors.lightGray,
+  },
+  chipText: { fontSize: 11, fontWeight: '600', color: colors.darkGray },
+  chipScheduleActive: { backgroundColor: colors.indigo, borderColor: colors.indigo },
+  processCard: { gap: 8, paddingVertical: 12 },
+  processCardCollapsed: { gap: 6, paddingVertical: 10, paddingHorizontal: 12 },
+  collapsedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  progressValueCompact: { fontSize: 11, fontWeight: '700', minWidth: 32, textAlign: 'right' },
+  progressTrackCompact: {
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: colors.lightGray,
+    overflow: 'hidden',
+    marginTop: 2,
+  },
+  expandedBody: { gap: 8, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.midGray },
+  expandedActions: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  secondaryAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.indigo,
+    backgroundColor: `${colors.indigo}08`,
+  },
+  secondaryActionText: { fontSize: 12, fontWeight: '600', color: colors.indigo },
+  primaryAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: colors.indigo,
+  },
+  primaryActionText: { fontSize: 12, fontWeight: '700', color: colors.white },
+  processCardUnassigned: {
+    borderColor: `${colors.red}66`,
+    borderWidth: 1.5,
+    backgroundColor: `${colors.red}06`,
+  },
+  processCardDormant: {
+    borderColor: `${colors.indigo}44`,
+    backgroundColor: `${colors.indigo}06`,
+  },
+  dormantBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: `${colors.indigo}12`,
+  },
+  dormantBannerText: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.indigo },
+  instanceDesc: { fontSize: 10, color: colors.muted, marginTop: 2 },
+  activateButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: colors.indigo,
+  },
+  activateButtonText: { fontSize: 12, fontWeight: '700', color: colors.white },
+  unassignedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: `${colors.red}12`,
+  },
+  unassignedBannerText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.red,
+  },
+  processTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.nearBlack },
+  assignee: { fontSize: 11, color: colors.darkGray },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  metaText: { fontSize: 11, color: colors.muted },
+  progressValue: { fontSize: 11, fontWeight: '600' },
+  progressTrack: { height: 6, borderRadius: 999, backgroundColor: colors.lightGray, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 999 },
+  emptyCard: { alignItems: 'center', gap: 8, paddingVertical: 24 },
+  emptyTitle: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
+  emptyText: { fontSize: 12, color: colors.muted, textAlign: 'center', lineHeight: 18 },
+  fab: { position: 'absolute', right: 16, bottom: 16, backgroundColor: colors.indigo },
+});

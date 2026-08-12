@@ -1,22 +1,21 @@
 {
-  "name": "ascendra",
+  "name": "ascendra-monorepo",
   "version": "1.0.0",
-  "main": "index.ts",
-  "dependencies": {
-    "expo": "~56.0.12",
-    "expo-status-bar": "~56.0.4",
-    "react": "19.2.3",
-    "react-native": "0.85.3"
-  },
-  "devDependencies": {
-    "@types/react": "~19.2.2",
-    "typescript": "~6.0.3"
-  },
+  "private": true,
+  "workspaces": [
+    "shared",
+    "backend",
+    "mobile"
+  ],
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
-  },
-  "private": true
+    "mobile": "npm --workspace @ascendra/mobile run start",
+    "android": "npm --workspace @ascendra/mobile run android",
+    "ios": "npm --workspace @ascendra/mobile run ios",
+    "web": "npm --workspace @ascendra/mobile run web",
+    "backend": "npm --workspace @ascendra/backend run dev",
+    "backend:build": "npm --workspace @ascendra/backend run build",
+    "backend:start": "npm --workspace @ascendra/backend run start",
+    "typecheck:shared": "npm --workspace @ascendra/shared run typecheck",
+    "typecheck:backend": "npm --workspace @ascendra/backend run typecheck"
+  }
 }

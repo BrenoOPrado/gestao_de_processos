@@ -1,0 +1,317 @@
+export type UserRole = 'manager' | 'employee';
+
+export type TaskCategory = 'active' | 'reactive' | 'preventive';
+
+export type ProcessStatus = 'draft' | 'pending' | 'approved' | 'in_progress' | 'completed' | 'cancelled';
+
+export type StepStatus =
+  | 'pending'
+  | 'assigned'
+  | 'in_progress'
+  | 'completed'
+  | 'completed_with_caveat'
+  | 'blocked';
+
+/** @deprecated Use ProcessScheduleMode + ProcessRecurrence on Process */
+export type TaskFrequency = 'frequent' | 'occasional';
+
+export type ProcessScheduleMode = 'occasional' | 'recurring';
+
+export type ProcessRecurrence =
+  | 'daily'
+  | 'weekly'
+  | 'monthly'
+  | 'bimonthly'
+  | 'quarterly'
+  | 'semiannual'
+  | 'annual';
+
+export type ProcessActivationStatus = 'dormant' | 'active' | 'completed';
+
+export type DeadlineRelativeUnit = 'days' | 'months';
+
+export type NotificationType =
+  | 'conflict'
+  | 'overload'
+  | 'success'
+  | 'info'
+  | 'validation'
+  | 'step_issue';
+
+export type CapacityStatus = 'available' | 'warning' | 'blocked';
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  organizationId: string;
+  jobTitle?: string;
+  maxCapacityHours: number;
+  currentLoadHours: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Process {
+  id: string;
+  organizationId: string;
+  title: string;
+  description?: string;
+  category: TaskCategory;
+  scheduleMode: ProcessScheduleMode;
+  /** Intervalo quando scheduleMode = recurring */
+  recurrence?: ProcessRecurrence;
+  status: ProcessStatus;
+  managerId: string;
+  /** Prazo absoluto (DD-MM-AAAA). Opcional para reativo/preventivo. */
+  deadline?: string;
+  /** Prazo relativo opcional (ex.: 30 dias após ativação/início). */
+  deadlineRelativeValue?: number;
+  deadlineRelativeUnit?: DeadlineRelativeUnit;
+  /**
+   * Urgência do processo (%). Zero quando não há prazo definido.
+   */
+  urgency: number;
+  totalEstimatedHours: number;
+  activationStatus: ProcessActivationStatus;
+  /** Modelo reativo aguardando ativação. */
+  isReactiveTemplate?: boolean;
+  /** Colaboradores autorizados pelo gestor a ativar o modelo reativo. */
+  activatorIds?: string[];
+  /** Instância gerada a partir de um modelo reativo. */
+  templateId?: string;
+  /** Descrição da ocorrência (mín. 50 caracteres) em instâncias reativas. */
+  instanceDescription?: string;
+  activatedAt?: string;
+  startedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Step {
+  id: string;
+  processId: string;
+  title: string;
+  description?: string;
+  estimatedHours: number;
+  deadline?: string;
+  weight: number;
+  status: StepStatus;
+  assigneeId?: string;
+  assigneeIds?: string[];
+  dependsOn: string[];
+  actualHours?: number;
+  completedAt?: string;
+  completedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type InheritedProblemStatus = 'pending' | 'confirmed' | 'rejected';
+
+export interface InheritedProblemClaim {
+  id: string;
+  processId: string;
+  stepId: string;
+  reporterId: string;
+  attributedStepId: string;
+  description: string;
+  status: InheritedProblemStatus;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  managerNote?: string;
+  createdAt: string;
+}
+
+export type StepImpactCause = 'neutral' | 'positive' | 'negative';
+
+export interface StepCauseAttribution {
+  stepId: string;
+  impact: StepImpactCause;
+  comment?: string;
+}
+
+export interface DerivedStepScore {
+  stepId: string;
+  assigneeIds: string[];
+  score: number;
+  impact: StepImpactCause;
+  timeFactor: number;
+  weightHours: number;
+  comment?: string;
+}
+
+export interface ActivityFeedback {
+  id: string;
+  processId: string;
+  managerId: string;
+  category: TaskCategory;
+  overallScore: number;
+  attributions: StepCauseAttribution[];
+  derivedStepScores: DerivedStepScore[];
+  optionalNotes?: string;
+  createdAt: string;
+}
+
+/** Constantes de calibração da distribuição de notas (escala 0–10). */
+export const FEEDBACK_BONUS_FACTOR = 3;
+export const FEEDBACK_PENALTY_FACTOR = 3;
+export const FEEDBACK_SCORE_MIN = 0;
+export const FEEDBACK_SCORE_MAX = 10;
+
+export interface Assignment {
+  id: string;
+  stepId: string;
+  processId: string;
+  assigneeId: string;
+  assignedBy: string;
+  startedAt?: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskPerformance {
+  id: string;
+  assignmentId: string;
+  userId: string;
+  category: TaskCategory;
+  estimatedHours: number;
+  actualHours: number;
+  efficiency: number;
+  completedAt: string;
+}
+
+export interface EfficiencyProfile {
+  userId: string;
+  activeEfficiency: number;
+  reactiveEfficiency: number;
+  preventiveEfficiency: number;
+  totalCompletedTasks: number;
+  isAvailable: boolean;
+  tasksRemaining: number;
+  periodStart: string;
+  periodEnd: string;
+  updatedAt: string;
+}
+
+export interface MonthlyHistory {
+  id: string;
+  userId: string;
+  month: string;
+  completedSteps: string[];
+  efficiencyProfile: EfficiencyProfile;
+  assignmentsCount: number;
+  createdAt: string;
+}
+
+export interface ManagerEvaluation {
+  id: string;
+  managerId: string;
+  employeeId: string;
+  month: string;
+  criteria: EvaluationCriterion[];
+  averageScore: number;
+  createdAt: string;
+}
+
+export interface EvaluationCriterion {
+  name: string;
+  score: number;
+}
+
+export interface ConflictNotification {
+  id: string;
+  entityType: 'process' | 'step' | 'assignment' | 'user';
+  entityId: string;
+  involvedUserIds: string[];
+  detectedAt: string;
+  resolved: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+  metadata?: Record<string, string>;
+}
+
+export interface Comment {
+  id: string;
+  processId: string;
+  authorId: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface Feedback {
+  id: string;
+  userId: string;
+  processId?: string;
+  content: string;
+  type: 'difficulty' | 'suggestion';
+  createdAt: string;
+}
+
+/** Registro de processo/etapa concluída por um indivíduo, agrupável por categoria. */
+export interface IndividualProcessRecord {
+  id: string;
+  userId: string;
+  processId: string;
+  stepId: string;
+  category: TaskCategory;
+  title: string;
+  estimatedHours: number;
+  actualHours: number;
+  /** Avaliação de 0 a 10 referente à realização desta etapa/processo. */
+  evaluationScore: number;
+  completedAt: string;
+  /** Rastreabilidade do feedback derivado (Seção 8). */
+  feedbackImpact?: StepImpactCause;
+  feedbackComment?: string;
+  feedbackTimeFactor?: number;
+  feedbackId?: string;
+}
+
+export type IndividualRecordsByCategory = Record<TaskCategory, IndividualProcessRecord[]>;
+
+export interface Organization {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+/** Processo com etapas embutidas para leitura conveniente. */
+export interface ProcessWithSteps extends Process {
+  steps: Step[];
+  /** Progresso calculado: etapas concluídas / total de etapas (0–100). */
+  progressPercentage: number;
+}
+
+export const CATEGORY_LABELS: Record<TaskCategory, string> = {
+  active: 'Ativa',
+  reactive: 'Reativa',
+  preventive: 'Preventiva',
+};
+
+export const RECURRENCE_LABELS: Record<ProcessRecurrence, string> = {
+  daily: 'Diário',
+  weekly: 'Semanal',
+  monthly: 'Mensal',
+  bimonthly: 'Bimestral',
+  quarterly: 'Trimestral',
+  semiannual: 'Semestral',
+  annual: 'Anual',
+};
+
+export const REACTIVE_INSTANCE_MIN_DESCRIPTION = 50;
+
+export const MIN_TASKS_FOR_PROFILE = 10;
+export const OVERLOAD_WARNING_THRESHOLD = 75;
+export const OVERLOAD_BLOCK_THRESHOLD = 95;
+export const CONFLICT_DETECTION_WINDOW_MS = 60_000;
+export const WEEKLY_WORK_HOURS = 40;

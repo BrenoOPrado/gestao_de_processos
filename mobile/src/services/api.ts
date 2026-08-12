@@ -1,0 +1,251 @@
+import { API_BASE_URL, API_TIMEOUT_MS } from '@/config/api';
+import type {
+  ActivityFeedback,
+  AppNotification,
+  IndividualProcessRecord,
+  InheritedProblemClaim,
+  Process,
+  ProcessFormValues,
+  ProcessWithSteps,
+  StepCauseAttribution,
+  StepLabelInfo,
+  Step,
+  StepDistributionNode,
+  TaskCategory,
+  User,
+} from '@ascendra/shared';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+type Query = Record<string, string | number | boolean | undefined>;
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: unknown;
+  query?: Query;
+}
+
+function buildUrl(path: string, query?: Query): string {
+  const base = `${API_BASE_URL}${path}`;
+  if (!query) return base;
+
+  const params = Object.entries(query)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+
+  if (params.length === 0) return base;
+  return `${base}${base.includes('?') ? '&' : '?'}${params.join('&')}`;
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(buildUrl(path, options.query), {
+      method: options.method ?? 'GET',
+      headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : undefined;
+
+    if (!response.ok) {
+      const message =
+        (data && typeof data === 'object' && 'error' in data && String(data.error)) ||
+        `Falha na requisição (${response.status}).`;
+      throw new ApiError(response.status, message);
+    }
+
+    return data as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new ApiError(408, 'Tempo de conexão esgotado. Verifique se a API está no ar.');
+    }
+    throw new ApiError(0, 'Não foi possível conectar à API. Verifique a URL e a rede.');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tipos auxiliares de resposta
+// ---------------------------------------------------------------------------
+
+export interface AuthResult {
+  user: User;
+}
+
+export interface UserWorkloadSummary {
+  processId: string;
+  processTitle: string;
+  estimatedHours: number;
+  weightedHours: number;
+  urgency: number;
+  stepCount: number;
+}
+
+export interface UserWorkloadStepDetail {
+  stepId: string;
+  title: string;
+  status: Step['status'];
+  estimatedHours: number;
+  hoursShare: number;
+  weightedHours: number;
+  assigneeCount: number;
+}
+
+export interface UserWorkloadProcessDetail {
+  processId: string;
+  processTitle: string;
+  urgency: number;
+  steps: UserWorkloadStepDetail[];
+  totalWeightedHours: number;
+}
+
+export interface ProcessDetailForUser {
+  process: ProcessWithSteps;
+  labels: Record<string, StepLabelInfo>;
+  userStepIds: string[];
+}
+
+export interface FeedbackContext {
+  process: ProcessWithSteps;
+  inheritedProblems: InheritedProblemClaim[];
+  existingFeedback?: ActivityFeedback;
+  steps: Array<{
+    stepId: string;
+    title: string;
+    estimatedHours: number;
+    actualHours?: number;
+    assigneeIds: string[];
+    assigneeNames: string;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// Cliente da API — espelha as rotas do back-end (@ascendra/backend)
+// ---------------------------------------------------------------------------
+
+export const api = {
+  auth: {
+    login: (email: string, password: string) =>
+      request<AuthResult>('/auth/login', { method: 'POST', body: { email, password } }),
+    demo: (role: 'manager' | 'employee' = 'manager') =>
+      request<AuthResult>('/auth/demo', { method: 'POST', body: { role } }),
+    getUser: (id: string) => request<{ user: User }>(`/auth/users/${id}`),
+  },
+
+  processes: {
+    list: () => request<ProcessWithSteps[]>('/processes'),
+    get: (id: string) => request<ProcessWithSteps>(`/processes/${id}`),
+    create: (form: ProcessFormValues, organizationId: string, managerId: string) =>
+      request<Process>('/processes', {
+        method: 'POST',
+        body: { form, organizationId, managerId },
+      }),
+    update: (id: string, form: ProcessFormValues, organizationId: string, managerId: string) =>
+      request<Process>(`/processes/${id}`, {
+        method: 'PUT',
+        body: { form, organizationId, managerId },
+      }),
+    activateReactive: (input: {
+      templateId: string;
+      title: string;
+      instanceDescription: string;
+      deadline?: string;
+      assigneeIds?: string[];
+      userId: string;
+    }) => request<Process>('/processes/activate-reactive', { method: 'POST', body: input }),
+    distribution: (id: string) =>
+      request<StepDistributionNode[]>(`/processes/${id}/distribution`),
+    validateDistribution: (id: string) =>
+      request<{ valid: boolean; issues: Array<{ stepId: string; type: string; message: string }> }>(
+        `/processes/${id}/distribution/validation`,
+      ),
+    applyDistribution: (id: string, assignees: Record<string, string[]>) =>
+      request<ProcessWithSteps>(`/processes/${id}/distribution`, {
+        method: 'PUT',
+        body: { assignees },
+      }),
+    previousSteps: (stepId: string) => request<Step[]>(`/steps/${stepId}/previous`),
+    completeStep: (
+      stepId: string,
+      input: {
+        userId: string;
+        actualHours: number;
+        inheritedProblem?: { attributedStepId: string; description: string };
+      },
+    ) => request<ProcessWithSteps>(`/steps/${stepId}/complete`, { method: 'POST', body: input }),
+  },
+
+  team: {
+    list: () => request<User[]>('/team'),
+    available: (exclude?: string, threshold?: number) =>
+      request<User[]>('/team/available', { query: { exclude, threshold } }),
+    relatedProcesses: (userId: string) =>
+      request<ProcessWithSteps[]>(`/users/${userId}/related-processes`),
+    reactiveTemplates: (userId: string) =>
+      request<ProcessWithSteps[]>(`/users/${userId}/reactive-templates`),
+    processDetail: (userId: string, processId: string) =>
+      request<ProcessDetailForUser>(`/users/${userId}/processes/${processId}/detail`),
+    activeSteps: (userId: string) => request<Step[]>(`/users/${userId}/active-steps`),
+    workload: (userId: string) => request<UserWorkloadSummary[]>(`/users/${userId}/workload`),
+    workloadDetail: (userId: string) =>
+      request<UserWorkloadProcessDetail[]>(`/users/${userId}/workload/detail`),
+    efficiency: (userId: string) =>
+      request<Record<TaskCategory, number>>(`/users/${userId}/efficiency`),
+    individualRecords: (userId: string) =>
+      request<IndividualProcessRecord[]>(`/users/${userId}/individual-records`),
+  },
+
+  feedback: {
+    pendingInherited: () => request<InheritedProblemClaim[]>('/inherited-problems/pending'),
+    inheritedForProcess: (processId: string) =>
+      request<InheritedProblemClaim[]>(`/processes/${processId}/inherited-problems`),
+    resolveInherited: (
+      claimId: string,
+      input: { managerId: string; decision: 'confirmed' | 'rejected'; managerNote?: string },
+    ) =>
+      request<InheritedProblemClaim>(`/inherited-problems/${claimId}/resolve`, {
+        method: 'POST',
+        body: input,
+      }),
+    pendingFeedback: (managerId: string) =>
+      request<ProcessWithSteps[]>(`/managers/${managerId}/pending-feedback`),
+    context: (processId: string) =>
+      request<FeedbackContext>(`/processes/${processId}/feedback-context`),
+    feedbacks: (processId: string) =>
+      request<ActivityFeedback[]>(`/processes/${processId}/feedbacks`),
+    submit: (
+      processId: string,
+      input: {
+        managerId: string;
+        overallScore: number;
+        attributions: StepCauseAttribution[];
+        optionalNotes?: string;
+      },
+    ) => request<ActivityFeedback>(`/processes/${processId}/feedback`, { method: 'POST', body: input }),
+    audit: (userId: string) =>
+      request<IndividualProcessRecord[]>(`/users/${userId}/feedback-audit`),
+  },
+
+  notifications: {
+    list: () => request<AppNotification[]>('/notifications'),
+    markAllRead: () => request<AppNotification[]>('/notifications/read-all', { method: 'POST' }),
+    dismiss: (id: string) => request<AppNotification[]>(`/notifications/${id}`, { method: 'DELETE' }),
+  },
+};
+
+export type AscendraApi = typeof api;

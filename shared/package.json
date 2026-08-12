@@ -1,0 +1,19 @@
+{
+  "name": "@ascendra/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tipos canônicos e regras de domínio puras compartilhadas entre o back-end (API) e o app mobile.",
+  "type": "commonjs",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~5.4.5"
+  }
+}

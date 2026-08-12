@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "lib": ["ES2020"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "outDir": "dist",
+    "baseUrl": ".",
+    "paths": {
+      "@ascendra/shared": ["../shared/src/index.ts"],
+      "@ascendra/shared/*": ["../shared/src/*"],
+      "@/types": ["../shared/src/types.ts"],
+      "@/domain/*": ["../shared/src/domain/*"],
+      "@mock": ["../mock/index.ts"],
+      "@mock/*": ["../mock/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "../mock/**/*.ts", "../shared/src/**/*.ts"]
+}

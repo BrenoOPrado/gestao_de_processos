@@ -1,0 +1,614 @@
+import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance } from '@/types';
+import {
+  calculateProcessEstimatedHours,
+  calculateProcessProgress,
+  calculateProcessUrgency,
+  calculateUserLoadHours,
+  calculateWeightedStepHours,
+  calculateStepWeight,
+} from '@/domain/workload-engine';
+import {
+  IndividualProcessRecord,
+  IndividualRecordsByCategory,
+  MockDatabase,
+  MockUser,
+  ProcessWithSteps,
+} from './types';
+import { MOCK_ORGANIZATION } from './data/organization.mock';
+import { MOCK_USERS } from './data/users.mock';
+import { MOCK_PROCESSES } from './data/processes.mock';
+import { MOCK_STEPS } from './data/steps.mock';
+import { MOCK_ASSIGNMENTS } from './data/assignments.mock';
+import { MOCK_INDIVIDUAL_RECORDS } from './data/individual-records.mock';
+import { MOCK_TASK_PERFORMANCES } from './data/task-performances.mock';
+import { MOCK_MANAGER_EVALUATIONS } from './data/manager-evaluations.mock';
+import { MOCK_MONTHLY_HISTORY } from './data/monthly-history.mock';
+import { MOCK_COMMENTS } from './data/comments.mock';
+import { MOCK_FEEDBACKS } from './data/feedbacks.mock';
+import { MOCK_CONFLICT_NOTIFICATIONS } from './data/conflict-notifications.mock';
+import { MOCK_NOTIFICATIONS } from './data/notifications.mock';
+import { MOCK_INHERITED_PROBLEMS } from './data/inherited-problems.mock';
+import { MOCK_ACTIVITY_FEEDBACKS } from './data/activity-feedbacks.mock';
+import { resolveProcessDeadline, isProcessInWorkload } from '@/domain/process-instance';
+import {
+  computeNormalizedEfficiency,
+  computeWeightedEfficiency,
+} from '@/domain/feedback-engine';
+
+export interface UserProcessLoad {
+  processId: string;
+  processTitle: string;
+  /** Horas brutas das etapas ativas. */
+  estimatedHours: number;
+  /** Horas efetivas após ponderar pela urgência do processo. */
+  weightedHours: number;
+  urgency: number;
+  stepCount: number;
+}
+
+function hydrateProcesses(steps: Step[]): Process[] {
+  const referenceDate = new Date('2026-06-30');
+
+  return MOCK_PROCESSES.map((process) => {
+    const processSteps = steps.filter((s) => s.processId === process.id);
+    const totalEstimatedHours = calculateProcessEstimatedHours(processSteps);
+    const effectiveDeadline = resolveProcessDeadline(process, referenceDate);
+    const urgency = isProcessInWorkload(process)
+      ? calculateProcessUrgency({
+          deadline: effectiveDeadline,
+          steps: processSteps,
+          referenceDate,
+        })
+      : 0;
+
+    return {
+      ...process,
+      urgency,
+      totalEstimatedHours,
+    };
+  });
+}
+
+function hydrateUsers(steps: Step[], processUrgencyById: Record<string, number>): MockUser[] {
+  return MOCK_USERS.map((user) => ({
+    ...user,
+    maxCapacityHours: WEEKLY_WORK_HOURS,
+    currentLoadHours: calculateUserLoadHours(steps, user.id, processUrgencyById),
+  }));
+}
+
+function buildProcessWithSteps(process: Process, steps: Step[]): ProcessWithSteps {
+  const processSteps = steps.filter((s) => s.processId === process.id);
+  const progressPercentage = calculateProcessProgress(processSteps);
+
+  return { ...process, steps: processSteps, progressPercentage };
+}
+
+const HYDRATED_PROCESSES = hydrateProcesses(MOCK_STEPS);
+const PROCESS_URGENCY_MAP = Object.fromEntries(
+  HYDRATED_PROCESSES.map((process) => [process.id, process.urgency]),
+);
+const HYDRATED_USERS = hydrateUsers(MOCK_STEPS, PROCESS_URGENCY_MAP);
+
+/** Banco de dados mock completo — espelha as coleções do Firestore. */
+export const MOCK_DATABASE: MockDatabase = {
+  organization: MOCK_ORGANIZATION,
+  users: HYDRATED_USERS,
+  processes: HYDRATED_PROCESSES,
+  steps: MOCK_STEPS,
+  assignments: MOCK_ASSIGNMENTS,
+  individualRecords: MOCK_INDIVIDUAL_RECORDS,
+  taskPerformances: MOCK_TASK_PERFORMANCES,
+  managerEvaluations: MOCK_MANAGER_EVALUATIONS,
+  monthlyHistory: MOCK_MONTHLY_HISTORY,
+  comments: MOCK_COMMENTS,
+  feedbacks: MOCK_FEEDBACKS,
+  conflictNotifications: MOCK_CONFLICT_NOTIFICATIONS,
+  notifications: MOCK_NOTIFICATIONS,
+  inheritedProblems: [...MOCK_INHERITED_PROBLEMS],
+  activityFeedbacks: [...MOCK_ACTIVITY_FEEDBACKS],
+};
+
+// ─── Consultas (simulam repositório / API) ───────────────────────────────────
+
+export function getMockUsers(): MockUser[] {
+  return MOCK_DATABASE.users;
+}
+
+export function getMockEmployees(): MockUser[] {
+  return MOCK_DATABASE.users.filter((u) => u.role === 'employee');
+}
+
+export function getMockUserById(id: string): MockUser | undefined {
+  return MOCK_DATABASE.users.find((u) => u.id === id);
+}
+
+export function getMockUserByCredentials(
+  email: string,
+  password: string,
+): MockUser | undefined {
+  return MOCK_DATABASE.users.find(
+    (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password,
+  );
+}
+
+export function getMockProcesses(): Process[] {
+  ensureMockDatabaseSeeded();
+  return MOCK_DATABASE.processes;
+}
+
+export function getMockProcessById(id: string): Process | undefined {
+  return MOCK_DATABASE.processes.find((p) => p.id === id);
+}
+
+export function getMockProcessWithSteps(processId: string): ProcessWithSteps | undefined {
+  const process = getMockProcessById(processId);
+  return process ? buildProcessWithSteps(process, MOCK_DATABASE.steps) : undefined;
+}
+
+export function getAllMockProcessesWithSteps(): ProcessWithSteps[] {
+  return MOCK_DATABASE.processes.map((process) =>
+    buildProcessWithSteps(process, MOCK_DATABASE.steps),
+  );
+}
+
+export function getMockSteps(processId?: string): Step[] {
+  return processId
+    ? MOCK_DATABASE.steps.filter((s) => s.processId === processId)
+    : MOCK_DATABASE.steps;
+}
+
+export function getMockStepsByAssignee(userId: string): Step[] {
+  return MOCK_DATABASE.steps.filter((s) => {
+    const ids = s.assigneeIds?.length ? s.assigneeIds : s.assigneeId ? [s.assigneeId] : [];
+    return ids.includes(userId);
+  });
+}
+
+export function getMockActiveStepsByAssignee(userId: string): Step[] {
+  return getMockStepsByAssignee(userId).filter(
+    (s) =>
+      s.status !== 'completed' &&
+      s.status !== 'completed_with_caveat' &&
+      s.status !== 'blocked',
+  );
+}
+
+/** Horas de carga agrupadas por processo atribuído ao colaborador. */
+export function getMockUserWorkloadByProcess(userId: string): UserProcessLoad[] {
+  const activeSteps = getMockActiveStepsByAssignee(userId);
+  const grouped = new Map<string, { hours: number; count: number }>();
+
+  activeSteps.forEach((step) => {
+    const current = grouped.get(step.processId) ?? { hours: 0, count: 0 };
+    grouped.set(step.processId, {
+      hours: current.hours + step.estimatedHours,
+      count: current.count + 1,
+    });
+  });
+
+  return Array.from(grouped.entries()).map(([processId, data]) => {
+    const process = getMockProcessById(processId);
+    const urgency = process?.urgency ?? 100;
+
+    return {
+      processId,
+      processTitle: process?.title ?? processId,
+      estimatedHours: Number(data.hours.toFixed(2)),
+      weightedHours: calculateWeightedStepHours(data.hours, urgency),
+      urgency,
+      stepCount: data.count,
+    };
+  });
+}
+
+export function getMockIndividualRecords(userId: string): IndividualProcessRecord[] {
+  return MOCK_DATABASE.individualRecords.filter((r) => r.userId === userId);
+}
+
+export function getMockFeedbackAuditRecords(userId: string): IndividualProcessRecord[] {
+  return MOCK_DATABASE.individualRecords
+    .filter((record) => record.userId === userId && record.feedbackId)
+    .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+}
+
+export function getMockIndividualRecordsByCategory(
+  userId: string,
+): IndividualRecordsByCategory {
+  const records = getMockIndividualRecords(userId);
+  return {
+    active: records.filter((r) => r.category === 'active'),
+    reactive: records.filter((r) => r.category === 'reactive'),
+    preventive: records.filter((r) => r.category === 'preventive'),
+  };
+}
+
+export function getMockAverageEvaluationByCategory(
+  userId: string,
+): Record<TaskCategory, number> {
+  const byCategory = getMockIndividualRecordsByCategory(userId);
+  const average = (items: IndividualProcessRecord[]) =>
+    items.length === 0
+      ? 0
+      : Number(
+          (items.reduce((sum, r) => sum + r.evaluationScore, 0) / items.length).toFixed(1),
+        );
+
+  return {
+    active: average(byCategory.active),
+    reactive: average(byCategory.reactive),
+    preventive: average(byCategory.preventive),
+  };
+}
+
+export function getMockEfficiencyByCategory(userId: string): Record<TaskCategory, number> {
+  return computeUserEfficiencyByCategory(userId);
+}
+
+function computeUserEfficiencyByCategory(userId: string): Record<TaskCategory, number> {
+  const records = MOCK_DATABASE.individualRecords.filter((record) => record.userId === userId);
+  const categoryAvgWeight = (category: TaskCategory) => {
+    const weights = MOCK_DATABASE.individualRecords
+      .filter((record) => record.category === category)
+      .map((record) => record.estimatedHours);
+    if (weights.length === 0) return 1;
+    return weights.reduce((sum, weight) => sum + weight, 0) / weights.length;
+  };
+
+  const buildForCategory = (category: TaskCategory): number => {
+    const categoryRecords = records.filter((record) => record.category === category);
+    if (categoryRecords.length === 0) return 0;
+
+    const raw = computeWeightedEfficiency(
+      categoryRecords.map((record) => ({
+        score: record.evaluationScore,
+        weightHours: record.estimatedHours,
+      })),
+    );
+
+    const userAvgWeight =
+      categoryRecords.reduce((sum, record) => sum + record.estimatedHours, 0) /
+      categoryRecords.length;
+
+    return computeNormalizedEfficiency(raw, userAvgWeight, categoryAvgWeight(category));
+  };
+
+  return {
+    active: buildForCategory('active'),
+    reactive: buildForCategory('reactive'),
+    preventive: buildForCategory('preventive'),
+  };
+}
+
+export function toPublicUser(mockUser: MockUser): User {
+  const { password: _password, ...user } = mockUser;
+  return user;
+}
+
+export function getMockTeamAsUsers(): User[] {
+  return getMockEmployees().map(toPublicUser);
+}
+
+// ─── Mutações em memória (criação/edição de processos) ───────────────────────
+
+const REFERENCE_DATE = new Date('2026-06-30');
+
+function ensureMockDatabaseSeeded(): void {
+  if (MOCK_DATABASE.processes.length > 0) return;
+
+  MOCK_DATABASE.processes = hydrateProcesses(
+    MOCK_DATABASE.steps.length > 0 ? MOCK_DATABASE.steps : MOCK_STEPS,
+  );
+  if (MOCK_DATABASE.steps.length === 0) {
+    MOCK_DATABASE.steps = [...MOCK_STEPS];
+  }
+  rehydrateDatabase();
+}
+
+function rehydrateDatabase(): void {
+  const steps = MOCK_DATABASE.steps;
+  const referenceDate = REFERENCE_DATE;
+  MOCK_DATABASE.processes = MOCK_DATABASE.processes.map((process) => {
+    const processSteps = steps.filter((s) => s.processId === process.id);
+    const totalEstimatedHours = calculateProcessEstimatedHours(processSteps);
+    const effectiveDeadline = resolveProcessDeadline(process, referenceDate);
+    const urgency = isProcessInWorkload(process)
+      ? calculateProcessUrgency({
+          deadline: effectiveDeadline,
+          steps: processSteps,
+          referenceDate,
+        })
+      : 0;
+    return { ...process, urgency, totalEstimatedHours };
+  });
+
+  const urgencyMap = Object.fromEntries(
+    MOCK_DATABASE.processes.map((p) => [p.id, p.urgency]),
+  );
+  MOCK_DATABASE.users = MOCK_DATABASE.users.map((user) => ({
+    ...user,
+    currentLoadHours: calculateUserLoadHours(
+      steps.filter((step) => {
+        const process = MOCK_DATABASE.processes.find((p) => p.id === step.processId);
+        return process ? isProcessInWorkload(process) : false;
+      }),
+      user.id,
+      urgencyMap,
+    ),
+  }));
+}
+
+function buildStepWeightForProcess(step: Step, process: Process, allProcessSteps: Step[]): number {
+  const processRemainingHours = allProcessSteps
+    .filter((s) => s.status !== 'completed')
+    .reduce((sum, s) => sum + s.estimatedHours, 0);
+
+  return calculateStepWeight({
+    estimatedHours: step.estimatedHours,
+    status: step.status,
+    processDeadline: resolveProcessDeadline(process),
+    processRemainingHours,
+  });
+}
+
+function normalizeStepAssignees(step: Step): Step {
+  const ids = step.assigneeIds?.length
+    ? [...new Set(step.assigneeIds)]
+    : step.assigneeId
+      ? [step.assigneeId]
+      : [];
+
+  return {
+    ...step,
+    assigneeIds: ids.length > 0 ? ids : undefined,
+    assigneeId: ids[0],
+    status:
+      ids.length > 0 && step.status === 'pending'
+        ? 'assigned'
+        : ids.length === 0 && step.status === 'assigned'
+          ? 'pending'
+          : step.status,
+  };
+}
+
+export function insertMockProcess(process: Process, steps: Step[]): Process {
+  MOCK_DATABASE.processes.push(process);
+  steps.forEach((step) => {
+    MOCK_DATABASE.steps.push(
+      normalizeStepAssignees({
+        ...step,
+        processId: process.id,
+        weight: buildStepWeightForProcess(step, process, steps),
+      }),
+    );
+  });
+  rehydrateDatabase();
+  return getMockProcessById(process.id)!;
+}
+
+export function replaceMockProcess(process: Process, steps: Step[]): Process {
+  const index = MOCK_DATABASE.processes.findIndex((p) => p.id === process.id);
+  if (index === -1) throw new Error('Processo não encontrado.');
+
+  MOCK_DATABASE.processes[index] = process;
+
+  const existingSteps = MOCK_DATABASE.steps.filter((s) => s.processId === process.id);
+  const incomingIds = new Set(steps.map((s) => s.id));
+
+  MOCK_DATABASE.steps = MOCK_DATABASE.steps.filter(
+    (s) => s.processId !== process.id || incomingIds.has(s.id),
+  );
+
+  steps.forEach((step) => {
+    const normalized = normalizeStepAssignees({
+      ...step,
+      processId: process.id,
+      weight: buildStepWeightForProcess(step, process, steps),
+    });
+
+    const stepIndex = MOCK_DATABASE.steps.findIndex((s) => s.id === step.id);
+    if (stepIndex >= 0) {
+      MOCK_DATABASE.steps[stepIndex] = normalized;
+    } else {
+      MOCK_DATABASE.steps.push(normalized);
+    }
+  });
+
+  const removedIds = existingSteps
+    .filter((s) => !incomingIds.has(s.id))
+    .map((s) => s.id);
+  if (removedIds.length > 0) {
+    MOCK_DATABASE.steps = MOCK_DATABASE.steps.filter((s) => !removedIds.includes(s.id));
+  }
+
+  rehydrateDatabase();
+  return getMockProcessById(process.id)!;
+}
+
+export function updateMockStep(stepId: string, patch: Partial<Step>): Step {
+  const index = MOCK_DATABASE.steps.findIndex((step) => step.id === stepId);
+  if (index === -1) throw new Error('Etapa não encontrada.');
+  MOCK_DATABASE.steps[index] = {
+    ...MOCK_DATABASE.steps[index],
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  rehydrateDatabase();
+  return MOCK_DATABASE.steps[index];
+}
+
+export function pushMockNotification(notification: AppNotification): void {
+  MOCK_DATABASE.notifications.unshift(notification);
+}
+
+export function getMockNotifications(): AppNotification[] {
+  return MOCK_DATABASE.notifications;
+}
+
+export function markAllMockNotificationsRead(): AppNotification[] {
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.map((n) => ({ ...n, read: true }));
+  return MOCK_DATABASE.notifications;
+}
+
+export function dismissMockNotification(id: string): AppNotification[] {
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.filter((n) => n.id !== id);
+  return MOCK_DATABASE.notifications;
+}
+
+export function getMockInheritedProblems(processId?: string) {
+  return processId
+    ? MOCK_DATABASE.inheritedProblems.filter((claim) => claim.processId === processId)
+    : MOCK_DATABASE.inheritedProblems;
+}
+
+export function getMockPendingInheritedProblems() {
+  return MOCK_DATABASE.inheritedProblems.filter((claim) => claim.status === 'pending');
+}
+
+export function addMockInheritedProblem(claim: InheritedProblemClaim): InheritedProblemClaim {
+  MOCK_DATABASE.inheritedProblems.push(claim);
+  return claim;
+}
+
+export function resolveMockInheritedProblem(
+  claimId: string,
+  decision: 'confirmed' | 'rejected',
+  managerId: string,
+  managerNote?: string,
+): InheritedProblemClaim {
+  const index = MOCK_DATABASE.inheritedProblems.findIndex((claim) => claim.id === claimId);
+  if (index === -1) throw new Error('Registro de impedimento não encontrado.');
+  const updated: InheritedProblemClaim = {
+    ...MOCK_DATABASE.inheritedProblems[index],
+    status: decision,
+    resolvedBy: managerId,
+    resolvedAt: new Date().toISOString(),
+    managerNote,
+  };
+  MOCK_DATABASE.inheritedProblems[index] = updated;
+
+  const stepIndex = MOCK_DATABASE.steps.findIndex((step) => step.id === updated.stepId);
+  if (stepIndex >= 0 && decision === 'rejected') {
+    MOCK_DATABASE.steps[stepIndex] = {
+      ...MOCK_DATABASE.steps[stepIndex],
+      status: 'completed',
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  if (stepIndex >= 0 && decision === 'confirmed') {
+    MOCK_DATABASE.steps[stepIndex] = {
+      ...MOCK_DATABASE.steps[stepIndex],
+      status: 'completed',
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  rehydrateDatabase();
+  return updated;
+}
+
+export function addMockActivityFeedback(feedback: ActivityFeedback): ActivityFeedback {
+  MOCK_DATABASE.activityFeedbacks.push(feedback);
+  applyActivityFeedbackToMetrics(feedback);
+  return feedback;
+}
+
+function applyActivityFeedbackToMetrics(feedback: ActivityFeedback): void {
+  const process = getMockProcessWithSteps(feedback.processId);
+  if (!process) return;
+
+  feedback.derivedStepScores.forEach((derived) => {
+    const step = process.steps.find((item) => item.id === derived.stepId);
+    if (!step) return;
+
+    derived.assigneeIds.forEach((userId) => {
+      const recordId = `rec-fb-${feedback.id}-${derived.stepId}-${userId}`;
+      if (MOCK_DATABASE.individualRecords.some((record) => record.id === recordId)) return;
+
+      MOCK_DATABASE.individualRecords.push({
+        id: recordId,
+        userId,
+        processId: feedback.processId,
+        stepId: derived.stepId,
+        category: feedback.category,
+        title: step.title,
+        estimatedHours: derived.weightHours,
+        actualHours: step.actualHours ?? derived.weightHours,
+        evaluationScore: derived.score,
+        completedAt: feedback.createdAt,
+        feedbackImpact: derived.impact,
+        feedbackComment: derived.comment,
+        feedbackTimeFactor: derived.timeFactor,
+        feedbackId: feedback.id,
+      });
+
+      MOCK_DATABASE.taskPerformances.push({
+        id: `perf-${recordId}`,
+        assignmentId: `assign-fb-${recordId}`,
+        userId,
+        category: feedback.category,
+        estimatedHours: derived.weightHours,
+        actualHours: step.actualHours ?? derived.weightHours,
+        efficiency: Number((derived.score * 10).toFixed(1)),
+        completedAt: feedback.createdAt,
+      });
+    });
+  });
+
+  refreshMonthlyHistoryProfiles();
+}
+
+function refreshMonthlyHistoryProfiles(): void {
+  const month = '2026-06';
+  MOCK_DATABASE.monthlyHistory = MOCK_DATABASE.users
+    .filter((user) => user.role === 'employee')
+    .map((user) => {
+      const performances = MOCK_DATABASE.taskPerformances.filter((perf) => perf.userId === user.id);
+      const efficiency = computeUserEfficiencyByCategory(user.id);
+
+      return {
+        id: `history-${user.id}-${month}`,
+        userId: user.id,
+        month,
+        completedSteps: performances.map((perf) => perf.id),
+        efficiencyProfile: {
+          userId: user.id,
+          activeEfficiency: efficiency.active,
+          reactiveEfficiency: efficiency.reactive,
+          preventiveEfficiency: efficiency.preventive,
+          totalCompletedTasks: performances.length,
+          isAvailable: performances.length >= 10,
+          tasksRemaining: Math.max(0, 10 - performances.length),
+          periodStart: '2026-01',
+          periodEnd: month,
+          updatedAt: new Date().toISOString(),
+        },
+        assignmentsCount: performances.length,
+        createdAt: new Date().toISOString(),
+      };
+    });
+}
+
+export function getMockActivityFeedbacks(processId?: string) {
+  return processId
+    ? MOCK_DATABASE.activityFeedbacks.filter((item) => item.processId === processId)
+    : MOCK_DATABASE.activityFeedbacks;
+}
+
+export function getProcessesAwaitingFeedback(managerId: string) {
+  return MOCK_DATABASE.processes.filter(
+    (process) =>
+      process.managerId === managerId &&
+      process.status === 'completed' &&
+      !MOCK_DATABASE.activityFeedbacks.some((feedback) => feedback.processId === process.id),
+  );
+}
+
+export {
+  calculateProcessEstimatedHours,
+  calculateProcessProgress,
+  calculateProcessUrgency,
+  calculateUserLoadHours,
+  calculateWeightedStepHours,
+  MOCK_NOTIFICATIONS,
+};

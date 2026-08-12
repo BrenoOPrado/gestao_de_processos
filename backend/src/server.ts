@@ -1,0 +1,60 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import { config } from './config';
+import { HttpError } from './errors';
+import { authRoutes } from './routes/auth.routes';
+import { processesRoutes } from './routes/processes.routes';
+import { teamRoutes } from './routes/team.routes';
+import { feedbackRoutes } from './routes/feedback.routes';
+import { notificationsRoutes } from './routes/notifications.routes';
+
+export function buildServer() {
+  const app = Fastify({
+    logger: {
+      transport:
+        process.env.NODE_ENV === 'production'
+          ? undefined
+          : { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' } },
+    },
+  });
+
+  app.register(cors, {
+    origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map((o) => o.trim()),
+  });
+
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof HttpError) {
+      reply.code(error.status).send({ error: error.message });
+      return;
+    }
+    app.log.error(error);
+    const status = (error as { statusCode?: number }).statusCode ?? 500;
+    reply.code(status).send({ error: error.message ?? 'Erro interno do servidor.' });
+  });
+
+  app.get('/health', async () => ({ status: 'ok', service: 'ascendra-api', time: new Date().toISOString() }));
+
+  app.register(async (api) => {
+    await authRoutes(api);
+    await processesRoutes(api);
+    await teamRoutes(api);
+    await feedbackRoutes(api);
+    await notificationsRoutes(api);
+  }, { prefix: '/api' });
+
+  return app;
+}
+
+async function start() {
+  const app = buildServer();
+  try {
+    await app.listen({ port: config.port, host: '0.0.0.0' });
+  } catch (err) {
+    app.log.error(err);
+    process.exit(1);
+  }
+}
+
+if (require.main === module) {
+  void start();
+}

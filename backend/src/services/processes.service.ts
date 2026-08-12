@@ -1,0 +1,588 @@
+import {
+  Process,
+  Step,
+  User,
+  InheritedProblemClaim,
+  ProcessFormValues,
+  StepLabelInfo,
+  WEEKLY_WORK_HOURS,
+  analyzeProcessSteps,
+  calculateCapacityPercentage,
+  calculateStepWeight,
+  calculateWeightedStepHours,
+  canStartOrCompleteStep,
+  canUserActivateReactiveTemplate,
+  cloneStepsForProcess,
+  computeStepDisplayLabels,
+  getInitialActivationForCategory,
+  getPreviousStepCandidates,
+  getProcessAssigneeSummary,
+  getStepAssigneeIds,
+  getStepHoursPerAssignee,
+  isProcessInWorkload,
+  isReactiveTemplate,
+  isUserAssignedToStep,
+  parseEstimatedHours,
+  resolveProcessDeadline,
+  validateDistribution,
+  validateReactiveActivationInput,
+  validateUniqueInstanceDescription,
+} from '@ascendra/shared';
+import * as db from '../db';
+import { badRequest, forbidden, notFound } from '../errors';
+
+// ---------------------------------------------------------------------------
+// Leitura
+// ---------------------------------------------------------------------------
+
+export function getProcessWithSteps(id: string) {
+  const data = db.findProcessWithSteps(id);
+  if (!data) throw notFound('Processo não encontrado.');
+  return data;
+}
+
+export function listProcessesWithProgress() {
+  return db.listProcessesWithSteps();
+}
+
+export function getTeam(): User[] {
+  return db.listTeam();
+}
+
+export function getTeamEfficiency(userId: string) {
+  return db.efficiencyByCategory(userId);
+}
+
+export function getEmployeeById(id: string): User {
+  const user = db.findUserById(id);
+  if (!user) throw notFound('Colaborador não encontrado.');
+  return db.toPublicUser(user);
+}
+
+export function getProcessAssigneeLabel(
+  processId: string,
+  teamById: Record<string, string>,
+): string {
+  const steps = db.listSteps(processId);
+  const assigneesByStep = Object.fromEntries(
+    steps.map((step) => [step.id, getStepAssigneeIds(step)]),
+  );
+  return getProcessAssigneeSummary(steps, assigneesByStep, teamById);
+}
+
+export function getProcessDistributionAnalysis(processId: string) {
+  return analyzeProcessSteps(db.listSteps(processId));
+}
+
+export function validateProcessDistribution(processId: string) {
+  const process = db.findProcessById(processId);
+  const steps = db.listSteps(processId);
+  const assigneesByStep = Object.fromEntries(
+    steps.map((step) => [step.id, getStepAssigneeIds(step)]),
+  );
+  return validateDistribution(steps, assigneesByStep, db.listTeam(), process?.urgency ?? 0);
+}
+
+/**
+ * Persiste a distribuição de responsáveis por etapa de um processo.
+ * `assignees` mapeia stepId → lista de ids de colaboradores.
+ */
+export function applyDistribution(processId: string, assignees: Record<string, string[]>) {
+  const process = db.findProcessById(processId);
+  if (!process) throw notFound('Processo não encontrado.');
+
+  db.listSteps(processId).forEach((step) => {
+    if (!Object.prototype.hasOwnProperty.call(assignees, step.id)) return;
+    if (step.status === 'completed' || step.status === 'completed_with_caveat') return;
+
+    const ids = [...new Set(assignees[step.id] ?? [])];
+    db.updateStep(step.id, {
+      assigneeIds: ids.length > 0 ? ids : undefined,
+      assigneeId: ids[0],
+      status:
+        ids.length > 0
+          ? step.status === 'pending'
+            ? 'assigned'
+            : step.status
+          : 'pending',
+    });
+  });
+
+  return db.findProcessWithSteps(processId);
+}
+
+// ---------------------------------------------------------------------------
+// Carga de trabalho
+// ---------------------------------------------------------------------------
+
+function isStepInActiveWorkload(step: Step): boolean {
+  const process = db.findProcessById(step.processId);
+  return process ? isProcessInWorkload(process) : false;
+}
+
+export function listActiveStepsForUser(userId: string): Step[] {
+  return db.listSteps().filter(
+    (step) =>
+      isStepInActiveWorkload(step) &&
+      isUserAssignedToStep(step, userId) &&
+      step.status !== 'completed' &&
+      step.status !== 'completed_with_caveat' &&
+      step.status !== 'blocked',
+  );
+}
+
+export function getUserWorkloadByProcess(userId: string) {
+  const activeSteps = listActiveStepsForUser(userId);
+  const grouped = new Map<string, { hours: number; count: number }>();
+
+  activeSteps.forEach((step) => {
+    const current = grouped.get(step.processId) ?? { hours: 0, count: 0 };
+    grouped.set(step.processId, {
+      hours: current.hours + getStepHoursPerAssignee(step),
+      count: current.count + 1,
+    });
+  });
+
+  return Array.from(grouped.entries()).map(([processId, data]) => {
+    const process = db.findProcessById(processId);
+    const urgency = process?.urgency ?? 0;
+    return {
+      processId,
+      processTitle: process?.title ?? processId,
+      estimatedHours: Number(data.hours.toFixed(2)),
+      weightedHours: calculateWeightedStepHours(data.hours, urgency),
+      urgency,
+      stepCount: data.count,
+    };
+  });
+}
+
+export interface UserWorkloadStepDetail {
+  stepId: string;
+  title: string;
+  status: Step['status'];
+  estimatedHours: number;
+  hoursShare: number;
+  weightedHours: number;
+  assigneeCount: number;
+}
+
+export interface UserWorkloadProcessDetail {
+  processId: string;
+  processTitle: string;
+  urgency: number;
+  steps: UserWorkloadStepDetail[];
+  totalWeightedHours: number;
+}
+
+export function getUserWorkloadDetail(userId: string): UserWorkloadProcessDetail[] {
+  const activeSteps = listActiveStepsForUser(userId);
+  const urgencyMap = Object.fromEntries(db.listProcesses().map((p) => [p.id, p.urgency]));
+  const byProcess = new Map<string, UserWorkloadStepDetail[]>();
+
+  activeSteps.forEach((step) => {
+    const hoursShare = getStepHoursPerAssignee(step);
+    const urgency = urgencyMap[step.processId] ?? 0;
+    const assigneeCount = getStepAssigneeIds(step).length;
+    const detail: UserWorkloadStepDetail = {
+      stepId: step.id,
+      title: step.title,
+      status: step.status,
+      estimatedHours: step.estimatedHours,
+      hoursShare,
+      weightedHours: calculateWeightedStepHours(hoursShare, urgency),
+      assigneeCount,
+    };
+    const list = byProcess.get(step.processId) ?? [];
+    list.push(detail);
+    byProcess.set(step.processId, list);
+  });
+
+  return Array.from(byProcess.entries()).map(([processId, processSteps]) => {
+    const process = db.findProcessById(processId);
+    const urgency = process?.urgency ?? 0;
+    const totalWeightedHours = Number(
+      processSteps.reduce((sum, step) => sum + step.weightedHours, 0).toFixed(2),
+    );
+    return {
+      processId,
+      processTitle: process?.title ?? processId,
+      urgency,
+      steps: processSteps,
+      totalWeightedHours,
+    };
+  });
+}
+
+export function listAvailableTeamMembers(excludeUserId?: string, threshold = 75): User[] {
+  return db.listTeam().filter((member) => {
+    if (member.id === excludeUserId) return false;
+    const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
+    return pct < threshold;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Visão do colaborador
+// ---------------------------------------------------------------------------
+
+export function listReactiveTemplatesForUser(userId: string) {
+  const user = db.findUserById(userId);
+  if (!user) return [];
+  return db
+    .listProcessesWithSteps()
+    .filter((process) => isReactiveTemplate(process))
+    .filter((template) => canUserActivateReactiveTemplate(user, template));
+}
+
+export function listRelatedProcessesForUser(userId: string) {
+  return db.listProcessesWithSteps().filter((process) => {
+    if (isReactiveTemplate(process)) return false;
+    if (process.activationStatus === 'dormant') return false;
+    return process.steps.some((step) => isUserAssignedToStep(step, userId));
+  });
+}
+
+export interface ProcessDetailForUser {
+  process: ReturnType<typeof db.findProcessWithSteps>;
+  labels: Record<string, StepLabelInfo>;
+  userStepIds: string[];
+}
+
+export function getProcessDetailForUser(processId: string, userId: string): ProcessDetailForUser {
+  const process = db.findProcessWithSteps(processId);
+  if (!process || isReactiveTemplate(process)) {
+    throw notFound('Processo não encontrado.');
+  }
+
+  const steps = process.steps;
+  const labelMap = computeStepDisplayLabels(steps);
+  const labels: Record<string, StepLabelInfo> = {};
+  labelMap.forEach((value, key) => {
+    labels[key] = value;
+  });
+
+  return {
+    process,
+    labels,
+    userStepIds: steps.filter((step) => isUserAssignedToStep(step, userId)).map((step) => step.id),
+  };
+}
+
+export function getPreviousStepsForReport(stepId: string) {
+  const step = db.listSteps().find((item) => item.id === stepId);
+  if (!step) return [];
+  const processSteps = db.listSteps(step.processId);
+  return getPreviousStepCandidates(step, processSteps);
+}
+
+// ---------------------------------------------------------------------------
+// Criação / edição
+// ---------------------------------------------------------------------------
+
+function generateProcessId(): string {
+  return `proc-${Date.now()}`;
+}
+
+function generateStepId(processId: string, index: number): string {
+  return `step-${processId}-${index}-${Date.now().toString(36)}`;
+}
+
+function buildStepsFromForm(
+  processId: string,
+  form: ProcessFormValues,
+  processDeadline: string | undefined,
+  existingSteps: Step[] = [],
+): Step[] {
+  const existingById = Object.fromEntries(existingSteps.map((step) => [step.id, step]));
+  const now = new Date().toISOString();
+
+  return form.steps.map((formStep, index) => {
+    const existing = formStep.id ? existingById[formStep.id] : undefined;
+    const assigneeIds =
+      formStep.assigneeIds.length > 0
+        ? [...new Set(formStep.assigneeIds)]
+        : form.processAssigneeIds.length > 0
+          ? [...new Set(form.processAssigneeIds)]
+          : [];
+
+    const estimatedHours = parseEstimatedHours(formStep.estimatedHours);
+
+    return {
+      id: formStep.id ?? generateStepId(processId, index),
+      processId,
+      title: formStep.title.trim(),
+      description: formStep.description.trim(),
+      estimatedHours,
+      deadline: processDeadline,
+      weight: existing?.weight ?? 0,
+      status: existing?.status ?? (assigneeIds.length > 0 ? 'assigned' : 'pending'),
+      assigneeIds: assigneeIds.length > 0 ? assigneeIds : undefined,
+      assigneeId: assigneeIds[0],
+      dependsOn: existing?.dependsOn ?? [],
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+  });
+}
+
+function buildProcessFromForm(
+  form: ProcessFormValues,
+  context: { organizationId: string; managerId: string; processId: string; existing?: Process },
+): Process {
+  const now = new Date().toISOString();
+  const activation = getInitialActivationForCategory(form.category);
+  const relativeValue = Number(form.deadlineRelativeValue);
+  const hasRelative =
+    form.hasRelativeDeadline &&
+    form.deadlineRelativeValue.trim() !== '' &&
+    !Number.isNaN(relativeValue) &&
+    relativeValue > 0;
+
+  return {
+    id: context.processId,
+    organizationId: context.organizationId,
+    title: form.title.trim(),
+    description: form.description.trim(),
+    category: form.category,
+    scheduleMode: form.scheduleMode,
+    recurrence: form.scheduleMode === 'recurring' ? form.recurrence || undefined : undefined,
+    status: context.existing?.status ?? activation.status,
+    managerId: context.managerId,
+    deadline:
+      form.category === 'active' || form.deadline.trim()
+        ? form.deadline.trim() || undefined
+        : undefined,
+    deadlineRelativeValue: hasRelative ? relativeValue : undefined,
+    deadlineRelativeUnit: hasRelative ? form.deadlineRelativeUnit : undefined,
+    urgency: 0,
+    totalEstimatedHours: 0,
+    activationStatus: context.existing?.activationStatus ?? activation.activationStatus,
+    isReactiveTemplate:
+      context.existing?.isReactiveTemplate ??
+      (form.category === 'reactive' && !context.existing?.templateId),
+    activatorIds:
+      form.category === 'reactive' && !context.existing?.templateId
+        ? form.activatorIds.length > 0
+          ? [...form.activatorIds]
+          : undefined
+        : context.existing?.activatorIds,
+    templateId: context.existing?.templateId,
+    instanceDescription: context.existing?.instanceDescription,
+    activatedAt: context.existing?.activatedAt ?? activation.activatedAt,
+    startedAt: context.existing?.startedAt ?? activation.startedAt,
+    createdAt: context.existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+}
+
+export function saveProcessForm(
+  form: ProcessFormValues,
+  context: { organizationId: string; managerId: string; processId?: string },
+): Process {
+  const isUpdate = Boolean(context.processId);
+  const processId = context.processId ?? generateProcessId();
+  const existing = isUpdate ? db.findProcessById(processId) : undefined;
+  const existingSteps = isUpdate ? db.listSteps(processId) : [];
+
+  const process = buildProcessFromForm(form, {
+    organizationId: context.organizationId,
+    managerId: context.managerId,
+    processId,
+    existing,
+  });
+
+  const effectiveDeadline =
+    resolveProcessDeadline(process) ?? (form.deadline.trim() || undefined);
+  const steps = buildStepsFromForm(processId, form, effectiveDeadline, existingSteps);
+
+  return isUpdate ? db.replaceProcess(process, steps) : db.insertProcess(process, steps);
+}
+
+export function activateReactiveProcess(input: {
+  templateId: string;
+  title: string;
+  instanceDescription: string;
+  deadline?: string;
+  assigneeIds?: string[];
+  userId: string;
+}): Process {
+  const template = db.findProcessWithSteps(input.templateId);
+  if (!template || !isReactiveTemplate(template)) {
+    throw notFound('Modelo reativo não encontrado.');
+  }
+
+  const user = db.findUserById(input.userId);
+  if (!user || !canUserActivateReactiveTemplate(user, template)) {
+    throw forbidden('Você não tem permissão para ativar este processo reativo.');
+  }
+
+  const activationDeadline = input.deadline?.trim() || undefined;
+
+  const validationErrors = [
+    ...validateReactiveActivationInput({
+      title: input.title,
+      description: input.instanceDescription,
+      deadline: activationDeadline,
+    }),
+  ];
+  const uniqueError = validateUniqueInstanceDescription(
+    input.templateId,
+    input.instanceDescription,
+    db.listProcesses(),
+  );
+  if (uniqueError) validationErrors.push(uniqueError);
+  if (validationErrors.length > 0) {
+    throw badRequest(validationErrors.join(' '));
+  }
+
+  const now = new Date().toISOString();
+  const instanceId = `proc-inst-${Date.now()}`;
+  const templateAssignees = [
+    ...new Set(template.steps.flatMap((step) => getStepAssigneeIds(step))),
+  ];
+  const assigneeIds =
+    input.assigneeIds && input.assigneeIds.length > 0 ? input.assigneeIds : templateAssignees;
+
+  const instance: Process = {
+    ...template,
+    id: instanceId,
+    templateId: template.id,
+    title: input.title.trim(),
+    instanceDescription: input.instanceDescription.trim(),
+    isReactiveTemplate: false,
+    activatorIds: undefined,
+    activationStatus: 'active',
+    status: 'in_progress',
+    activatedAt: now,
+    startedAt: now,
+    deadline: activationDeadline ?? template.deadline,
+    deadlineRelativeValue: activationDeadline ? undefined : template.deadlineRelativeValue,
+    deadlineRelativeUnit: activationDeadline ? undefined : template.deadlineRelativeUnit,
+    createdAt: now,
+    updatedAt: now,
+    urgency: 0,
+    totalEstimatedHours: 0,
+  };
+
+  const effectiveDeadline = resolveProcessDeadline(instance);
+  const steps = cloneStepsForProcess(template.steps, instanceId, assigneeIds, effectiveDeadline);
+  return db.insertProcess(instance, steps);
+}
+
+// ---------------------------------------------------------------------------
+// Execução / conclusão de etapas
+// ---------------------------------------------------------------------------
+
+function maybeCompleteProcess(processId: string) {
+  const steps = db.listSteps(processId);
+  const allDone = steps.length > 0 && steps.every((step) => step.status === 'completed');
+  if (!allDone) return;
+
+  const process = db.findProcessById(processId);
+  if (!process || process.status === 'completed') return;
+
+  const index = db.database.processes.findIndex((item) => item.id === processId);
+  if (index >= 0) {
+    db.database.processes[index] = {
+      ...process,
+      status: 'completed',
+      activationStatus: 'completed',
+      updatedAt: new Date().toISOString(),
+    };
+  }
+}
+
+export function completeStep(input: {
+  stepId: string;
+  userId: string;
+  actualHours: number;
+  inheritedProblem?: {
+    attributedStepId: string;
+    description: string;
+  };
+}) {
+  const allSteps = db.listSteps();
+  const step = allSteps.find((item) => item.id === input.stepId);
+  if (!step) throw notFound('Etapa não encontrada.');
+
+  if (!isUserAssignedToStep(step, input.userId)) {
+    throw forbidden('Você não é responsável por esta etapa.');
+  }
+
+  const gate = canStartOrCompleteStep(
+    step,
+    allSteps.filter((item) => item.processId === step.processId),
+  );
+  if (!gate.allowed) {
+    throw badRequest(gate.reason ?? 'Não é possível concluir esta etapa.');
+  }
+
+  if (input.actualHours <= 0) {
+    throw badRequest('Informe o tempo real gasto (maior que 0).');
+  }
+
+  const now = new Date().toISOString();
+  const process = db.findProcessById(step.processId);
+  if (!process) throw notFound('Processo não encontrado.');
+
+  if (input.inheritedProblem) {
+    if (!input.inheritedProblem.description.trim()) {
+      throw badRequest('Descreva o problema encontrado na etapa anterior.');
+    }
+
+    const claim: InheritedProblemClaim = {
+      id: `claim-${Date.now()}`,
+      processId: step.processId,
+      stepId: step.id,
+      reporterId: input.userId,
+      attributedStepId: input.inheritedProblem.attributedStepId,
+      description: input.inheritedProblem.description.trim(),
+      status: 'pending',
+      createdAt: now,
+    };
+
+    db.updateStep(step.id, {
+      status: 'completed_with_caveat',
+      actualHours: input.actualHours,
+      completedAt: now,
+      completedBy: input.userId,
+    });
+
+    db.addInheritedProblem(claim);
+
+    const reporter = db.findUserById(input.userId);
+    db.pushNotification({
+      id: `notif-${Date.now()}-mgr`,
+      type: 'validation',
+      title: 'Impedimento reportado',
+      body: `${reporter?.name ?? 'Colaborador'} reportou problema na etapa anterior em "${process.title}".`,
+      read: false,
+      createdAt: now,
+      metadata: { claimId: claim.id, processId: process.id, stepId: step.id },
+    });
+
+    const attributed = allSteps.find((item) => item.id === input.inheritedProblem!.attributedStepId);
+    getStepAssigneeIds(attributed ?? step).forEach((assigneeId) => {
+      db.pushNotification({
+        id: `notif-${Date.now()}-${assigneeId}`,
+        type: 'step_issue',
+        title: 'Problema reportado em etapa anterior',
+        body: `Um impedimento foi reportado relacionado à sua etapa em "${process.title}".`,
+        read: false,
+        createdAt: now,
+        metadata: { claimId: claim.id, processId: process.id },
+      });
+    });
+  } else {
+    db.updateStep(step.id, {
+      status: 'completed',
+      actualHours: input.actualHours,
+      completedAt: now,
+      completedBy: input.userId,
+    });
+    maybeCompleteProcess(step.processId);
+  }
+
+  return db.findProcessWithSteps(step.processId);
+}
