@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Modal, Portal, Button } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { colors } from '@/config/theme';
+import { collaboratorWorkloadModalStyles as styles } from '@/config/styles';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import {
   getUserWorkloadDetail,
@@ -179,65 +180,3 @@ function formatStepStatus(status: string): string {
   };
   return labels[status] ?? status;
 }
-
-const styles = StyleSheet.create({
-  modal: {
-    margin: 16,
-    maxHeight: '85%',
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 20,
-    gap: 10,
-  },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headerInfo: { flex: 1, gap: 2 },
-  name: { fontSize: 18, fontWeight: '700', color: colors.nearBlack },
-  role: { fontSize: 12, color: colors.darkGray },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: `${colors.gold}18`,
-    borderWidth: 1,
-    borderColor: `${colors.gold}44`,
-  },
-  statusBadgeCritical: {
-    backgroundColor: `${colors.red}12`,
-    borderColor: `${colors.red}44`,
-  },
-  statusBadgeText: { fontSize: 9, fontWeight: '700', color: colors.gold },
-  statusBadgeTextCritical: { color: colors.red },
-  loadSummary: { fontSize: 11, color: colors.muted },
-  scrollBody: { maxHeight: 360 },
-  emptyText: { fontSize: 12, color: colors.muted, textAlign: 'center', paddingVertical: 16 },
-  processCard: { gap: 8, marginBottom: 8, borderColor: `${colors.indigo}33` },
-  processHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  processTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.nearBlack },
-  processMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  processHours: { fontSize: 11, fontWeight: '700', color: colors.indigo },
-  processMeta: { fontSize: 10, color: colors.muted },
-  openProcessHint: { fontSize: 10, color: colors.indigo, fontWeight: '600' },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.midGray,
-  },
-  stepInfo: { flex: 1, gap: 2 },
-  stepTitle: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
-  stepMeta: { fontSize: 10, color: colors.muted },
-  stepStatus: { fontSize: 9, fontWeight: '600', color: colors.darkGray, textTransform: 'capitalize' },
-  helpersCard: { gap: 8, backgroundColor: `${colors.green}08`, borderColor: `${colors.green}33` },
-  helpersTitle: { fontSize: 12, fontWeight: '600', color: colors.green },
-  helperRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  helperInfo: { flex: 1 },
-  helperName: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
-  helperRole: { fontSize: 10, color: colors.muted },
-  helperPct: { fontSize: 11, fontWeight: '700', color: colors.green },
-  closeButton: { marginTop: 4 },
-});

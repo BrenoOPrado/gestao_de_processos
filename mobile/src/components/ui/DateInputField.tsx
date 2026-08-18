@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { colors } from '@/config/theme';
 import { DATE_PLACEHOLDER, formatDate, parseDate } from '@/domain/date-format';
+import { dateInputFieldStyles as styles } from '@/config/styles';
 
 const webHiddenInputStyle: React.CSSProperties = {
   position: 'absolute',
@@ -163,28 +164,3 @@ export function DateInputField({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  nativePickerModal: {
-    margin: 24,
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 16,
-    gap: 8,
-    alignSelf: 'center',
-    width: '92%',
-    maxWidth: 360,
-  },
-  iosPicker: { alignSelf: 'center' },
-  webPickerModal: {
-    margin: 24,
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 20,
-    gap: 12,
-    alignSelf: 'center',
-    width: '90%',
-    maxWidth: 320,
-  },
-  webClose: { marginTop: 4 },
-});

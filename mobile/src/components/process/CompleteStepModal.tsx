@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Button, Modal, Portal, TextInput, Checkbox } from 'react-native-paper';
 import { Step } from '@/types';
 import { completeStep, getPreviousStepsForReport } from '@/services/processes.service';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
+import { hasStepTimeEstimate } from '@/domain/step-assignees';
 import { useAsyncData } from '@/hooks/useApi';
 import { colors } from '@/config/theme';
+import { completeStepModalStyles as styles } from '@/config/styles';
 
 interface CompleteStepModalProps {
   step: Step | null;
@@ -95,7 +97,11 @@ export function CompleteStepModal({
             dense
             keyboardType="decimal-pad"
           />
-          <Text style={styles.hint}>Estimativa original: {step.estimatedHours}h</Text>
+          <Text style={styles.hint}>
+            {hasStepTimeEstimate(step)
+              ? `Estimativa original: ${step.estimatedHours}h`
+              : 'Esta etapa não tem estimativa de tempo — o valor informado não entra na urgência nem na avaliação.'}
+          </Text>
 
           {previousSteps.length > 0 && (
             <Pressable
@@ -156,32 +162,3 @@ export function CompleteStepModal({
     </Portal>
   );
 }
-
-const styles = StyleSheet.create({
-  shell: {
-    margin: 20,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 20,
-    gap: 10,
-    maxHeight: '90%',
-  },
-  title: { fontSize: 18, fontWeight: '700', color: colors.nearBlack },
-  subtitle: { fontSize: 12, color: colors.muted, marginBottom: 8 },
-  hint: { fontSize: 11, color: colors.muted, marginTop: 4, marginBottom: 8 },
-  error: { fontSize: 11, color: colors.red, marginBottom: 4 },
-  problemToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
-  problemLabel: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.nearBlack },
-  problemBox: { gap: 8, marginTop: 4 },
-  fieldLabel: { fontSize: 11, fontWeight: '600', color: colors.darkGray },
-  prevChip: {
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-  },
-  prevChipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
-  prevChipText: { fontSize: 11, color: colors.darkGray },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  btn: { flex: 1 },
-});

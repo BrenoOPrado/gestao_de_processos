@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ProcessWithSteps, StepCauseAttribution, StepImpactCause, CATEGORY_LABELS, FEEDBACK_SCORE_MAX } from '@/types';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
+import { hasStepTimeEstimate } from '@/domain/step-assignees';
 import { distributeActivityScores, stepsToFeedbackInput } from '@/domain/feedback-engine';
 import { submitActivityFeedback } from '@/services/feedback.service';
 import { colors } from '@/config/theme';
+import { activityFeedbackModalStyles as styles } from '@/config/styles';
 
 interface ActivityFeedbackModalProps {
   process: ProcessWithSteps | null;
@@ -25,11 +27,16 @@ export function ActivityFeedbackModal({
   onDismiss,
   onSubmitted,
 }: ActivityFeedbackModalProps) {
-  const [overallScore, setOverallScore] = useState('8');
+  const [overallScore, setOverallScore] = useState(8);
   const [optionalNotes, setOptionalNotes] = useState('');
   const [impacts, setImpacts] = useState<Record<string, StepImpactCause>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<string[]>([]);
+
+  const scoreOptions = useMemo(
+    () => Array.from({ length: FEEDBACK_SCORE_MAX + 1 }, (_, index) => index),
+    [],
+  );
 
   const labels = useMemo(
     () => (process ? computeStepDisplayLabels(process.steps) : new Map()),
@@ -38,8 +45,6 @@ export function ActivityFeedbackModal({
 
   const preview = useMemo(() => {
     if (!process) return [];
-    const score = Number(overallScore.replace(',', '.'));
-    if (Number.isNaN(score)) return [];
     const attributions: StepCauseAttribution[] = process.steps.map((step) => ({
       stepId: step.id,
       impact: impacts[step.id] ?? 'neutral',
@@ -49,7 +54,7 @@ export function ActivityFeedbackModal({
       processId: process.id,
       managerId,
       category: process.category,
-      overallScore: score,
+      overallScore,
       steps: stepsToFeedbackInput(process.steps),
       attributions,
       confirmedInheritedProblems: inheritedProblemStepIds,
@@ -65,11 +70,6 @@ export function ActivityFeedbackModal({
 
   const handleSubmit = () => {
     if (!process) return;
-    const score = Number(overallScore.replace(',', '.'));
-    if (Number.isNaN(score) || score < 0 || score > FEEDBACK_SCORE_MAX) {
-      setErrors([`Informe uma nota entre 0 e ${FEEDBACK_SCORE_MAX}.`]);
-      return;
-    }
 
     const attributions: StepCauseAttribution[] = process.steps.map((step) => ({
       stepId: step.id,
@@ -77,7 +77,7 @@ export function ActivityFeedbackModal({
       comment: impacts[step.id] === 'negative' ? comments[step.id] : undefined,
     }));
 
-    void submitFeedback(score, attributions);
+    void submitFeedback(overallScore, attributions);
   };
 
   const submitFeedback = async (score: number, attributions: StepCauseAttribution[]) => {
@@ -114,14 +114,26 @@ export function ActivityFeedbackModal({
             </Text>
           ))}
 
-          <TextInput
-            label={`Nota geral (0–${FEEDBACK_SCORE_MAX}) *`}
-            value={overallScore}
-            onChangeText={setOverallScore}
-            mode="outlined"
-            dense
-            keyboardType="decimal-pad"
-          />
+          <Text style={styles.section}>{`Nota geral (0–${FEEDBACK_SCORE_MAX}) *`}</Text>
+          <View style={styles.scoreGrid}>
+            {scoreOptions.map((score) => {
+              const selected = overallScore === score;
+              return (
+                <Pressable
+                  key={score}
+                  onPress={() => {
+                    setOverallScore(score);
+                    setErrors([]);
+                  }}
+                  style={[styles.scoreBtn, selected && styles.scoreBtnActive]}
+                >
+                  <Text style={[styles.scoreBtnText, selected && styles.scoreBtnTextActive]}>
+                    {score}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
           <Text style={styles.section}>Atribuição de causa por etapa</Text>
           <Text style={styles.hint}>
@@ -134,6 +146,7 @@ export function ActivityFeedbackModal({
             const impact = impacts[step.id] ?? 'neutral';
             const derived = preview.find((item) => item.stepId === step.id);
             const inherited = inheritedProblemStepIds.includes(step.id);
+            const countsTowardEvaluation = hasStepTimeEstimate(step);
 
             return (
               <View key={step.id} style={styles.stepCard}>
@@ -142,40 +155,48 @@ export function ActivityFeedbackModal({
                 {inherited ? (
                   <Text style={styles.inheritedTag}>Impedimento confirmado nesta etapa</Text>
                 ) : null}
-                <View style={styles.impactRow}>
-                  <Pressable
-                    onPress={() => toggleImpact(step.id, 'positive')}
-                    style={[styles.impactBtn, impact === 'positive' && styles.positive]}
-                  >
-                    <MaterialCommunityIcons name="thumb-up-outline" size={14} color={colors.indigo} />
-                    <Text style={styles.impactText}>Positivo</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => toggleImpact(step.id, 'negative')}
-                    style={[styles.impactBtn, impact === 'negative' && styles.negative]}
-                  >
-                    <MaterialCommunityIcons name="thumb-down-outline" size={14} color={colors.red} />
-                    <Text style={styles.impactText}>Negativo</Text>
-                  </Pressable>
-                </View>
-                {impact === 'negative' && (
-                  <TextInput
-                    label="Justificativa (obrigatória) *"
-                    value={comments[step.id] ?? ''}
-                    onChangeText={(value) =>
-                      setComments((current) => ({ ...current, [step.id]: value }))
-                    }
-                    mode="outlined"
-                    dense
-                    multiline
-                  />
-                )}
-                {derived ? (
-                  <Text style={styles.derived}>
-                    Nota derivada: {derived.score} · tempo {derived.timeFactor >= 0 ? '+' : ''}
-                    {derived.timeFactor}
+                {!countsTowardEvaluation ? (
+                  <Text style={styles.inheritedTag}>
+                    Sem estimativa — não entra na urgência nem na avaliação de eficiência
                   </Text>
-                ) : null}
+                ) : (
+                  <>
+                    <View style={styles.impactRow}>
+                      <Pressable
+                        onPress={() => toggleImpact(step.id, 'positive')}
+                        style={[styles.impactBtn, impact === 'positive' && styles.positive]}
+                      >
+                        <MaterialCommunityIcons name="thumb-up-outline" size={14} color={colors.indigo} />
+                        <Text style={styles.impactText}>Positivo</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => toggleImpact(step.id, 'negative')}
+                        style={[styles.impactBtn, impact === 'negative' && styles.negative]}
+                      >
+                        <MaterialCommunityIcons name="thumb-down-outline" size={14} color={colors.red} />
+                        <Text style={styles.impactText}>Negativo</Text>
+                      </Pressable>
+                    </View>
+                    {impact === 'negative' && (
+                      <TextInput
+                        label="Justificativa (obrigatória) *"
+                        value={comments[step.id] ?? ''}
+                        onChangeText={(value) =>
+                          setComments((current) => ({ ...current, [step.id]: value }))
+                        }
+                        mode="outlined"
+                        dense
+                        multiline
+                      />
+                    )}
+                    {derived ? (
+                      <Text style={styles.derived}>
+                        Nota derivada: {derived.score} · tempo {derived.timeFactor >= 0 ? '+' : ''}
+                        {derived.timeFactor}
+                      </Text>
+                    ) : null}
+                  </>
+                )}
               </View>
             );
           })}
@@ -202,49 +223,3 @@ export function ActivityFeedbackModal({
     </Portal>
   );
 }
-
-const styles = StyleSheet.create({
-  shell: {
-    margin: 16,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 16,
-    maxHeight: '92%',
-    gap: 8,
-  },
-  scroll: { maxHeight: 480 },
-  title: { fontSize: 18, fontWeight: '700', color: colors.nearBlack },
-  subtitle: { fontSize: 12, color: colors.muted },
-  section: { fontSize: 13, fontWeight: '700', marginTop: 8, color: colors.nearBlack },
-  hint: { fontSize: 11, color: colors.muted, lineHeight: 16, marginBottom: 8 },
-  error: { fontSize: 11, color: colors.red },
-  stepCard: {
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    borderRadius: 10,
-    padding: 10,
-    gap: 6,
-    marginBottom: 8,
-  },
-  stepLabel: { fontSize: 11, fontWeight: '700', color: colors.indigo },
-  stepTitle: { fontSize: 12, fontWeight: '600' },
-  inheritedTag: { fontSize: 10, color: '#D97706', fontWeight: '600' },
-  impactRow: { flexDirection: 'row', gap: 8 },
-  impactBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-  },
-  positive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
-  negative: { borderColor: colors.red, backgroundColor: `${colors.red}10` },
-  impactText: { fontSize: 11, fontWeight: '600' },
-  derived: { fontSize: 10, color: colors.muted },
-  actions: { flexDirection: 'row', gap: 8 },
-  btn: { flex: 1 },
-});

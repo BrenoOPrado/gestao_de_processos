@@ -4,13 +4,30 @@
     "strict": true,
     "ignoreDeprecations": "6.0",
     "paths": {
-      "@ascendra/shared": ["../shared/src/index.ts"],
-      "@ascendra/shared/*": ["../shared/src/*"],
-      "@/*": ["./src/*"],
-      "@mock": ["../mock/index.ts"],
-      "@mock/*": ["../mock/*"]
+      "@ascendra/shared": [
+        "../shared/src/index.ts"
+      ],
+      "@ascendra/shared/*": [
+        "../shared/src/*"
+      ],
+      "@/*": [
+        "./src/*"
+      ],
+      "@mock": [
+        "../mock/index.ts"
+      ],
+      "@mock/*": [
+        "../mock/*"
+      ]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

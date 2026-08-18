@@ -3,6 +3,7 @@ import {
   Step,
   User,
   InheritedProblemClaim,
+  MonthlyEfficiencyEntry,
   ProcessFormValues,
   StepLabelInfo,
   WEEKLY_WORK_HOURS,
@@ -51,6 +52,38 @@ export function getTeam(): User[] {
 
 export function getTeamEfficiency(userId: string) {
   return db.efficiencyByCategory(userId);
+}
+
+/**
+ * Eficiência mensal por colaborador (achatada) para os gráficos de análise do
+ * gestor: valor geral (média das categorias com dados) + por categoria.
+ */
+export function listMonthlyEfficiency(): MonthlyEfficiencyEntry[] {
+  const nameById = new Map(db.listUsers().map((user) => [user.id, user.name]));
+
+  return db.listMonthlyHistory().map((entry) => {
+    const profile = entry.efficiencyProfile;
+    const categoryValues = [
+      profile.activeEfficiency,
+      profile.reactiveEfficiency,
+      profile.preventiveEfficiency,
+    ];
+    const withData = categoryValues.filter((value) => value > 0);
+    const general = withData.length
+      ? Math.round(withData.reduce((sum, value) => sum + value, 0) / withData.length)
+      : 0;
+
+    return {
+      userId: entry.userId,
+      userName: nameById.get(entry.userId) ?? entry.userId,
+      month: entry.month,
+      general,
+      active: profile.activeEfficiency,
+      reactive: profile.reactiveEfficiency,
+      preventive: profile.preventiveEfficiency,
+      completedTasks: profile.totalCompletedTasks,
+    };
+  });
 }
 
 export function getEmployeeById(id: string): User {
@@ -306,7 +339,8 @@ function buildStepsFromForm(
           ? [...new Set(form.processAssigneeIds)]
           : [];
 
-    const estimatedHours = parseEstimatedHours(formStep.estimatedHours);
+    const hasTimeEstimate = formStep.hasTimeEstimate !== false;
+    const estimatedHours = hasTimeEstimate ? parseEstimatedHours(formStep.estimatedHours) : 0;
 
     return {
       id: formStep.id ?? generateStepId(processId, index),
@@ -314,6 +348,7 @@ function buildStepsFromForm(
       title: formStep.title.trim(),
       description: formStep.description.trim(),
       estimatedHours,
+      hasTimeEstimate,
       deadline: processDeadline,
       weight: existing?.weight ?? 0,
       status: existing?.status ?? (assigneeIds.length > 0 ? 'assigned' : 'pending'),

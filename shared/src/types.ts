@@ -104,6 +104,11 @@ export interface Step {
   actualHours?: number;
   completedAt?: string;
   completedBy?: string;
+  /**
+   * Quando `false`, a etapa não tem horas estimadas: não entra na urgência
+   * do processo, na carga e na avaliação de eficiência. Padrão: `true`.
+   */
+  hasTimeEstimate?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -204,6 +209,18 @@ export interface MonthlyHistory {
   efficiencyProfile: EfficiencyProfile;
   assignmentsCount: number;
   createdAt: string;
+}
+
+/** Entrada achatada de eficiência mensal por colaborador (para gráficos). */
+export interface MonthlyEfficiencyEntry {
+  userId: string;
+  userName: string;
+  month: string;
+  general: number;
+  active: number;
+  reactive: number;
+  preventive: number;
+  completedTasks: number;
 }
 
 export interface ManagerEvaluation {

@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Button } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { CategoryTag } from '@/components/ui/CategoryTag';
 import { colors, categoryColors, getEfficiencyColor, spacing } from '@/config/theme';
+import { profileScreenStyles as styles } from '@/config/styles';
 import { exportEfficiencyProfilePdf } from '@/services/profile-export.service';
 import { listUserFeedbackAudit } from '@/services/feedback.service';
 import { getTeamEfficiency } from '@/services/processes.service';
@@ -166,41 +167,3 @@ export default function ProfileScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
-  headerCard: { flexDirection: 'row', gap: 16, alignItems: 'center' },
-  name: { fontSize: 20, fontWeight: '700', color: colors.nearBlack },
-  role: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
-  scoreCard: { alignItems: 'center', borderWidth: 1.5 },
-  scoreLabel: { fontSize: 10, color: colors.muted, letterSpacing: 1 },
-  scoreValue: { fontSize: 56, fontWeight: '700', lineHeight: 60 },
-  scoreHint: { fontSize: 12, color: colors.darkGray, marginTop: 4 },
-  sectionTitle: { fontSize: 11, fontWeight: '700', color: colors.muted, letterSpacing: 1 },
-  catCard: { gap: 8 },
-  catHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  catName: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
-  catValue: { fontSize: 22, fontWeight: '700' },
-  track: { height: 8, borderRadius: 999, backgroundColor: colors.lightGray, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 999 },
-  auditCard: { gap: 4 },
-  auditHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  auditTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.nearBlack },
-  auditScore: { fontSize: 12, fontWeight: '700', color: colors.indigo },
-  auditMeta: { fontSize: 11, color: colors.darkGray },
-  auditComment: { fontSize: 11, color: colors.muted, fontStyle: 'italic', marginTop: 4 },
-  exportHeader: { flexDirection: 'row', gap: 12, marginBottom: 12, alignItems: 'center' },
-  exportTitle: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
-  exportSubtitle: { fontSize: 11, color: colors.darkGray },
-  securityBanner: {
-    flexDirection: 'row',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: `${colors.green}12`,
-    borderWidth: 1,
-    borderColor: `${colors.green}30`,
-    alignItems: 'center',
-  },
-  securityText: { flex: 1, fontSize: 10, color: colors.green, lineHeight: 14 },
-});

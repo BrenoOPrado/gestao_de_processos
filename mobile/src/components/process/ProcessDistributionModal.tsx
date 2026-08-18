@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
+import { View, Text, ScrollView, Pressable, Alert } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { colors } from '@/config/theme';
+import { processDistributionModalStyles as styles } from '@/config/styles';
 import { ProcessWithSteps } from '@/types';
 import { User } from '@/types';
 import {
@@ -15,7 +16,7 @@ import {
   formatStepExecutionMode,
 } from '@/domain/process-distribution';
 import { computeStepDisplayLabels, formatStepDependencyHint } from '@/domain/step-labels';
-import { formatAssigneeNames, getStepAssigneeIds, filterTeamBySearch, getTeamMemberColorIndex, getProcessCollaborators } from '@/domain/step-assignees';
+import { formatAssigneeNames, getStepAssigneeIds, filterTeamBySearch, getTeamMemberColorIndex, getProcessCollaborators, hasStepTimeEstimate } from '@/domain/step-assignees';
 import { applyDistribution } from '@/services/processes.service';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
 
@@ -330,7 +331,7 @@ function StepAssigneeRow({
             />
           </View>
           <Text style={styles.stepMeta}>
-            {node.step.estimatedHours}h ·{' '}
+            {hasStepTimeEstimate(node.step) ? `${node.step.estimatedHours}h` : 'Sem estimativa'} ·{' '}
             {isCompleted ? 'concluída' : formatStepExecutionMode(node.mode)}
             {dependencyHint ? ` · ${dependencyHint}` : ''}
             {node.step.description ? ' · toque para ver como realizar' : ''}
@@ -386,7 +387,7 @@ function StepAssigneeRow({
             />
           </Pressable>
 
-          {selectedIds.length > 1 && (
+          {selectedIds.length > 1 && hasStepTimeEstimate(node.step) && (
             <Text style={styles.sharedHint}>
               {node.step.estimatedHours}h divididas entre {selectedIds.length} pessoas (
               {(node.step.estimatedHours / selectedIds.length).toFixed(1)}h cada)
@@ -495,199 +496,3 @@ function groupNodes(nodes: StepDistributionNode[]) {
     return levelA - levelB;
   });
 }
-
-const styles = StyleSheet.create({
-  modal: {
-    margin: 16,
-    maxHeight: '88%',
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 20,
-    overflow: 'hidden',
-  },
-  fixedHeader: {
-    gap: 10,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.midGray,
-    marginBottom: 4,
-  },
-  title: { fontSize: 20, fontWeight: '700', color: colors.nearBlack, lineHeight: 26 },
-  sectionLabel: { fontSize: 12, fontWeight: '600', color: colors.darkGray },
-  hint: { fontSize: 11, color: colors.muted, lineHeight: 16 },
-  teamQuickAccess: { gap: 6 },
-  teamQuickLabel: { fontSize: 11, fontWeight: '600', color: colors.darkGray },
-  teamQuickEmpty: { fontSize: 11, color: colors.muted, fontStyle: 'italic' },
-  teamChips: { gap: 8, paddingVertical: 2 },
-  teamChip: {
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
-    minWidth: 72,
-  },
-  teamChipOverloaded: {
-    borderColor: `${colors.red}66`,
-    backgroundColor: `${colors.red}08`,
-  },
-  teamChipName: { fontSize: 10, fontWeight: '600', color: colors.nearBlack, maxWidth: 72 },
-  teamChipLoad: { fontSize: 9, color: colors.muted },
-  scrollBody: { flexGrow: 1, flexShrink: 1 },
-  scrollContent: { gap: 10, paddingBottom: 8 },
-  alertCard: { backgroundColor: `${colors.red}10`, borderColor: `${colors.red}40`, gap: 6 },
-  alertRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  alertText: { flex: 1, fontSize: 11, color: colors.red, lineHeight: 15 },
-  group: { marginBottom: 12, gap: 8 },
-  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  groupTitle: { fontSize: 12, fontWeight: '600', color: colors.darkGray },
-  stepRow: {
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    borderRadius: 12,
-    padding: 10,
-    gap: 8,
-    backgroundColor: colors.lightGray,
-  },
-  stepRowCompleted: {
-    borderColor: `${colors.green}88`,
-    backgroundColor: `${colors.green}14`,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.green,
-  },
-  stepRowUnassigned: {
-    borderColor: `${colors.red}88`,
-    backgroundColor: `${colors.red}10`,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.red,
-  },
-  stepHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  stepInfo: { flex: 1, gap: 2 },
-  stepTitleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  completedIcon: { marginTop: 1 },
-  stepTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.nearBlack },
-  stepTitleCompleted: { color: colors.green, textDecorationLine: 'line-through' },
-  stepTitleUnassigned: { color: colors.red },
-  stepMeta: { fontSize: 10, color: colors.muted },
-  stepDescriptionBox: {
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: `${colors.indigo}33`,
-    gap: 4,
-  },
-  stepDescriptionLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.indigo,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  stepDescriptionText: { fontSize: 12, lineHeight: 18, color: colors.darkGray },
-  unassignedBadge: {
-    backgroundColor: `${colors.red}22`,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  unassignedBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: colors.red,
-    textTransform: 'uppercase',
-  },
-  completedBadge: {
-    backgroundColor: `${colors.green}22`,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  completedBadgeText: { fontSize: 9, fontWeight: '700', color: colors.green, textTransform: 'uppercase' },
-  completedAssigneeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: `${colors.green}18`,
-  },
-  completedAssignee: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.darkGray },
-  sharedHint: { fontSize: 10, color: colors.indigo },
-  assigneePicker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: `${colors.indigo}44`,
-    gap: 8,
-  },
-  assigneePickerText: { flex: 1, fontSize: 12, color: colors.indigo, fontWeight: '600' },
-  assigneePickerUnassigned: {
-    borderColor: `${colors.red}55`,
-    backgroundColor: `${colors.red}08`,
-  },
-  assigneePickerTextUnassigned: { color: colors.red },
-  teamOptions: { gap: 8 },
-  teamSearchInput: {
-    backgroundColor: colors.white,
-    fontSize: 12,
-    height: 40,
-  },
-  teamSearchOutline: { borderRadius: 10 },
-  teamSearchEmpty: {
-    fontSize: 11,
-    color: colors.muted,
-    textAlign: 'center',
-    paddingVertical: 8,
-  },
-  teamOptionsList: { maxHeight: 220 },
-  teamOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
-    backgroundColor: colors.white,
-    overflow: 'hidden',
-  },
-  teamOptionActive: { borderWidth: 1, borderColor: colors.indigo },
-  teamOptionMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 8,
-  },
-  teamOptionToggle: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderLeftWidth: 1,
-    borderLeftColor: colors.midGray,
-  },
-  teamOptionInfo: { flex: 1 },
-  teamOptionName: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
-  teamOptionRole: { fontSize: 10, color: colors.darkGray },
-  teamOptionLoad: { fontSize: 10, color: colors.muted },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.midGray,
-  },
-  actionButton: { flex: 1, minWidth: 120 },
-});

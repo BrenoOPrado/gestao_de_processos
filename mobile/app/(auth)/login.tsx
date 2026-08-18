@@ -3,14 +3,13 @@ import {
   View,
   Text,
   Image,
-  StyleSheet,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Button, TextInput, HelperText } from 'react-native-paper';
-import { colors, spacing } from '@/config/theme';
+import { loginScreenStyles as styles } from '@/config/styles';
 import { useAuthStore } from '@/stores';
 import { isFirebaseConfigured } from '@/config/firebase';
 
@@ -95,45 +94,3 @@ export default function LoginScreen() {
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.lightGray },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.xl,
-  },
-  hero: { alignItems: 'center' },
-  logo: { width: 88, height: 88, borderRadius: 20, marginBottom: spacing.md },
-  brand: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: colors.indigo,
-    letterSpacing: 2,
-  },
-  subtitle: {
-    marginTop: 4,
-    color: colors.darkGray,
-    textAlign: 'center',
-  },
-  form: { gap: spacing.sm },
-  input: { marginTop: spacing.sm },
-  button: { marginTop: spacing.md },
-  demoBox: {
-    marginTop: spacing.lg,
-    padding: spacing.lg,
-    borderRadius: 16,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    gap: spacing.sm,
-  },
-  demoTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.darkGray,
-    textAlign: 'center',
-  },
-  demoButton: { borderColor: colors.indigo },
-});

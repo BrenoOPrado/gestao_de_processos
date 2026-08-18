@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FAB } from 'react-native-paper';
 import { useFocusEffect } from 'expo-router';
@@ -9,6 +9,7 @@ import { ProcessDistributionModal } from '@/components/process/ProcessDistributi
 import { ProcessFormModal } from '@/components/process/ProcessFormModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
 import { colors, categoryColors, spacing } from '@/config/theme';
+import { managerProcessesStyles as styles } from '@/config/styles';
 import {
   listProcessesWithProgress,
   listDemoTeam,
@@ -401,119 +402,3 @@ function ProcessListItem({
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 100 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
-  subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
-  filters: { gap: 8 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
-  },
-  chipText: { fontSize: 11, fontWeight: '600', color: colors.darkGray },
-  chipScheduleActive: { backgroundColor: colors.indigo, borderColor: colors.indigo },
-  processCard: { gap: 8, paddingVertical: 12 },
-  processCardCollapsed: { gap: 6, paddingVertical: 10, paddingHorizontal: 12 },
-  collapsedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  progressValueCompact: { fontSize: 11, fontWeight: '700', minWidth: 32, textAlign: 'right' },
-  progressTrackCompact: {
-    height: 4,
-    borderRadius: 999,
-    backgroundColor: colors.lightGray,
-    overflow: 'hidden',
-    marginTop: 2,
-  },
-  expandedBody: { gap: 8, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.midGray },
-  expandedActions: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  secondaryAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.indigo,
-    backgroundColor: `${colors.indigo}08`,
-  },
-  secondaryActionText: { fontSize: 12, fontWeight: '600', color: colors.indigo },
-  primaryAction: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: colors.indigo,
-  },
-  primaryActionText: { fontSize: 12, fontWeight: '700', color: colors.white },
-  processCardUnassigned: {
-    borderColor: `${colors.red}66`,
-    borderWidth: 1.5,
-    backgroundColor: `${colors.red}06`,
-  },
-  processCardDormant: {
-    borderColor: `${colors.indigo}44`,
-    backgroundColor: `${colors.indigo}06`,
-  },
-  dormantBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: `${colors.indigo}12`,
-  },
-  dormantBannerText: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.indigo },
-  instanceDesc: { fontSize: 10, color: colors.muted, marginTop: 2 },
-  activateButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: colors.indigo,
-  },
-  activateButtonText: { fontSize: 12, fontWeight: '700', color: colors.white },
-  unassignedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: `${colors.red}12`,
-  },
-  unassignedBannerText: {
-    flex: 1,
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.red,
-  },
-  processTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.nearBlack },
-  assignee: { fontSize: 11, color: colors.darkGray },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  metaText: { fontSize: 11, color: colors.muted },
-  progressValue: { fontSize: 11, fontWeight: '600' },
-  progressTrack: { height: 6, borderRadius: 999, backgroundColor: colors.lightGray, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 999 },
-  emptyCard: { alignItems: 'center', gap: 8, paddingVertical: 24 },
-  emptyTitle: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
-  emptyText: { fontSize: 12, color: colors.muted, textAlign: 'center', lineHeight: 18 },
-  fab: { position: 'absolute', right: 16, bottom: 16, backgroundColor: colors.indigo },
-});

@@ -12,11 +12,22 @@ export function isUserAssignedToStep(step: Step, userId: string): boolean {
   return getStepAssigneeIds(step).includes(userId);
 }
 
+/** Indica se a etapa tem horas estimadas (ausente = sim, para dados antigos). */
+export function hasStepTimeEstimate(step: { hasTimeEstimate?: boolean }): boolean {
+  return step.hasTimeEstimate !== false;
+}
+
 /** Horas atribuídas a cada colaborador quando há divisão na mesma etapa. */
 export function getStepHoursPerAssignee(step: Step): number {
+  if (!hasStepTimeEstimate(step) || step.estimatedHours <= 0) return 0;
   const count = getStepAssigneeIds(step).length;
   if (count === 0) return step.estimatedHours;
   return Number((step.estimatedHours / count).toFixed(2));
+}
+
+export function formatStepHoursLabel(step: Step): string {
+  if (!hasStepTimeEstimate(step)) return 'Sem estimativa de tempo';
+  return `${step.estimatedHours}h estimadas`;
 }
 
 export function formatAssigneeNames(ids: string[], teamById: Record<string, string>): string {

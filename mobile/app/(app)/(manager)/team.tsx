@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { colors, categoryColors, getEfficiencyColor, spacing } from '@/config/theme';
+import { managerTeamStyles as styles } from '@/config/styles';
 import { CATEGORY_LABELS, TaskCategory, User } from '@/types';
 import { listDemoTeam, getTeamEfficiency } from '@/services/processes.service';
 import { useProcessesStore } from '@/stores';
@@ -76,26 +77,3 @@ function TeamMemberCard({
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
-  subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
-  card: { gap: 12 },
-  header: { flexDirection: 'row', gap: 12 },
-  headerInfo: { flex: 1 },
-  headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  name: { fontSize: 15, fontWeight: '600', color: colors.nearBlack },
-  avg: { fontSize: 22, fontWeight: '700' },
-  role: { fontSize: 11, color: colors.darkGray, marginTop: 2 },
-  categories: { flexDirection: 'row', gap: 8 },
-  catBox: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  catValue: { fontSize: 16, fontWeight: '700' },
-  catLabel: { fontSize: 9, color: colors.darkGray, marginTop: 2 },
-});

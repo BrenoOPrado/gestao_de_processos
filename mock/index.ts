@@ -22,7 +22,7 @@ import { MOCK_ASSIGNMENTS } from './data/assignments.mock';
 import { MOCK_INDIVIDUAL_RECORDS } from './data/individual-records.mock';
 import { MOCK_TASK_PERFORMANCES } from './data/task-performances.mock';
 import { MOCK_MANAGER_EVALUATIONS } from './data/manager-evaluations.mock';
-import { MOCK_MONTHLY_HISTORY } from './data/monthly-history.mock';
+import { MOCK_MONTHLY_HISTORY, buildMonthlyHistoryFromRecords } from './data/monthly-history.mock';
 import { MOCK_COMMENTS } from './data/comments.mock';
 import { MOCK_FEEDBACKS } from './data/feedbacks.mock';
 import { MOCK_CONFLICT_NOTIFICATIONS } from './data/conflict-notifications.mock';
@@ -289,6 +289,11 @@ export function getMockTeamAsUsers(): User[] {
   return getMockEmployees().map(toPublicUser);
 }
 
+/** Histórico mensal (eficiência por mês/colaborador) para análises do gestor. */
+export function getMockMonthlyHistory() {
+  return MOCK_DATABASE.monthlyHistory;
+}
+
 // ─── Mutações em memória (criação/edição de processos) ───────────────────────
 
 const REFERENCE_DATE = new Date('2026-06-30');
@@ -522,6 +527,7 @@ function applyActivityFeedbackToMetrics(feedback: ActivityFeedback): void {
     if (!step) return;
 
     derived.assigneeIds.forEach((userId) => {
+      if (derived.weightHours <= 0) return;
       const recordId = `rec-fb-${feedback.id}-${derived.stepId}-${userId}`;
       if (MOCK_DATABASE.individualRecords.some((record) => record.id === recordId)) return;
 
@@ -559,34 +565,13 @@ function applyActivityFeedbackToMetrics(feedback: ActivityFeedback): void {
 }
 
 function refreshMonthlyHistoryProfiles(): void {
-  const month = '2026-06';
-  MOCK_DATABASE.monthlyHistory = MOCK_DATABASE.users
+  const employeeIds = MOCK_DATABASE.users
     .filter((user) => user.role === 'employee')
-    .map((user) => {
-      const performances = MOCK_DATABASE.taskPerformances.filter((perf) => perf.userId === user.id);
-      const efficiency = computeUserEfficiencyByCategory(user.id);
-
-      return {
-        id: `history-${user.id}-${month}`,
-        userId: user.id,
-        month,
-        completedSteps: performances.map((perf) => perf.id),
-        efficiencyProfile: {
-          userId: user.id,
-          activeEfficiency: efficiency.active,
-          reactiveEfficiency: efficiency.reactive,
-          preventiveEfficiency: efficiency.preventive,
-          totalCompletedTasks: performances.length,
-          isAvailable: performances.length >= 10,
-          tasksRemaining: Math.max(0, 10 - performances.length),
-          periodStart: '2026-01',
-          periodEnd: month,
-          updatedAt: new Date().toISOString(),
-        },
-        assignmentsCount: performances.length,
-        createdAt: new Date().toISOString(),
-      };
-    });
+    .map((user) => user.id);
+  MOCK_DATABASE.monthlyHistory = buildMonthlyHistoryFromRecords(
+    MOCK_DATABASE.individualRecords,
+    employeeIds,
+  );
 }
 
 export function getMockActivityFeedbacks(processId?: string) {

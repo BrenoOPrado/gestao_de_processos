@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, spacing } from '@/config/theme';
+import { colors } from '@/config/theme';
 import { AppNotification } from '@/types';
 import { useNotificationStore } from '@/stores';
+import { notificationsPanelStyles as styles } from '@/config/styles';
 
 interface NotificationsPanelProps {
   visible: boolean;
@@ -72,51 +73,3 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.lightGray,
-    zIndex: 40,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.midGray,
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 20, fontWeight: '700', color: colors.nearBlack },
-  countBadge: {
-    backgroundColor: colors.red,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  countText: { color: colors.white, fontSize: 11, fontWeight: '700' },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  markRead: { color: colors.indigo, fontSize: 12, fontWeight: '600' },
-  list: { padding: spacing.lg, gap: 10 },
-  item: {
-    flexDirection: 'row',
-    gap: 12,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 14,
-  },
-  iconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: { flex: 1 },
-  itemTitle: { fontSize: 13, fontWeight: '600', color: colors.nearBlack },
-  itemBody: { fontSize: 12, color: colors.darkGray, marginTop: 4, lineHeight: 18 },
-});

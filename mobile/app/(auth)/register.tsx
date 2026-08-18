@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { Button, TextInput, HelperText, SegmentedButtons } from 'react-native-paper';
-import { colors, spacing } from '@/config/theme';
+import { registerScreenStyles as styles } from '@/config/styles';
 import { useAuthStore } from '@/stores';
 import { UserRole } from '@/types';
 
@@ -77,10 +77,3 @@ export default function RegisterScreen() {
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.lightGray },
-  content: { padding: spacing.xl, gap: spacing.sm },
-  input: { marginTop: spacing.sm },
-  segment: { marginVertical: spacing.md },
-});

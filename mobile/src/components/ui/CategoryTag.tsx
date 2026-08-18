@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { categoryColors, colors } from '@/config/theme';
+import { View, Text } from 'react-native';
+import { categoryColors } from '@/config/theme';
 import { CATEGORY_LABELS, TaskCategory } from '@/types';
+import { categoryTagStyles as styles } from '@/config/styles';
 
 interface CategoryTagProps {
   category: TaskCategory;
@@ -17,16 +18,3 @@ export function CategoryTag({ category }: CategoryTagProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  tag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  text: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-});

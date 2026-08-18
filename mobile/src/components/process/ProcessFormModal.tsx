@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  StyleSheet,
   Pressable,
   Alert,
   KeyboardAvoidingView,
@@ -14,6 +13,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/Avatar';
 import { DateInputField } from '@/components/ui/DateInputField';
 import { colors, categoryColors } from '@/config/theme';
+import { processFormModalStyles as styles } from '@/config/styles';
 import {
   User,
   CATEGORY_LABELS,
@@ -592,6 +592,7 @@ function StepEditor({
       : step.assigneeIds.length === 1
         ? team.find((m) => m.id === step.assigneeIds[0])?.name ?? '1 colaborador'
         : `${step.assigneeIds.length} colaboradores`;
+  const hasEstimate = step.hasTimeEstimate !== false;
 
   return (
     <View style={styles.stepCard}>
@@ -619,14 +620,37 @@ function StepEditor({
         numberOfLines={2}
         dense
       />
-      <TextInput
-        label="Horas estimadas *"
-        value={step.estimatedHours}
-        onChangeText={(estimatedHours) => onChange({ estimatedHours })}
-        mode="outlined"
-        dense
-        keyboardType="decimal-pad"
-      />
+      <Pressable
+        onPress={() =>
+          onChange({
+            hasTimeEstimate: !hasEstimate,
+            estimatedHours: hasEstimate ? '' : step.estimatedHours,
+          })
+        }
+        style={styles.relativeToggle}
+      >
+        <MaterialCommunityIcons
+          name={hasEstimate ? 'checkbox-blank-outline' : 'checkbox-marked'}
+          size={20}
+          color={hasEstimate ? colors.muted : colors.indigo}
+        />
+        <Text style={styles.relativeLabel}>Não tenho estimativa de tempo para esta etapa</Text>
+      </Pressable>
+      {hasEstimate ? (
+        <TextInput
+          label="Horas estimadas *"
+          value={step.estimatedHours}
+          onChangeText={(estimatedHours) => onChange({ estimatedHours })}
+          mode="outlined"
+          dense
+          keyboardType="decimal-pad"
+        />
+      ) : (
+        <Text style={styles.sectionHint}>
+          Sem estimativa: esta etapa não gera urgência, não soma carga e não entra na avaliação de
+          eficiência. O restante do processo continua igual.
+        </Text>
+      )}
       <Pressable onPress={onToggleExpand} style={styles.stepAssigneeToggle}>
         <MaterialCommunityIcons name="account-outline" size={16} color={colors.indigo} />
         <Text style={styles.stepAssigneeLabel}>Responsáveis: {assigneeLabel}</Text>
@@ -665,141 +689,3 @@ function StepEditor({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  modalShell: {
-    margin: 12,
-    maxHeight: '92%',
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  modal: { flex: 1 },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 8,
-  },
-  modalTitle: { fontSize: 20, fontWeight: '700', color: colors.nearBlack },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 16, gap: 10 },
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.nearBlack, marginTop: 8 },
-  sectionHint: { fontSize: 11, color: colors.muted, lineHeight: 16 },
-  hint: { fontSize: 11, color: colors.indigo, lineHeight: 16 },
-  fieldLabel: { fontSize: 11, color: colors.darkGray, fontWeight: '600', marginTop: 4 },
-  row: { flexDirection: 'row', gap: 8 },
-  halfField: { flex: 1 },
-  option: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    alignItems: 'center',
-    backgroundColor: colors.lightGray,
-  },
-  optionActive: { backgroundColor: `${colors.indigo}15`, borderColor: `${colors.indigo}55` },
-  optionText: { fontSize: 10, fontWeight: '600', color: colors.darkGray },
-  recurrenceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  recurrenceChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
-  },
-  recurrenceChipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}15` },
-  recurrenceText: { fontSize: 10, fontWeight: '600', color: colors.darkGray },
-  recurrenceTextActive: { color: colors.indigo },
-  relativeBox: { gap: 8 },
-  relativeToggle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  relativeLabel: { fontSize: 12, color: colors.darkGray, fontWeight: '600' },
-  assignButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: `${colors.indigo}55`,
-    backgroundColor: `${colors.indigo}08`,
-    marginTop: 8,
-  },
-  assignButtonText: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.indigo },
-  assigneeSummary: { fontSize: 11, fontWeight: '600', color: colors.darkGray },
-  assignPanel: { gap: 6, paddingBottom: 4 },
-  searchInput: { backgroundColor: colors.white, fontSize: 12 },
-  teamChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
-  },
-  teamChipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
-  teamChipInfo: { flex: 1 },
-  teamChipName: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
-  teamChipRole: { fontSize: 10, color: colors.muted },
-  addStepLarge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: colors.indigo,
-    borderStyle: 'dashed',
-    backgroundColor: `${colors.indigo}08`,
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  addStepLargeText: { fontSize: 14, fontWeight: '700', color: colors.indigo },
-  stepCard: {
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    backgroundColor: colors.lightGray,
-  },
-  stepCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  stepCardTitle: { fontSize: 12, fontWeight: '700', color: colors.indigo },
-  stepAssigneeToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
-  },
-  stepAssigneeLabel: { flex: 1, fontSize: 11, color: colors.darkGray, fontWeight: '600' },
-  stepAssigneeList: { gap: 6 },
-  errorBox: {
-    backgroundColor: `${colors.red}12`,
-    borderRadius: 10,
-    padding: 10,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: `${colors.red}44`,
-  },
-  errorText: { fontSize: 11, color: colors.red },
-  actions: {
-    flexDirection: 'row',
-    gap: 8,
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: colors.midGray,
-  },
-  actionButton: { flex: 1 },
-});

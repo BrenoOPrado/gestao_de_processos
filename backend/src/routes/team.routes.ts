@@ -48,4 +48,7 @@ export async function teamRoutes(app: FastifyInstance) {
   app.get<{ Params: { userId: string } }>('/users/:userId/individual-records', async (request) =>
     db.listIndividualRecords(request.params.userId),
   );
+
+  // Análises do gestor: eficiência mensal por colaborador (para gráficos)
+  app.get('/analytics/monthly-efficiency', async () => processes.listMonthlyEfficiency());
 }

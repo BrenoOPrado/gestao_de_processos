@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { Slot, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsPanel } from '@/components/layout/NotificationsPanel';
-import { colors } from '@/config/theme';
+import { appLayoutStyles as styles } from '@/config/styles';
 import { useAuthStore } from '@/stores';
 
 export default function AppLayout() {
@@ -25,8 +25,3 @@ export default function AppLayout() {
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.lightGray },
-  content: { flex: 1 },
-});

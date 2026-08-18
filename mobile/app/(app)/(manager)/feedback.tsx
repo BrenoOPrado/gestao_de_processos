@@ -1,11 +1,13 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Button } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ActivityFeedbackModal } from '@/components/process/ActivityFeedbackModal';
 import { colors, spacing } from '@/config/theme';
+import { managerFeedbackStyles as styles } from '@/config/styles';
 import {
   listPendingInheritedProblems,
   listProcessesPendingFeedback,
@@ -107,15 +109,17 @@ export default function ManagerFeedbackScreen() {
         </Card>
       )}
       {pendingFeedback.map((process) => (
-        <Pressable key={process.id} onPress={() => setFeedbackProcessId(process.id)}>
-          <Card style={styles.card}>
-            <View style={styles.row}>
-              <Text style={styles.cardTitle}>{process.title}</Text>
-              <CategoryTag category={process.category} />
-            </View>
-            <Text style={styles.hint}>Toque para avaliar com nota geral e atribuição de causa</Text>
-          </Card>
-        </Pressable>
+        <Card key={process.id} style={styles.card}>
+          <View style={styles.row}>
+            <Text style={styles.cardTitle}>{process.title}</Text>
+            <CategoryTag category={process.category} />
+          </View>
+          <Text style={styles.hint}>Nota geral e atribuição de causa por etapa</Text>
+          <Pressable onPress={() => setFeedbackProcessId(process.id)} style={styles.evaluateButton}>
+            <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.white} />
+            <Text style={styles.evaluateButtonText}>Avaliar</Text>
+          </Pressable>
+        </Card>
       ))}
 
       {user && (
@@ -174,19 +178,3 @@ function PendingClaimCard({
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
-  subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
-  section: { fontSize: 14, fontWeight: '700', color: colors.nearBlack, marginTop: 8 },
-  empty: { fontSize: 12, color: colors.muted },
-  card: { gap: 6 },
-  cardTitle: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
-  meta: { fontSize: 11, color: colors.muted },
-  description: { fontSize: 12, color: colors.darkGray, lineHeight: 18, marginVertical: 4 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  btn: { flex: 1 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  hint: { fontSize: 10, color: colors.indigo, fontWeight: '600' },
-});

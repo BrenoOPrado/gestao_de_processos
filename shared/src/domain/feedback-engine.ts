@@ -9,12 +9,14 @@ import {
   StepImpactCause,
   TaskCategory,
 } from '../types';
+import { hasStepTimeEstimate } from './step-assignees';
 
 export interface FeedbackStepInput {
   stepId: string;
   estimatedHours: number;
   actualHours?: number;
   assigneeIds: string[];
+  hasTimeEstimate?: boolean;
 }
 
 export interface DistributeFeedbackInput {
@@ -46,7 +48,9 @@ export function computeTimeAdjustment(estimatedHours: number, actualHours?: numb
 }
 
 export function distributeActivityScores(input: DistributeFeedbackInput): DerivedStepScore[] {
-  const totalHours = input.steps.reduce((sum, step) => sum + step.estimatedHours, 0);
+  const countableHours = input.steps
+    .filter((step) => hasStepTimeEstimate(step) && step.estimatedHours > 0)
+    .reduce((sum, step) => sum + step.estimatedHours, 0);
   const impactByStep = new Map(
     input.attributions.map((item) => [item.stepId, item] as const),
   );
@@ -54,7 +58,21 @@ export function distributeActivityScores(input: DistributeFeedbackInput): Derive
   return input.steps.map((step) => {
     const attribution = impactByStep.get(step.stepId);
     const impact: StepImpactCause = attribution?.impact ?? 'neutral';
-    const weightRatio = totalHours > 0 ? step.estimatedHours / totalHours : 0;
+    const counts = hasStepTimeEstimate(step) && step.estimatedHours > 0;
+
+    if (!counts) {
+      return {
+        stepId: step.stepId,
+        assigneeIds: step.assigneeIds,
+        score: clampScore(input.overallScore),
+        impact: 'neutral',
+        timeFactor: 0,
+        weightHours: 0,
+        comment: attribution?.comment,
+      };
+    }
+
+    const weightRatio = countableHours > 0 ? step.estimatedHours / countableHours : 0;
     const timeAdj = computeTimeAdjustment(step.estimatedHours, step.actualHours);
 
     let score = input.overallScore;
@@ -125,6 +143,7 @@ export function stepsToFeedbackInput(
     actualHours?: number;
     assigneeId?: string;
     assigneeIds?: string[];
+    hasTimeEstimate?: boolean;
   }>,
 ): FeedbackStepInput[] {
   return steps.map((step) => {
@@ -139,6 +158,7 @@ export function stepsToFeedbackInput(
       estimatedHours: step.estimatedHours,
       actualHours: step.actualHours,
       assigneeIds,
+      hasTimeEstimate: step.hasTimeEstimate,
     };
   });
 }

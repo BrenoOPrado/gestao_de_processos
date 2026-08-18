@@ -4,6 +4,7 @@ import type {
   AppNotification,
   IndividualProcessRecord,
   InheritedProblemClaim,
+  MonthlyEfficiencyEntry,
   Process,
   ProcessFormValues,
   ProcessWithSteps,
@@ -245,6 +246,11 @@ export const api = {
     list: () => request<AppNotification[]>('/notifications'),
     markAllRead: () => request<AppNotification[]>('/notifications/read-all', { method: 'POST' }),
     dismiss: (id: string) => request<AppNotification[]>(`/notifications/${id}`, { method: 'DELETE' }),
+  },
+
+  analytics: {
+    monthlyEfficiency: () =>
+      request<MonthlyEfficiencyEntry[]>('/analytics/monthly-efficiency'),
   },
 };
 

@@ -1,4 +1,5 @@
 import { Step, StepStatus } from '../types';
+import { computeStepLevels } from './process-distribution';
 
 const DONE_STATUSES = new Set<StepStatus>(['completed']);
 
@@ -37,4 +38,43 @@ export function getPreviousStepCandidates(step: Step, allSteps: Step[]): Step[] 
   return step.dependsOn
     .map((id) => allSteps.find((item) => item.id === id))
     .filter((item): item is Step => Boolean(item));
+}
+
+/**
+ * Uma etapa está "acionável agora" quando não foi concluída (nem aguarda
+ * validação) e todas as suas dependências já estão concluídas.
+ */
+export function isStepCurrentlyActionable(step: Step, allSteps: Step[]): boolean {
+  if (isStepDone(step.status) || step.status === 'completed_with_caveat') return false;
+  return step.dependsOn.every((depId) => {
+    const dep = allSteps.find((item) => item.id === depId);
+    return dep ? isStepDone(dep.status) : true;
+  });
+}
+
+/**
+ * Retorna, em ordem topológica, as etapas predecessoras (diretas e indiretas)
+ * de `target` que ainda NÃO foram concluídas — ou seja, o que falta acontecer
+ * para que a etapa do colaborador fique disponível.
+ */
+export function getIncompletePrerequisites(target: Step, allSteps: Step[]): Step[] {
+  const byId = new Map(allSteps.map((step) => [step.id, step]));
+  const seen = new Set<string>();
+  const collected = new Map<string, Step>();
+  const stack = [...target.dependsOn];
+
+  while (stack.length > 0) {
+    const id = stack.pop();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const step = byId.get(id);
+    if (!step) continue;
+    if (!isStepDone(step.status)) collected.set(step.id, step);
+    step.dependsOn.forEach((depId) => stack.push(depId));
+  }
+
+  const levels = computeStepLevels(allSteps);
+  return Array.from(collected.values()).sort(
+    (a, b) => (levels.get(a.id) ?? 0) - (levels.get(b.id) ?? 0),
+  );
 }

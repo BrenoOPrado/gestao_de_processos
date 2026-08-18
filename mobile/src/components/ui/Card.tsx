@@ -1,6 +1,7 @@
 import React, { ReactNode } from 'react';
-import { View, StyleSheet, ViewStyle, StyleProp } from 'react-native';
-import { colors, radius } from '@/config/theme';
+import { View, ViewStyle, StyleProp } from 'react-native';
+import { colors } from '@/config/theme';
+import { cardStyles as styles } from '@/config/styles';
 
 interface CardProps {
   children: ReactNode;
@@ -15,12 +16,3 @@ export function Card({ children, style, borderColor = colors.midGray }: CardProp
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    padding: 14,
-  },
-});

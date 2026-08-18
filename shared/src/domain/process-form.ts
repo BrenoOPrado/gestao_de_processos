@@ -14,6 +14,8 @@ export interface ProcessFormStep {
   title: string;
   description: string;
   estimatedHours: string;
+  /** `false` quando o gestor marca que não há estimativa de tempo. */
+  hasTimeEstimate: boolean;
   assigneeIds: string[];
   status?: StepStatus;
 }
@@ -44,6 +46,7 @@ export function createEmptyStep(): ProcessFormStep {
     title: '',
     description: '',
     estimatedHours: '',
+    hasTimeEstimate: true,
     assigneeIds: [],
   };
 }
@@ -132,9 +135,10 @@ export function validateProcessForm(values: ProcessFormValues): string[] {
     const label = `Etapa ${index + 1}`;
     if (!step.title.trim()) errors.push(`${label}: informe o título.`);
     if (!step.description.trim()) errors.push(`${label}: informe como realizar.`);
+    if (step.hasTimeEstimate === false) return;
     const hours = parseEstimatedHours(step.estimatedHours);
     if (!step.estimatedHours.trim() || Number.isNaN(hours) || hours <= 0) {
-      errors.push(`${label}: informe horas estimadas válidas (maior que 0).`);
+      errors.push(`${label}: informe horas estimadas válidas (maior que 0) ou marque que não há estimativa.`);
     }
   });
 

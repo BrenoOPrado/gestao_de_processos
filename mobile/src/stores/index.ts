@@ -13,11 +13,12 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   enterDemo: (role?: 'manager' | 'employee') => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   isLoading: false,
   isDemoMode: !isFirebaseConfigured,
@@ -68,6 +69,18 @@ export const useAuthStore = create<AuthState>((set) => ({
         error: error instanceof Error ? error.message : 'Falha ao entrar no modo demonstração.',
       });
       throw error;
+    }
+  },
+
+  refreshUser: async () => {
+    const current = get().session;
+    const userId = current?.profile?.id;
+    if (!current || !userId) return;
+    try {
+      const { user } = await api.auth.getUser(userId);
+      set({ session: { ...current, profile: user } });
+    } catch {
+      // silencioso: não deve bloquear a navegação
     }
   },
 

@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { avatarColors, colors } from '@/config/theme';
+import { View, Text } from 'react-native';
+import { avatarColors } from '@/config/theme';
+import { avatarStyles as styles } from '@/config/styles';
 
 interface AvatarProps {
   name: string;
@@ -35,14 +36,3 @@ export function Avatar({ name, colorIndex = 0, size = 'md' }: AvatarProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: {
-    color: colors.white,
-    fontWeight: '700',
-  },
-});

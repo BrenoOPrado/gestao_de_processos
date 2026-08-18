@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Step } from '@/types';
 import { StepLabelInfo, formatStepDependencyHint } from '@/domain/step-labels';
-import { getStepAssigneeIds, formatAssigneeNames } from '@/domain/step-assignees';
+import { getStepAssigneeIds, formatAssigneeNames, hasStepTimeEstimate } from '@/domain/step-assignees';
 import { colors, categoryColors } from '@/config/theme';
 import { formatDeadline } from '@/domain/date-format';
+import { processStepsTimelineStyles as styles } from '@/config/styles';
 
 interface ProcessStepsTimelineProps {
   steps: Step[];
@@ -88,8 +89,10 @@ export function ProcessStepsTimeline({
                 <MaterialCommunityIcons name="account-outline" size={11} /> {assignees}
               </Text>
               <Text style={styles.meta}>
-                <MaterialCommunityIcons name="clock-outline" size={11} /> {step.estimatedHours}h est.
-                {step.actualHours ? ` · ${step.actualHours}h real` : ''}
+                <MaterialCommunityIcons name="clock-outline" size={11} />{' '}
+                {hasStepTimeEstimate(step)
+                  ? `${step.estimatedHours}h est.${step.actualHours ? ` · ${step.actualHours}h real` : ''}`
+                  : 'Sem estimativa'}
               </Text>
             </View>
             {step.deadline ? (
@@ -107,37 +110,3 @@ export function ProcessStepsTimeline({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { gap: 10 },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    borderRadius: 12,
-    padding: 12,
-    backgroundColor: colors.white,
-    gap: 6,
-  },
-  cardHighlighted: {
-    borderColor: colors.indigo,
-    backgroundColor: `${colors.indigo}06`,
-  },
-  cardCaveat: {
-    borderColor: '#D97706',
-    backgroundColor: '#FEF3C718',
-  },
-  header: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' },
-  label: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.indigo },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  statusText: { fontSize: 10, fontWeight: '700' },
-  stepTitle: { fontSize: 13, fontWeight: '600', color: colors.nearBlack },
-  depHint: { fontSize: 10, color: colors.muted, fontStyle: 'italic' },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  meta: { fontSize: 11, color: colors.darkGray },
-  completeHint: {
-    marginTop: 4,
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.indigo,
-  },
-});

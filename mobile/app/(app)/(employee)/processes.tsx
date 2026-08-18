@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Portal, Modal } from 'react-native-paper';
 import { useFocusEffect } from 'expo-router';
 import { Card } from '@/components/ui/Card';
@@ -7,6 +7,7 @@ import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { colors, spacing } from '@/config/theme';
+import { employeeProcessesStyles as styles } from '@/config/styles';
 import {
   listRelatedProcessesForUser,
   listDemoTeam,
@@ -131,26 +132,3 @@ export default function EmployeeProcessesScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
-  title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
-  subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2, lineHeight: 18 },
-  empty: { padding: 20, alignItems: 'center' },
-  emptyText: { fontSize: 12, color: colors.muted },
-  card: { gap: 6 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  cardTitle: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.nearBlack },
-  meta: { fontSize: 11, color: colors.muted },
-  hint: { fontSize: 10, color: colors.indigo, fontWeight: '600', marginTop: 4 },
-  modal: {
-    margin: 16,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 16,
-    maxHeight: '90%',
-  },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: colors.nearBlack },
-  modalSubtitle: { fontSize: 11, color: colors.muted, marginBottom: 12 },
-  modalScroll: { maxHeight: 520 },
-});

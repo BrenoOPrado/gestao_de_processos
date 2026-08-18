@@ -35,6 +35,7 @@ export {
   getMockActivityFeedbacks as listActivityFeedbacks,
   getProcessesAwaitingFeedback as listProcessesAwaitingFeedback,
   getMockEfficiencyByCategory as efficiencyByCategory,
+  getMockMonthlyHistory as listMonthlyHistory,
   getMockIndividualRecords as listIndividualRecords,
   getMockFeedbackAuditRecords as listFeedbackAuditRecords,
 } from '@mock';

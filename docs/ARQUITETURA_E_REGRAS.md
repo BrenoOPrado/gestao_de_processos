@@ -280,6 +280,7 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 - `horas_disponíveis` assume 40h/semana entre hoje e o prazo
 - Sem prazo definido → urgência = 0
 - Processos dormantes, cancelados ou concluídos → fora da carga
+- Etapas com `hasTimeEstimate: false` **não entram** nas horas restantes, na carga do colaborador nem no peso da etapa. O restante do processo permanece inalterado.
 
 **Carga efetiva do colaborador:**
 
@@ -347,6 +348,8 @@ Múltiplas etapas podem ser marcadas em cada sentido, ou nenhuma (resultado neut
 ```
 peso_etapa = horas_estimadas_etapa
 ```
+
+Etapas sem estimativa de tempo (`hasTimeEstimate: false`) têm peso 0: não recebem ajuste por tempo, não alteram a distribuição da nota e não alimentam a eficiência do responsável.
 
 #### Fórmula de distribuição
 
@@ -583,6 +586,7 @@ Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403
 | GET | `/users/:userId/workload/detail` | Carga detalhada por etapa |
 | GET | `/users/:userId/efficiency` | Eficiência por classificação |
 | GET | `/users/:userId/individual-records` | Registros individuais concluídos |
+| GET | `/analytics/monthly-efficiency` | Eficiência mensal por colaborador (geral + por categoria) para os gráficos do gestor |
 
 ### Feedback e impedimentos
 | Método | Rota | Descrição |

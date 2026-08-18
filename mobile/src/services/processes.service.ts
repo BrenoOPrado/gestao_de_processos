@@ -18,6 +18,8 @@ export const listProcessesWithProgress = () => api.processes.list();
 export const listDemoTeam = () => api.team.list();
 export const getTeamEfficiency = (userId: string) => api.team.efficiency(userId);
 
+export const listMonthlyEfficiency = () => api.analytics.monthlyEfficiency();
+
 export const listActiveStepsForUser = (userId: string) => api.team.activeSteps(userId);
 export const getUserWorkloadByProcess = (userId: string) => api.team.workload(userId);
 export const getUserWorkloadDetail = (userId: string) => api.team.workloadDetail(userId);
@@ -91,7 +93,8 @@ export async function buildProcessFormFromExisting(
     id: step.id,
     title: step.title,
     description: step.description ?? '',
-    estimatedHours: String(step.estimatedHours),
+    estimatedHours: step.hasTimeEstimate === false ? '' : String(step.estimatedHours),
+    hasTimeEstimate: step.hasTimeEstimate !== false,
     assigneeIds: getStepAssigneeIds(step),
     status: step.status,
   }));

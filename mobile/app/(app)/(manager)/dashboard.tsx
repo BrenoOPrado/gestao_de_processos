@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { colors, getCapacityColor, spacing } from '@/config/theme';
+import { managerDashboardStyles as styles } from '@/config/styles';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import { listDemoTeam } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
@@ -81,33 +82,3 @@ export default function DashboardScreen() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
-  date: { fontSize: 11, color: colors.muted, letterSpacing: 0.5 },
-  greeting: { fontSize: 24, fontWeight: '700', color: colors.nearBlack, marginTop: 4 },
-  role: { fontSize: 13, color: colors.darkGray, marginTop: 2 },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  kpiCard: { width: '48%', flexGrow: 1 },
-  kpiHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  kpiLabel: { fontSize: 9, fontWeight: '600', letterSpacing: 0.5 },
-  kpiValue: { fontSize: 28, fontWeight: '700' },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.muted,
-    letterSpacing: 1,
-  },
-  link: { fontSize: 11, color: colors.indigo, fontWeight: '600' },
-  memberCard: { marginBottom: 8 },
-  memberRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  memberInfo: { flex: 1 },
-  memberTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  memberName: { fontSize: 13, fontWeight: '600', color: colors.nearBlack },
-});

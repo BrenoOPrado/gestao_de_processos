@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/Avatar';
 import { DateInputField } from '@/components/ui/DateInputField';
 import { colors } from '@/config/theme';
+import { activateReactiveModalStyles as styles } from '@/config/styles';
 import { User, REACTIVE_INSTANCE_MIN_DESCRIPTION, ProcessWithSteps } from '@/types';
 import { validateReactiveActivationInput } from '@/domain/process-form';
 import { DATE_FORMAT_LABEL } from '@/domain/date-format';
@@ -207,52 +208,3 @@ export function ActivateReactiveModal({
     </Portal>
   );
 }
-
-const styles = StyleSheet.create({
-  shell: {
-    margin: 20,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 20,
-    gap: 10,
-    maxHeight: '90%',
-  },
-  scroll: { maxHeight: 420 },
-  title: { fontSize: 18, fontWeight: '700', color: colors.nearBlack },
-  subtitle: { fontSize: 12, color: colors.muted, marginBottom: 4 },
-  hint: { fontSize: 11, color: colors.muted, lineHeight: 16 },
-  charCount: { fontSize: 10, color: colors.muted, textAlign: 'right', marginBottom: 4 },
-  assignToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    marginTop: 4,
-  },
-  assignToggleText: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.indigo },
-  assignList: { gap: 6, marginBottom: 8 },
-  search: { marginBottom: 6, backgroundColor: colors.white },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.midGray,
-    marginBottom: 6,
-  },
-  chipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
-  chipName: { flex: 1, fontSize: 12, fontWeight: '600' },
-  errorBox: {
-    backgroundColor: `${colors.red}12`,
-    borderRadius: 8,
-    padding: 8,
-    borderWidth: 1,
-    borderColor: `${colors.red}44`,
-    marginBottom: 8,
-  },
-  errorText: { fontSize: 11, color: colors.red },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  actionBtn: { flex: 1 },
-});

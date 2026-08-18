@@ -7,7 +7,7 @@ import {
   WEEKLY_WORK_HOURS,
   Step,
 } from '../types';
-import { isUserAssignedToStep, getStepHoursPerAssignee } from './step-assignees';
+import { isUserAssignedToStep, getStepHoursPerAssignee, hasStepTimeEstimate } from './step-assignees';
 import { parseDate } from './date-format';
 
 export interface StepWeightInput {
@@ -16,11 +16,12 @@ export interface StepWeightInput {
   processDeadline?: string;
   processRemainingHours: number;
   referenceDate?: Date;
+  hasTimeEstimate?: boolean;
 }
 
 export interface ProcessUrgencyInput {
   deadline?: string;
-  steps: Array<{ estimatedHours: number; status: string }>;
+  steps: Array<{ estimatedHours: number; status: string; hasTimeEstimate?: boolean }>;
   referenceDate?: Date;
 }
 
@@ -80,10 +81,10 @@ export function calculateProcessUrgencyRatio(
 }
 
 function sumRemainingHours(
-  steps: Array<{ estimatedHours: number; status: string }>,
+  steps: Array<{ estimatedHours: number; status: string; hasTimeEstimate?: boolean }>,
 ): number {
   return steps
-    .filter((step) => isActiveStep(step.status))
+    .filter((step) => isActiveStep(step.status) && hasStepTimeEstimate(step))
     .reduce((total, step) => total + step.estimatedHours, 0);
 }
 
@@ -111,7 +112,7 @@ export const calculateProcessWeight = calculateProcessUrgency;
  * Etapas concluídas têm peso zero.
  */
 export function calculateStepWeight(input: StepWeightInput): number {
-  if (!isActiveStep(input.status) || input.processRemainingHours <= 0) return 0;
+  if (!hasStepTimeEstimate(input) || !isActiveStep(input.status) || input.processRemainingHours <= 0) return 0;
   if (!input.processDeadline?.trim()) return 0;
 
   const availableHours = calculateAvailableHoursUntilDeadline(
@@ -125,9 +126,14 @@ export function calculateStepWeight(input: StepWeightInput): number {
 
 /** Soma dos tempos estimados de todas as etapas do processo. */
 export function calculateProcessEstimatedHours(
-  steps: Array<{ estimatedHours: number }>,
+  steps: Array<{ estimatedHours: number; hasTimeEstimate?: boolean }>,
 ): number {
-  return Number(steps.reduce((total, step) => total + step.estimatedHours, 0).toFixed(2));
+  return Number(
+    steps
+      .filter((step) => hasStepTimeEstimate(step))
+      .reduce((total, step) => total + step.estimatedHours, 0)
+      .toFixed(2),
+  );
 }
 
 /** Progresso do processo = etapas concluídas / total de etapas (0–100). */
