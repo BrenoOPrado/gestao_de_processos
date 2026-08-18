@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, Alert } from 'react-native';
 import { Button } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
@@ -65,6 +65,11 @@ export default function ProfileScreen() {
     setExporting(true);
     try {
       await exportEfficiencyProfilePdf({ user, profile });
+    } catch (error) {
+      Alert.alert(
+        'Não foi possível gerar o PDF',
+        error instanceof Error ? error.message : 'Tente novamente em instantes.',
+      );
     } finally {
       setExporting(false);
     }

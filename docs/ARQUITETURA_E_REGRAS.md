@@ -486,7 +486,7 @@ Feedback → validar impedimentos → avaliar atividade concluída
 | `auth.service.ts`       | Login, sessão, usuário atual |
 | `processes.service.ts`  | CRUD, distribuição, carga, conclusão de etapas |
 | `feedback.service.ts`   | Impedimentos, feedback, auditoria |
-| `profile-export.service.ts` | Exportação PDF do perfil |
+| `profile-export.service.ts` | PDF do perfil: símbolo Ascendra, eficiências, processos por tipo, período e gráficos de evolução |
 
 ---
 

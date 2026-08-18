@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, type ComponentProps, type ReactNode } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FAB } from 'react-native-paper';
@@ -8,7 +8,7 @@ import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ProcessDistributionModal } from '@/components/process/ProcessDistributionModal';
 import { ProcessFormModal } from '@/components/process/ProcessFormModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
-import { colors, categoryColors, spacing } from '@/config/theme';
+import { colors, categoryColors } from '@/config/theme';
 import { managerProcessesStyles as styles } from '@/config/styles';
 import {
   listProcessesWithProgress,
@@ -18,7 +18,7 @@ import {
 } from '@/services/processes.service';
 import { countUnassignedActiveSteps } from '@/domain/step-assignees';
 import { isReactiveTemplate, resolveProcessDeadline } from '@/domain/process-instance';
-import { formatDeadline } from '@/domain/date-format';
+import { formatDate, formatDeadline } from '@/domain/date-format';
 import { ProcessFormValues } from '@/domain/process-form';
 import { useCurrentUser, useProcessDistributionStore, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
@@ -27,10 +27,22 @@ import {
   RECURRENCE_LABELS,
   TaskCategory,
   ProcessScheduleMode,
+  ProcessStatus,
   ProcessWithSteps,
 } from '@/types';
 
 type FormMode = 'create' | 'edit';
+
+function isCompletedProcess(process: { status: ProcessStatus; isReactiveTemplate?: boolean }): boolean {
+  return process.status === 'completed' && !process.isReactiveTemplate;
+}
+
+function formatCompletedOn(iso?: string): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return formatDate(date);
+}
 
 export default function ProcessesScreen() {
   const user = useCurrentUser();
@@ -105,21 +117,39 @@ export default function ProcessesScreen() {
 
   const filtered = useMemo(
     () =>
-      processes
-        .filter((process) => (catFilter === 'all' ? true : process.category === catFilter))
-        .filter((process) =>
-          scheduleFilter === 'all' ? true : process.scheduleMode === scheduleFilter,
-        )
-        .sort((a, b) => {
-          const aDormant = isReactiveTemplate(a);
-          const bDormant = isReactiveTemplate(b);
-          if (aDormant !== bDormant) return aDormant ? 1 : -1;
-          return 0;
-        }),
+      processes.filter((process) => {
+        if (catFilter !== 'all' && process.category !== catFilter) return false;
+        if (scheduleFilter !== 'all' && process.scheduleMode !== scheduleFilter) return false;
+        return true;
+      }),
     [processes, catFilter, scheduleFilter],
   );
 
+  const activeProcesses = useMemo(
+    () => filtered.filter((process) => !isCompletedProcess(process) && !isReactiveTemplate(process)),
+    [filtered],
+  );
+
+  const dormantProcesses = useMemo(
+    () => filtered.filter((process) => isReactiveTemplate(process)),
+    [filtered],
+  );
+
+  const historyProcesses = useMemo(
+    () =>
+      filtered
+        .filter(isCompletedProcess)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [filtered],
+  );
+
+  const historyCount = processes.filter(isCompletedProcess).length;
+  const dormantCount = processes.filter((process) => isReactiveTemplate(process)).length;
+  const activeCount = processes.length - historyCount - dormantCount;
+
   const [expandedProcessId, setExpandedProcessId] = useState<string | null>(null);
+  const [dormantOpen, setDormantOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const toggleExpanded = (processId: string) => {
     setExpandedProcessId((current) => (current === processId ? null : processId));
@@ -156,7 +186,9 @@ export default function ProcessesScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View>
           <Text style={styles.title}>Gestão de Processos</Text>
-          <Text style={styles.subtitle}>{processes.length} processos · TechVance · Jul/2026</Text>
+          <Text style={styles.subtitle}>
+            {activeCount} em andamento · {dormantCount} aguardando ativação · {historyCount} no histórico · TechVance
+          </Text>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
@@ -197,7 +229,9 @@ export default function ProcessesScreen() {
           })}
         </ScrollView>
 
-        {filtered.length === 0 && (
+        {activeProcesses.length === 0 &&
+          dormantProcesses.length === 0 &&
+          historyProcesses.length === 0 && (
           <Card style={styles.emptyCard}>
             <MaterialCommunityIcons name="layers-off-outline" size={32} color={colors.muted} />
             <Text style={styles.emptyTitle}>Nenhum processo encontrado</Text>
@@ -209,7 +243,7 @@ export default function ProcessesScreen() {
           </Card>
         )}
 
-        {filtered.map((process) => (
+        {activeProcesses.map((process) => (
           <ProcessListItem
             key={process.id}
             process={process}
@@ -220,6 +254,59 @@ export default function ProcessesScreen() {
             onActivate={() => setActivateTemplateId(process.id)}
           />
         ))}
+
+        {dormantProcesses.length > 0 && (
+          <CollapsibleProcessSection
+            icon="sleep"
+            title="Aguardando ativação"
+            hint={
+              dormantProcesses.length === 1
+                ? '1 modelo reativo'
+                : `${dormantProcesses.length} modelos reativos`
+            }
+            open={dormantOpen}
+            onToggle={() => setDormantOpen((open) => !open)}
+          >
+            {dormantProcesses.map((process) => (
+              <ProcessListItem
+                key={process.id}
+                process={process}
+                expanded={expandedProcessId === process.id}
+                onToggleExpand={() => toggleExpanded(process.id)}
+                onEdit={() => openEditForm(process.id)}
+                onDistribute={() => setSelectedProcessId(process.id)}
+                onActivate={() => setActivateTemplateId(process.id)}
+              />
+            ))}
+          </CollapsibleProcessSection>
+        )}
+
+        {historyProcesses.length > 0 && (
+          <CollapsibleProcessSection
+            icon="history"
+            title="Histórico"
+            hint={
+              historyProcesses.length === 1
+                ? '1 processo concluído'
+                : `${historyProcesses.length} processos concluídos`
+            }
+            open={historyOpen}
+            onToggle={() => setHistoryOpen((open) => !open)}
+          >
+            {historyProcesses.map((process) => (
+              <ProcessListItem
+                key={process.id}
+                process={process}
+                inHistory
+                expanded={expandedProcessId === process.id}
+                onToggleExpand={() => toggleExpanded(process.id)}
+                onEdit={() => openEditForm(process.id)}
+                onDistribute={() => setSelectedProcessId(process.id)}
+                onActivate={() => setActivateTemplateId(process.id)}
+              />
+            ))}
+          </CollapsibleProcessSection>
+        )}
       </ScrollView>
 
       <FAB icon="plus" style={styles.fab} onPress={openCreateForm} color={colors.white} />
@@ -275,6 +362,42 @@ export default function ProcessesScreen() {
   );
 }
 
+type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+function CollapsibleProcessSection({
+  title,
+  hint,
+  icon,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  hint: string;
+  icon: IconName;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.listSection}>
+      <Pressable onPress={onToggle} style={styles.listToggle}>
+        <MaterialCommunityIcons name={icon} size={18} color={colors.indigo} />
+        <View style={styles.listToggleCopy}>
+          <Text style={styles.listToggleTitle}>{title}</Text>
+          <Text style={styles.listToggleHint}>{hint}</Text>
+        </View>
+        <MaterialCommunityIcons
+          name={open ? 'chevron-up' : 'chevron-down'}
+          size={20}
+          color={colors.muted}
+        />
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
 type ProcessListItemData = ProcessWithSteps & {
   hours: number;
   assignee: string;
@@ -288,6 +411,7 @@ type ProcessListItemData = ProcessWithSteps & {
 interface ProcessListItemProps {
   process: ProcessListItemData;
   expanded: boolean;
+  inHistory?: boolean;
   onToggleExpand: () => void;
   onEdit: () => void;
   onDistribute: () => void;
@@ -297,6 +421,7 @@ interface ProcessListItemProps {
 function ProcessListItem({
   process,
   expanded,
+  inHistory = false,
   onToggleExpand,
   onEdit,
   onDistribute,
@@ -304,13 +429,15 @@ function ProcessListItem({
 }: ProcessListItemProps) {
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
+  const completedOn = formatCompletedOn(process.updatedAt);
 
   return (
     <Card
       style={[
         expanded ? styles.processCard : styles.processCardCollapsed,
-        process.unassignedStepCount > 0 && styles.processCardUnassigned,
+        process.unassignedStepCount > 0 && !inHistory && styles.processCardUnassigned,
         dormant && styles.processCardDormant,
+        inHistory && styles.processCardHistory,
       ]}
     >
       <Pressable onPress={onToggleExpand} style={styles.collapsedRow}>
@@ -318,8 +445,8 @@ function ProcessListItem({
           {process.title}
         </Text>
         <CategoryTag category={process.category} />
-        <Text style={[styles.progressValueCompact, { color: categoryColor }]}>
-          {process.progress}%
+        <Text style={[styles.progressValueCompact, { color: inHistory ? colors.green : categoryColor }]}>
+          {inHistory ? '100%' : `${process.progress}%`}
         </Text>
         <MaterialCommunityIcons
           name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -332,20 +459,31 @@ function ProcessListItem({
         <View
           style={[
             styles.progressFill,
-            { width: `${process.progress}%`, backgroundColor: categoryColor },
+            {
+              width: `${inHistory ? 100 : process.progress}%`,
+              backgroundColor: inHistory ? colors.green : categoryColor,
+            },
           ]}
         />
       </View>
 
       {expanded && (
         <View style={styles.expandedBody}>
+          {inHistory && (
+            <View style={styles.historyBanner}>
+              <MaterialCommunityIcons name="check-circle-outline" size={14} color={colors.green} />
+              <Text style={styles.historyBannerText}>
+                Processo finalizado{completedOn ? ` em ${completedOn}` : ''}
+              </Text>
+            </View>
+          )}
           {dormant && (
             <View style={styles.dormantBanner}>
               <MaterialCommunityIcons name="sleep" size={14} color={colors.indigo} />
               <Text style={styles.dormantBannerText}>Modelo reativo — aguardando ativação</Text>
             </View>
           )}
-          {process.unassignedStepCount > 0 && (
+          {!inHistory && process.unassignedStepCount > 0 && (
             <View style={styles.unassignedBanner}>
               <MaterialCommunityIcons name="account-off-outline" size={14} color={colors.red} />
               <Text style={styles.unassignedBannerText}>
@@ -373,11 +511,13 @@ function ProcessListItem({
             </Text>
             <Text style={styles.metaText}>{process.scheduleLabel}</Text>
             <Text style={styles.metaText}>até {process.deadline}</Text>
-            <Text style={[styles.metaText, process.urgency >= 100 && { color: colors.red }]}>
-              {process.deadline === 'Sem prazo'
-                ? 'Sem urgência'
-                : `Urgência ${Math.round(process.urgency)}%`}
-            </Text>
+            {!inHistory && (
+              <Text style={[styles.metaText, process.urgency >= 100 && { color: colors.red }]}>
+                {process.deadline === 'Sem prazo'
+                  ? 'Sem urgência'
+                  : `Urgência ${Math.round(process.urgency)}%`}
+              </Text>
+            )}
           </View>
 
           <View style={styles.expandedActions}>
@@ -392,8 +532,14 @@ function ProcessListItem({
               </Pressable>
             ) : (
               <Pressable onPress={onDistribute} style={styles.primaryAction}>
-                <MaterialCommunityIcons name="account-switch" size={14} color={colors.white} />
-                <Text style={styles.primaryActionText}>Distribuir etapas</Text>
+                <MaterialCommunityIcons
+                  name={inHistory ? 'file-tree-outline' : 'account-switch'}
+                  size={14}
+                  color={colors.white}
+                />
+                <Text style={styles.primaryActionText}>
+                  {inHistory ? 'Ver etapas' : 'Distribuir etapas'}
+                </Text>
               </Pressable>
             )}
           </View>
