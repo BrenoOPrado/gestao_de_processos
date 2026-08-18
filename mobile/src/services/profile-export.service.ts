@@ -1,8 +1,9 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { Image, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { EfficiencyProfile, MonthlyEfficiencyEntry, ProcessWithSteps, User } from '@/types';
 import { listMonthlyEfficiency, listRelatedProcessesForUser } from '@/services/processes.service';
+import { ASCENDRA_ICON_DATA_URI } from '@/brand/ascendra-icon-data';
 
 interface ExportProfileInput {
   user: Pick<User, 'id' | 'name' | 'jobTitle' | 'createdAt'>;
@@ -49,58 +50,6 @@ function averageWithData(values: number[]): number {
   const withData = values.filter((value) => value > 0);
   if (withData.length === 0) return 0;
   return Math.round(withData.reduce((sum, value) => sum + value, 0) / withData.length);
-}
-
-function blobToDataUri(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(reader.error ?? new Error('Falha ao ler o símbolo.'));
-    reader.readAsDataURL(blob);
-  });
-}
-
-async function resolveLogoSrc(): Promise<string> {
-  try {
-    const source = Image.resolveAssetSource(require('../../assets/images/icon.png'));
-    const uri = source?.uri;
-    if (!uri) return '';
-    if (uri.startsWith('data:')) return uri;
-    const response = await fetch(uri);
-    if (!response.ok) return '';
-    return await blobToDataUri(await response.blob());
-  } catch {
-    return '';
-  }
-}
-
-function brandSymbolSvg(): string {
-  return `
-    <svg width="56" height="56" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="ascendraMark" x1="32" y1="60" x2="32" y2="4" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="${BRAND.purple}" />
-          <stop offset="48%" stop-color="${BRAND.gold}" />
-          <stop offset="100%" stop-color="${BRAND.green}" />
-        </linearGradient>
-      </defs>
-      <circle cx="32" cy="56" r="4.2" fill="url(#ascendraMark)" />
-      <path d="M32 54 V14" stroke="url(#ascendraMark)" stroke-width="3.2" stroke-linecap="round" fill="none" />
-      <path d="M32 42 C22 38 16 30 14 22" stroke="url(#ascendraMark)" stroke-width="2.4" fill="none" stroke-linecap="round" />
-      <path d="M32 42 C42 38 48 30 50 22" stroke="url(#ascendraMark)" stroke-width="2.4" fill="none" stroke-linecap="round" />
-      <path d="M32 36 C20 34 14 40 12 46" stroke="url(#ascendraMark)" stroke-width="2.2" fill="none" stroke-linecap="round" />
-      <path d="M32 36 C44 34 50 40 52 46" stroke="url(#ascendraMark)" stroke-width="2.2" fill="none" stroke-linecap="round" />
-      <path d="M14 22 C20 16 26 14 32 14 C38 14 44 16 50 22" stroke="url(#ascendraMark)" stroke-width="1.1" fill="none" opacity="0.7" />
-      <path d="M12 46 C20 28 44 28 52 46" stroke="url(#ascendraMark)" stroke-width="1" fill="none" opacity="0.55" />
-      <path d="M26 18 Q32 12 38 18" stroke="url(#ascendraMark)" stroke-width="1.6" fill="none" />
-      <circle cx="14" cy="22" r="3.1" fill="url(#ascendraMark)" />
-      <circle cx="50" cy="22" r="3.1" fill="url(#ascendraMark)" />
-      <circle cx="12" cy="46" r="2.7" fill="url(#ascendraMark)" />
-      <circle cx="52" cy="46" r="2.7" fill="url(#ascendraMark)" />
-      <circle cx="32" cy="10" r="5" fill="${BRAND.green}" />
-      <circle cx="32" cy="10" r="2" fill="#F7F8FA" />
-    </svg>
-  `;
 }
 
 function buildLineChartSvg(
@@ -209,7 +158,6 @@ function buildHtml(input: {
   profile: EfficiencyProfile;
   monthly: MonthlyEfficiencyEntry[];
   completedByCategory: Record<'active' | 'reactive' | 'preventive', number>;
-  logoSrc: string;
   generatedAt: string;
 }): string {
   const general = averageWithData([
@@ -225,9 +173,7 @@ function buildHtml(input: {
     input.completedByCategory.active +
     input.completedByCategory.reactive +
     input.completedByCategory.preventive;
-  const logo = input.logoSrc
-    ? `<img class="logo-img" src="${input.logoSrc}" alt="Ascendra" />`
-    : brandSymbolSvg();
+  const logo = `<img class="logo-img" src="${ASCENDRA_ICON_DATA_URI}" alt="Ascendra" />`;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -430,10 +376,9 @@ function countCompletedProcesses(
 }
 
 export async function exportEfficiencyProfilePdf(input: ExportProfileInput): Promise<void> {
-  const [monthlyAll, related, logoSrc] = await Promise.all([
+  const [monthlyAll, related] = await Promise.all([
     listMonthlyEfficiency(),
     listRelatedProcessesForUser(input.user.id),
-    resolveLogoSrc(),
   ]);
 
   const monthly = monthlyAll
@@ -455,7 +400,6 @@ export async function exportEfficiencyProfilePdf(input: ExportProfileInput): Pro
     profile: input.profile,
     monthly,
     completedByCategory,
-    logoSrc,
     generatedAt,
   });
 
