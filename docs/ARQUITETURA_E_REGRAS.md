@@ -3,13 +3,13 @@
 Documento de referência do sistema de gestão de processos, carga de trabalho e feedback de desempenho.
 
 **Versão do app:** 1.0.0  
-**Última atualização:** julho/2026
+**Última atualização:** agosto/2026
 
 ---
 
 ## 1. Visão geral
 
-O **Ascendra** é uma aplicação multiplataforma (Expo / React Native) para gestão de atividades organizacionais. O gestor define processos compostos por etapas (sequenciais ou paralelas), distribui responsáveis, acompanha carga e avalia o resultado. Colaboradores executam etapas, reportam impedimentos e consultam seu histórico de eficiência.
+O **Ascendra** é uma aplicação multiplataforma (Expo / React Native) para gestão de atividades organizacionais. O gestor define processos compostos por etapas (sequenciais ou paralelas), distribui responsáveis, acompanha carga, analisa a evolução da equipe e avalia o resultado. Colaboradores executam etapas, reportam impedimentos e consultam seu histórico de eficiência — inclusive em PDF portátil, gerado pelo próprio usuário.
 
 ### Objetivos principais
 
@@ -18,6 +18,8 @@ O **Ascendra** é uma aplicação multiplataforma (Expo / React Native) para ges
 - Calcular carga de trabalho ponderada por urgência do processo
 - Distribuir feedback do gestor de forma justa entre responsáveis, sem nota individual obrigatória por etapa
 - Garantir rastreabilidade e auditoria das notas derivadas
+- Exportar o perfil de eficiência em PDF (dados não sensíveis, apenas do próprio colaborador)
+- Acompanhar a evolução mensal da equipe e do colaborador (Análises)
 
 ### Contas de demonstração
 
@@ -84,7 +86,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 │   ├── app/
 │   │   ├── (auth)/          Login e registro
 │   │   └── (app)/
-│   │       ├── (manager)/   Abas: Dashboard, Carga, Processos, Equipe, Feedback, Perfil
+│   │       ├── (manager)/   Abas: Dashboard, Carga, Processos, Equipe, Feedback, Análises, Perfil
 │   │       └── (employee)/  Abas: Tarefas, Processos, Perfil
 │   └── src/
 │       ├── components/      UI (process/, layout/, ui/)
@@ -168,6 +170,7 @@ Unidade executável dentro de um processo:
 | Campo            | Descrição |
 |------------------|-----------|
 | `estimatedHours` | Tempo estimado — **peso da etapa** no feedback |
+| `hasTimeEstimate`| `false` = sem estimativa (não entra em urgência, carga nem avaliação). Padrão: `true` |
 | `actualHours`    | Tempo real informado na conclusão |
 | `dependsOn`      | IDs das etapas predecessoras (grafo DAG) |
 | `assigneeId` / `assigneeIds` | Um ou mais responsáveis |
@@ -213,6 +216,7 @@ A eficiência do colaborador é **sempre segmentada por categoria**.
 3. **Unicidade** — não pode existir instância ativa com a mesma descrição do mesmo modelo
 4. **Clonagem** — etapas do modelo são clonadas com novos IDs e mapeamento de `dependsOn`
 5. Modelos reativos **não entram na carga** (`isProcessInWorkload` = false quando `dormant`)
+6. Na lista **Gestão de Processos** do gestor, modelos dormantes ficam em seção retrátil **Aguardando ativação**, separada dos processos em andamento (ver seção 12.1)
 
 ### 6.3 Status de etapa
 
@@ -262,7 +266,7 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 
 ### 6.7 Carga de trabalho e capacidade
 
-**Constantes** (`src/types/index.ts`):
+**Constantes** (`shared/src/types.ts`):
 
 | Constante                    | Valor | Uso                              |
 |------------------------------|-------|----------------------------------|
@@ -304,6 +308,8 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 | Validar impedimento               | ✅     | ❌          |
 | Avaliar atividade (feedback)      | ✅     | ❌          |
 | Ver notas derivadas (auditoria)   | ✅     | ✅ (próprias) |
+| Exportar PDF do próprio perfil    | ✅     | ✅            |
+| Análises da equipe                | ✅     | ❌            |
 | Ativar processo reativo           | ✅     | ✅ se em `activatorIds` |
 
 \*O gestor não conclui etapas operacionais pela UI de colaborador.
@@ -433,7 +439,7 @@ Impedimentos ficam em `inheritedProblems` com autor, timestamp e decisão do ges
 ### 6.12 Formato de datas
 
 - Padrão único no sistema: **DD-MM-AAAA**
-- Implementado em `src/domain/date-format.ts`
+- Implementado em `shared/src/domain/date-format.ts` (reexportado por `src/domain/`)
 - Componente `DateInputField` para entrada com calendário
 
 ---
@@ -475,6 +481,26 @@ Tarefas / Processos → CompleteStepModal → completeStep()
 Feedback → validar impedimentos → avaliar atividade concluída
         → ActivityFeedbackModal → submitActivityFeedback
         → applyActivityFeedbackToMetrics
+```
+
+A nota geral é escolhida em **11 botões (0 a 10)** na mesma linha, sem campo de texto.
+
+### 7.6 Exportação do perfil (próprio usuário)
+
+```
+Perfil → Gerar PDF Portátil → profile-export.service
+       → HTML A4 (símbolo, identidade, KPIs, contagens, gráficos SVG)
+       → nativo: expo-print + expo-sharing · web: diálogo de impressão
+```
+
+O PDF contém apenas dados do próprio usuário: nome completo, cargo, período em atividade, eficiências (geral, ativa, reativa, preventiva), quantidade de processos concluídos por tipo e gráficos de evolução (geral e por categoria). Sem avaliações internas do gestor.
+
+### 7.7 Análises (gestor)
+
+```
+Análises → GET /analytics/monthly-efficiency + lista de processos
+        → barras da equipe no mês · linha do colaborador (filtro por categoria)
+        → histórico de processos finalizados
 ```
 
 ---
@@ -534,17 +560,39 @@ Regras em `firebase/firestore.rules`. A lógica de domínio deve ser reutilizada
 
 ---
 
-## 12. Componentes de processo (UI)
+## 12. Componentes e telas de processo (UI)
 
 | Componente                  | Uso |
 |-----------------------------|-----|
-| `ProcessFormModal`          | Criar/editar processo e etapas |
+| `ProcessFormModal`          | Criar/editar processo e etapas (checkbox “Não tenho estimativa de tempo”) |
 | `ProcessDistributionModal`  | Atribuir responsáveis com análise de carga |
 | `ProcessStepsTimeline`      | Timeline read-only com numeração e status |
 | `CompleteStepModal`         | Conclusão com horas reais e impedimento |
-| `ActivityFeedbackModal`     | Avaliação com atribuição de causa |
+| `ActivityFeedbackModal`     | Avaliação: nota 0–10 em botões + atribuição de causa |
 | `ActivateReactiveModal`     | Ativação de modelo reativo |
 | `CollaboratorWorkloadModal` | Detalhe de carga por colaborador |
+
+### 12.1 Lista de processos do gestor
+
+Tela `app/(app)/(manager)/processes.tsx`. Os filtros de categoria e frequência valem para as três áreas. A lista é agrupada, de cima para baixo:
+
+1. **Em andamento** — processos ativos (não concluídos e que não são modelo reativo)
+2. **Aguardando ativação** — seção retrátil (fechada por padrão) com modelos reativos dormantes; ao expandir o item, o gestor edita ou ativa
+3. **Histórico** — seção retrátil (fechada por padrão) com processos `completed`; itens com selo de finalizado, data e ação **Ver etapas**
+
+Modelos reativos e concluídos **não** aparecem misturados à lista principal.
+
+### 12.2 Análises do gestor
+
+Tela `app/(app)/(manager)/analytics.tsx`:
+
+- Eficiência da equipe no mês (barras), com nomes no formato prenome + último sobrenome
+- Evolução do colaborador (linha), com filtro por categoria (geral / ativa / reativa / preventiva)
+- Lista de processos finalizados (histórico complementar às Análises)
+
+### 12.3 Perfil e PDF
+
+Tela `app/(app)/(manager)/profile.tsx` (reexportada pelo colaborador). O botão **Gerar PDF Portátil** chama `profile-export.service.ts`. Conteúdo do documento: símbolo Ascendra, nome, cargo, período em atividade, quatro KPIs de eficiência, contagem de processos por tipo e gráficos SVG de evolução.
 
 ---
 
@@ -639,6 +687,10 @@ Padrão único do projeto:
 | Processos reativos    | `shared/src/domain/process-instance.ts` |
 | Conclusão de etapa (API) | `backend/src/services/processes.service.ts` → `completeStep` |
 | Avaliação (API)       | `backend/src/services/feedback.service.ts` → `submitActivityFeedback` |
+| Eficiência mensal (API) | `backend/src/services/processes.service.ts` → `listMonthlyEfficiency` |
+| Lista do gestor       | `mobile/app/(app)/(manager)/processes.tsx` |
+| Análises              | `mobile/app/(app)/(manager)/analytics.tsx` |
+| Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |
 | Repositório (dados)   | `backend/src/db/index.ts` + `mock/` |
 | Dados demo            | `mock/data/*.mock.ts` |

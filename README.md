@@ -71,8 +71,11 @@ Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via 
 
 - **Motor de sobrecarga**: bloqueia atribuições quando capacidade ≥ 95%
 - **Categorização**: tarefas ativas, reativas e preventivas
-- **Perfil de eficiência**: cálculo `(estimado / real) × 100`, mínimo 10 tarefas
-- **Exportação PDF**: apenas pelo próprio usuário, sem dados sensíveis
+- **Etapas sem estimativa**: opcional; não entram em urgência, carga nem avaliação
+- **Perfil de eficiência**: ponderado por categoria, mínimo 10 etapas avaliadas
+- **Exportação PDF**: pelo próprio usuário — símbolo Ascendra, eficiências (geral e por tipo), processos realizados, período em atividade e gráficos de evolução; sem avaliações internas do gestor
+- **Lista do gestor**: processos em andamento, modelos reativos aguardando ativação (retrátil) e histórico de concluídos (retrátil)
+- **Análises**: gráficos de eficiência da equipe e do colaborador, com histórico de processos finalizados
 - **Papéis**: gestor e funcionário com navegação distinta
 - **Modo demo**: funciona sem Firebase configurado
 
@@ -160,6 +163,8 @@ Paleta e fluxos baseados no protótipo Figma SIGPTA Mobile App:
 | `babel-preset-expo` não encontrado | Instalação incompleta | `npm install` dentro da pasta `ascendra` |
 
 Se ainda falhar, copie a mensagem de erro do terminal e peça ajuda.
+
+## Roadmap
 
 - [ ] Cloud Functions (conflito de edição, histórico mensal)
 - [ ] Integração FCM para notificações push

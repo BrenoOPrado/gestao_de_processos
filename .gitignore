@@ -5,6 +5,9 @@ node_modules/
 
 # Expo
 .expo/
+.expo-web-test/
+.expo-android-test/
+.expo-android-check/
 dist/
 web-build/
 expo-env.d.ts
