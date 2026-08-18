@@ -1,4 +1,4 @@
-import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance } from '@/types';
+import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, ProcessDeletionMode } from '@/types';
 import {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
@@ -30,6 +30,12 @@ import { MOCK_NOTIFICATIONS } from './data/notifications.mock';
 import { MOCK_INHERITED_PROBLEMS } from './data/inherited-problems.mock';
 import { MOCK_ACTIVITY_FEEDBACKS } from './data/activity-feedbacks.mock';
 import { resolveProcessDeadline, isProcessInWorkload } from '@/domain/process-instance';
+import {
+  computeRestoreUntil,
+  isPendingDeletion,
+  isRestoreWindowOpen,
+  uniqueAssigneesOfCompletedSteps,
+} from '@/domain/process-deletion';
 import {
   computeNormalizedEfficiency,
   computeWeightedEfficiency,
@@ -107,6 +113,7 @@ export const MOCK_DATABASE: MockDatabase = {
   notifications: MOCK_NOTIFICATIONS,
   inheritedProblems: [...MOCK_INHERITED_PROBLEMS],
   activityFeedbacks: [...MOCK_ACTIVITY_FEEDBACKS],
+  deletionConsents: [],
 };
 
 // ─── Consultas (simulam repositório / API) ───────────────────────────────────
@@ -166,12 +173,18 @@ export function getMockStepsByAssignee(userId: string): Step[] {
 }
 
 export function getMockActiveStepsByAssignee(userId: string): Step[] {
-  return getMockStepsByAssignee(userId).filter(
-    (s) =>
-      s.status !== 'completed' &&
-      s.status !== 'completed_with_caveat' &&
-      s.status !== 'blocked',
-  );
+  return getMockStepsByAssignee(userId).filter((step) => {
+    if (
+      step.status === 'completed' ||
+      step.status === 'completed_with_caveat' ||
+      step.status === 'blocked'
+    ) {
+      return false;
+    }
+    const process = getMockProcessById(step.processId);
+    if (!process || process.status === 'cancelled' || process.status === 'completed') return false;
+    return true;
+  });
 }
 
 /** Horas de carga agrupadas por processo atribuído ao colaborador. */
@@ -208,7 +221,7 @@ export function getMockIndividualRecords(userId: string): IndividualProcessRecor
 
 export function getMockFeedbackAuditRecords(userId: string): IndividualProcessRecord[] {
   return MOCK_DATABASE.individualRecords
-    .filter((record) => record.userId === userId && record.feedbackId)
+    .filter((record) => record.userId === userId && record.feedbackId && !record.disregarded)
     .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
 }
 
@@ -246,10 +259,12 @@ export function getMockEfficiencyByCategory(userId: string): Record<TaskCategory
 }
 
 function computeUserEfficiencyByCategory(userId: string): Record<TaskCategory, number> {
-  const records = MOCK_DATABASE.individualRecords.filter((record) => record.userId === userId);
+  const records = MOCK_DATABASE.individualRecords.filter(
+    (record) => record.userId === userId && !record.disregarded,
+  );
   const categoryAvgWeight = (category: TaskCategory) => {
     const weights = MOCK_DATABASE.individualRecords
-      .filter((record) => record.category === category)
+      .filter((record) => record.category === category && !record.disregarded)
       .map((record) => record.estimatedHours);
     if (weights.length === 0) return 1;
     return weights.reduce((sum, weight) => sum + weight, 0) / weights.length;
@@ -446,18 +461,33 @@ export function pushMockNotification(notification: AppNotification): void {
   MOCK_DATABASE.notifications.unshift(notification);
 }
 
-export function getMockNotifications(): AppNotification[] {
-  return MOCK_DATABASE.notifications;
+export function getMockNotifications(userId?: string): AppNotification[] {
+  const list = MOCK_DATABASE.notifications;
+  if (!userId) return list;
+  return list.filter((notification) => notification.recipientId === userId);
 }
 
-export function markAllMockNotificationsRead(): AppNotification[] {
-  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.map((n) => ({ ...n, read: true }));
-  return MOCK_DATABASE.notifications;
+export function markAllMockNotificationsRead(userId?: string): AppNotification[] {
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.map((notification) =>
+    userId && notification.recipientId !== userId ? notification : { ...notification, read: true },
+  );
+  return getMockNotifications(userId);
 }
 
-export function dismissMockNotification(id: string): AppNotification[] {
-  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.filter((n) => n.id !== id);
-  return MOCK_DATABASE.notifications;
+export function dismissMockNotification(id: string, userId?: string): AppNotification[] {
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.filter((notification) => {
+    if (notification.id !== id) return true;
+    if (userId && notification.recipientId !== userId) return true;
+    return false;
+  });
+  return getMockNotifications(userId);
+}
+
+export function clearMockNotificationsForUser(userId: string): AppNotification[] {
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.filter(
+    (notification) => notification.recipientId !== userId,
+  );
+  return [];
 }
 
 export function getMockInheritedProblems(processId?: string) {
@@ -569,7 +599,7 @@ function refreshMonthlyHistoryProfiles(): void {
     .filter((user) => user.role === 'employee')
     .map((user) => user.id);
   MOCK_DATABASE.monthlyHistory = buildMonthlyHistoryFromRecords(
-    MOCK_DATABASE.individualRecords,
+    MOCK_DATABASE.individualRecords.filter((record) => !record.disregarded),
     employeeIds,
   );
 }
@@ -581,12 +611,159 @@ export function getMockActivityFeedbacks(processId?: string) {
 }
 
 export function getProcessesAwaitingFeedback(managerId: string) {
-  return MOCK_DATABASE.processes.filter(
-    (process) =>
-      process.managerId === managerId &&
-      process.status === 'completed' &&
-      !MOCK_DATABASE.activityFeedbacks.some((feedback) => feedback.processId === process.id),
+  expireDeletionConsents();
+  return MOCK_DATABASE.processes.filter((process) => {
+    if (process.managerId !== managerId) return false;
+    if (MOCK_DATABASE.activityFeedbacks.some((feedback) => feedback.processId === process.id)) {
+      return false;
+    }
+    if (process.status === 'completed') return true;
+    if (process.status === 'cancelled' && process.deletionMode === 'evaluate') return true;
+    if (process.status === 'cancelled' && process.deletionMode === 'disregard') {
+      return MOCK_DATABASE.deletionConsents.some(
+        (consent) =>
+          consent.processId === process.id && consent.decision === 'request_evaluation',
+      );
+    }
+    return false;
+  });
+}
+
+export function expireDeletionConsents(now = new Date()): void {
+  MOCK_DATABASE.deletionConsents = MOCK_DATABASE.deletionConsents.map((consent) => {
+    if (consent.decision !== 'pending') return consent;
+    if (new Date(consent.deadline).getTime() > now.getTime()) return consent;
+    return {
+      ...consent,
+      decision: 'agree_disregard',
+      respondedAt: consent.deadline,
+    };
+  });
+}
+
+export function getMockDeletionConsentsForUser(userId: string): ProcessDeletionConsent[] {
+  expireDeletionConsents();
+  return MOCK_DATABASE.deletionConsents.filter((consent) => consent.userId === userId);
+}
+
+export function getMockDeletionConsentsForProcess(processId: string): ProcessDeletionConsent[] {
+  expireDeletionConsents();
+  return MOCK_DATABASE.deletionConsents.filter((consent) => consent.processId === processId);
+}
+
+export function markProcessRecordsDisregarded(processId: string, disregarded: boolean): void {
+  MOCK_DATABASE.individualRecords = MOCK_DATABASE.individualRecords.map((record) =>
+    record.processId === processId ? { ...record, disregarded } : record,
   );
+  refreshMonthlyHistoryProfiles();
+}
+
+export function deleteMockProcess(
+  processId: string,
+  mode: ProcessDeletionMode,
+  now = new Date(),
+): Process {
+  const index = MOCK_DATABASE.processes.findIndex((process) => process.id === processId);
+  if (index === -1) throw new Error('Processo não encontrado.');
+
+  const process = MOCK_DATABASE.processes[index];
+  const restoreUntil = computeRestoreUntil(now);
+  const nowIso = now.toISOString();
+
+  MOCK_DATABASE.processes[index] = {
+    ...process,
+    status: 'cancelled',
+    deletedAt: nowIso,
+    restoreUntil,
+    deletionMode: mode,
+    statusBeforeDeletion: process.status,
+    activationStatusBeforeDeletion: process.activationStatus,
+    updatedAt: nowIso,
+  };
+
+  MOCK_DATABASE.deletionConsents = MOCK_DATABASE.deletionConsents.filter(
+    (consent) => consent.processId !== processId,
+  );
+
+  if (mode === 'disregard') {
+    markProcessRecordsDisregarded(processId, true);
+    const steps = MOCK_DATABASE.steps.filter((step) => step.processId === processId);
+    uniqueAssigneesOfCompletedSteps(steps).forEach((userId) => {
+      MOCK_DATABASE.deletionConsents.push({
+        id: `consent-${processId}-${userId}-${now.getTime()}`,
+        processId,
+        userId,
+        decision: 'pending',
+        deadline: restoreUntil,
+        createdAt: nowIso,
+      });
+    });
+  }
+
+  rehydrateDatabase();
+  return MOCK_DATABASE.processes[index];
+}
+
+export function restoreMockProcess(processId: string): Process {
+  const index = MOCK_DATABASE.processes.findIndex((process) => process.id === processId);
+  if (index === -1) throw new Error('Processo não encontrado.');
+
+  const process = MOCK_DATABASE.processes[index];
+  if (!isPendingDeletion(process)) {
+    throw new Error('O prazo para restaurar este processo já encerrou.');
+  }
+
+  MOCK_DATABASE.processes[index] = {
+    ...process,
+    status: process.statusBeforeDeletion ?? 'in_progress',
+    activationStatus: process.activationStatusBeforeDeletion ?? 'active',
+    deletedAt: undefined,
+    restoreUntil: undefined,
+    deletionMode: undefined,
+    statusBeforeDeletion: undefined,
+    activationStatusBeforeDeletion: undefined,
+    updatedAt: new Date().toISOString(),
+  };
+
+  MOCK_DATABASE.deletionConsents = MOCK_DATABASE.deletionConsents.filter(
+    (consent) => consent.processId !== processId,
+  );
+  markProcessRecordsDisregarded(processId, false);
+  rehydrateDatabase();
+  return MOCK_DATABASE.processes[index];
+}
+
+export function respondMockDeletionConsent(
+  consentId: string,
+  userId: string,
+  decision: 'request_evaluation' | 'agree_disregard',
+): ProcessDeletionConsent {
+  expireDeletionConsents();
+  const index = MOCK_DATABASE.deletionConsents.findIndex((consent) => consent.id === consentId);
+  if (index === -1) throw new Error('Solicitação não encontrada.');
+
+  const consent = MOCK_DATABASE.deletionConsents[index];
+  if (consent.userId !== userId) throw new Error('Esta solicitação não pertence a você.');
+  const process = MOCK_DATABASE.processes.find((item) => item.id === consent.processId);
+  if (!process || !process.deletedAt || process.status !== 'cancelled') {
+    throw new Error('Este processo foi restaurado pelo gestor.');
+  }
+  if (consent.decision !== 'pending') throw new Error('Você já respondeu esta solicitação.');
+  if (!isRestoreWindowOpen(consent.deadline)) {
+    throw new Error('O prazo de 7 dias já encerrou. A desconsideração foi aplicada automaticamente.');
+  }
+
+  MOCK_DATABASE.deletionConsents[index] = {
+    ...consent,
+    decision,
+    respondedAt: new Date().toISOString(),
+  };
+
+  if (decision === 'request_evaluation') {
+    markProcessRecordsDisregarded(consent.processId, false);
+  }
+
+  return MOCK_DATABASE.deletionConsents[index];
 }
 
 export {

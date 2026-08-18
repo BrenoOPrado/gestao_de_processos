@@ -285,6 +285,7 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 - Sem prazo definido → urgência = 0
 - Processos dormantes, cancelados ou concluídos → fora da carga
 - Etapas com `hasTimeEstimate: false` **não entram** nas horas restantes, na carga do colaborador nem no peso da etapa. O restante do processo permanece inalterado.
+- O **tempo estimado** (`estimatedHours` da etapa e total do processo) é visível **somente ao gestor**. O colaborador vê prazo, urgência, responsáveis e o tempo real que ele mesmo informa na conclusão. Os endpoints da visão do colaborador omitem as estimativas.
 
 **Carga efetiva do colaborador:**
 
@@ -303,11 +304,14 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 | Distribuir responsáveis           | ✅     | ❌          |
 | Ver processos relacionados        | ✅     | ✅ (somente leitura) |
 | Ver andamento e responsáveis      | ✅     | ✅          |
+| Ver tempo estimado das etapas     | ✅     | ❌          |
 | Concluir etapa própria            | ❌*    | ✅          |
 | Reportar impedimento              | ❌     | ✅          |
 | Validar impedimento               | ✅     | ❌          |
 | Avaliar atividade (feedback)      | ✅     | ❌          |
-| Ver notas derivadas (auditoria)   | ✅     | ✅ (próprias) |
+| Excluir / restaurar processo      | ✅     | ❌          |
+| Pedir avaliação após desconsideração | ❌  | ✅ (próprias etapas, 7 dias) |
+| Ver histórico de processos avaliados | ✅     | ✅ (próprios) |
 | Exportar PDF do próprio perfil    | ✅     | ✅            |
 | Análises da equipe                | ✅     | ❌            |
 | Ativar processo reativo           | ✅     | ✅ se em `activatorIds` |
@@ -432,7 +436,7 @@ Cada registro derivado armazena:
 - `feedbackTimeFactor` — ajuste por tempo aplicado
 - `feedbackId` — vínculo com a avaliação
 
-Visível ao colaborador em **Perfil → Notas derivadas (auditoria)**.
+Visível ao colaborador em **Perfil → Histórico**, agrupado por categoria (ativa, reativa, preventiva). Ao expandir uma categoria, cada processo mostra nome, etapas em que atuou / total de etapas, nota derivada e motivo. O colaborador **não** vê o tempo estimado das etapas — só o gestor.
 
 Impedimentos ficam em `inheritedProblems` com autor, timestamp e decisão do gestor.
 
@@ -441,6 +445,21 @@ Impedimentos ficam em `inheritedProblems` com autor, timestamp e decisão do ges
 - Padrão único no sistema: **DD-MM-AAAA**
 - Implementado em `shared/src/domain/date-format.ts` (reexportado por `src/domain/`)
 - Componente `DateInputField` para entrada com calendário
+
+### 6.13 Exclusão de processo (gestor)
+
+O gestor exclui pela lista **Gestão de Processos**. O processo vai para `cancelled` e fica 7 dias restaurável (`deletedAt`, `restoreUntil`). Constantes e regras em `shared/src/domain/process-deletion.ts`.
+
+**Nenhuma etapa concluída (`immediate`):** remove a demanda. Sem impacto em eficiência, auditoria ou histórico. O colaborador deixa de ver o processo.
+
+**Alguma etapa já concluída:** o gestor escolhe:
+
+1. **Avaliar o que foi feito (`evaluate`)** — feedback normal, só com etapas já iniciadas (`completed`, `completed_with_caveat`, `in_progress`). Etapas `pending`/`assigned` não aparecem.
+2. **Desconsiderar (`disregard`)** — registros individuais marcados `disregarded` (fora de eficiência, auditoria e histórico mensal). Colaboradores responsáveis por etapas concluídas veem o processo cancelado e, em 7 dias, podem **solicitar avaliação** ou **concordar em desconsiderar**. Sem resposta, concordam automaticamente.
+
+Se alguém pede avaliação, os registros voltam a contar e o processo entra em **Feedback** em destaque vermelho (**Avaliação solicitada após cancelamento**), só com as etapas já iniciadas. Na faixa de excluídos da lista de processos, esses itens também ficam em vermelho mais forte, no topo.
+
+**Restaurar:** cancela a exclusão, devolve o status anterior e apaga os consentimentos. Depois de 7 dias o gestor não vê mais a faixa vermelha.
 
 ---
 
@@ -503,6 +522,16 @@ Análises → GET /analytics/monthly-efficiency + lista de processos
         → histórico de processos finalizados
 ```
 
+### 7.8 Exclusão de processo (gestor)
+
+```
+Gestão de Processos → Excluir → DeleteProcessModal
+                   → sem etapas concluídas: immediate
+                   → com etapas concluídas: evaluate | disregard
+                   → faixa vermelha 7 dias → Restaurar (opcional)
+                   → [disregard] colaborador: solicitar avaliação ou concordar
+```
+
 ---
 
 ## 8. Camada de serviços
@@ -510,8 +539,9 @@ Análises → GET /analytics/monthly-efficiency + lista de processos
 | Serviço                 | Responsabilidade |
 |-------------------------|------------------|
 | `auth.service.ts`       | Login, sessão, usuário atual |
-| `processes.service.ts`  | CRUD, distribuição, carga, conclusão de etapas |
+| `processes.service.ts`  | CRUD, exclusão/restauração, consentimento, distribuição, carga, conclusão de etapas |
 | `feedback.service.ts`   | Impedimentos, feedback, auditoria |
+| `notifications.service.ts` | Disparo e listagem de notificações por destinatário |
 | `profile-export.service.ts` | PDF do perfil: símbolo Ascendra, eficiências, processos por tipo, período e gráficos de evolução |
 
 ---
@@ -549,14 +579,22 @@ Regras em `firebase/firestore.rules`. A lógica de domínio deve ser reutilizada
 
 ## 11. Notificações
 
+Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Quem dispara a ação não recebe notificação dela. Avisos já lidos ficam com pouco destaque. Dá para limpar um a um (X no card) ou todos de uma vez.
+
+**Colaborador:** atualizações nos processos em que atua (criação, edição, designação, ativação reativa, conclusão de etapa, exclusão, restauração) e avaliações (feedback, impedimento confirmado/rejeitado).
+
+**Gestor:** alterações nos processos da equipe (etapa concluída, processo concluído, ativação reativa, pedidos de avaliação/desconsideração, impedimentos reportados).
+
 | Tipo          | Quando |
 |---------------|--------|
 | `conflict`    | Conflito de atribuição detectado |
 | `overload`    | Sobrecarga de capacidade |
-| `success`     | Operação bem-sucedida |
-| `info`        | Informação geral |
-| `validation`  | Decisão sobre impedimento |
+| `success`     | Etapa ou processo concluído |
+| `info`        | Processo criado, atualizado, designado, ativado ou restaurado |
+| `validation`  | Impedimento reportado, confirmado ou rejeitado |
 | `step_issue`  | Problema reportado em etapa anterior |
+| `deletion`    | Exclusão, cancelamento ou pedido após desconsideração |
+| `feedback`    | Avaliação do gestor registrada |
 
 ---
 
@@ -566,21 +604,36 @@ Regras em `firebase/firestore.rules`. A lógica de domínio deve ser reutilizada
 |-----------------------------|-----|
 | `ProcessFormModal`          | Criar/editar processo e etapas (checkbox “Não tenho estimativa de tempo”) |
 | `ProcessDistributionModal`  | Atribuir responsáveis com análise de carga |
-| `ProcessStepsTimeline`      | Timeline read-only com numeração e status |
-| `CompleteStepModal`         | Conclusão com horas reais e impedimento |
+| `ProcessStepsTimeline`      | Timeline com numeração e status (`showEstimates` só para o gestor) |
+| `CompleteStepModal`         | Conclusão com horas reais e impedimento (sem revelar a estimativa) |
 | `ActivityFeedbackModal`     | Avaliação: nota 0–10 em botões + atribuição de causa |
 | `ActivateReactiveModal`     | Ativação de modelo reativo |
+| `DeleteProcessModal`        | Exclusão: imediata, avaliar etapas feitas ou desconsiderar |
 | `CollaboratorWorkloadModal` | Detalhe de carga por colaborador |
 
 ### 12.1 Lista de processos do gestor
 
-Tela `app/(app)/(manager)/processes.tsx`. Os filtros de categoria e frequência valem para as três áreas. A lista é agrupada, de cima para baixo:
+Tela `app/(app)/(manager)/processes.tsx`. Os filtros de categoria e frequência valem para as três áreas e para a faixa de exclusão. A lista é agrupada, de cima para baixo:
 
-1. **Em andamento** — processos ativos (não concluídos e que não são modelo reativo)
-2. **Aguardando ativação** — seção retrátil (fechada por padrão) com modelos reativos dormantes; ao expandir o item, o gestor edita ou ativa
+1. **Em andamento** — processos ativos (não concluídos, não cancelados e que não são modelo reativo)
+2. **Aguardando ativação** — seção retrátil (fechada por padrão) com modelos reativos dormantes; ao expandir o item, o gestor edita, ativa ou exclui
 3. **Histórico** — seção retrátil (fechada por padrão) com processos `completed`; itens com selo de finalizado, data e ação **Ver etapas**
+4. **Excluídos recentemente** — faixa vermelha na base, visível por 7 dias, com **Restaurar processo** (cancela a exclusão) e **contagem regressiva em dias** (`6 dias restantes`). Se um colaborador pediu avaliação após desconsideração, o item sobe para o topo com destaque vermelho mais forte.
+
+Processos `cancelled` fora da janela de 7 dias não aparecem nesta lista.
 
 Modelos reativos e concluídos **não** aparecem misturados à lista principal.
+
+### 12.1b Lista de processos do colaborador
+
+Tela `app/(app)/(employee)/processes.tsx`. Mesma organização retrátil da lista do gestor, restrita ao colaborador logado:
+
+1. **Em andamento** — processos em que o colaborador é responsável de alguma etapa
+2. **Processos cancelados** — exclusão com etapas feitas (`disregard`/`evaluate`); se o gestor desconsiderou, o colaborador pede avaliação ou concorda, com **contagem regressiva** do prazo de 7 dias
+3. **Aguardando ativação** — modelos reativos em que o colaborador está em `activatorIds`; ao expandir, **Ativar processo**
+4. **Histórico** — processos concluídos em que o colaborador atuou; **Ver etapas** abre a timeline (somente leitura)
+
+Exclusão imediata (nenhuma etapa concluída) some da lista do colaborador. Filtros de categoria e frequência valem para as áreas. A ativação reativa saiu de **Tarefas** e passou para esta lista, alinhada à do gestor. O colaborador **não** vê o tempo estimado das etapas (nem o total do processo); a timeline mostra prazo, responsáveis e, se houver, o tempo real informado.
 
 ### 12.2 Análises do gestor
 
@@ -593,6 +646,8 @@ Tela `app/(app)/(manager)/analytics.tsx`:
 ### 12.3 Perfil e PDF
 
 Tela `app/(app)/(manager)/profile.tsx` (reexportada pelo colaborador). O botão **Gerar PDF Portátil** chama `profile-export.service.ts`. Conteúdo do documento: símbolo Ascendra, nome, cargo, período em atividade, quatro KPIs de eficiência, contagem de processos por tipo e gráficos SVG de evolução.
+
+A seção **Histórico** agrupa os processos avaliados em Ativa, Reativa e Preventiva (retrátil). Cada item exibe o nome do processo, `etapas em que atuou / total de etapas`, a nota derivada e o motivo do feedback.
 
 ---
 
@@ -618,6 +673,9 @@ Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403
 | POST | `/processes/activate-reactive` | Ativa instância de modelo reativo |
 | GET  | `/processes/:id/distribution` | Análise topológica das etapas |
 | GET  | `/processes/:id/distribution/validation` | Validação de sobrecarga |
+| PUT  | `/processes/:id/distribution` | Aplica responsáveis por etapa |
+| POST | `/processes/:id/delete` | Exclui (immediate / evaluate / disregard) |
+| POST | `/processes/:id/restore` | Restaura dentro de 7 dias |
 | GET  | `/steps/:stepId/previous` | Etapas anteriores (para reportar impedimento) |
 | POST | `/steps/:stepId/complete` | Conclui etapa (horas reais + impedimento opcional) |
 
@@ -634,6 +692,8 @@ Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403
 | GET | `/users/:userId/workload/detail` | Carga detalhada por etapa |
 | GET | `/users/:userId/efficiency` | Eficiência por classificação |
 | GET | `/users/:userId/individual-records` | Registros individuais concluídos |
+| GET | `/users/:userId/deletion-consents` | Pedidos de desconsideração pendentes/respondidos |
+| POST | `/deletion-consents/:consentId/respond` | Colaborador pede avaliação ou concorda em desconsiderar. Se o processo já foi restaurado, a lista é atualizada. |
 | GET | `/analytics/monthly-efficiency` | Eficiência mensal por colaborador (geral + por categoria) para os gráficos do gestor |
 
 ### Feedback e impedimentos
@@ -647,6 +707,14 @@ Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403
 | GET  | `/processes/:id/feedbacks` | Feedbacks já registrados |
 | POST | `/processes/:id/feedback` | Registra avaliação (nota + atribuição de causa) |
 | GET  | `/users/:userId/feedback-audit` | Trilha de auditoria das notas derivadas |
+
+### Notificações
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET | `/notifications` | Lista do usuário (`userId`) |
+| POST | `/notifications/read-all` | Marca as do usuário como lidas |
+| POST | `/notifications/clear-all` | Remove todas as do usuário |
+| DELETE | `/notifications/:id` | Remove um aviso (`userId`) |
 
 O cliente tipado do app que espelha estas rotas é `src/services/api.ts` (objeto `api`).
 
@@ -689,6 +757,7 @@ Padrão único do projeto:
 | Avaliação (API)       | `backend/src/services/feedback.service.ts` → `submitActivityFeedback` |
 | Eficiência mensal (API) | `backend/src/services/processes.service.ts` → `listMonthlyEfficiency` |
 | Lista do gestor       | `mobile/app/(app)/(manager)/processes.tsx` |
+| Lista do colaborador  | `mobile/app/(app)/(employee)/processes.tsx` |
 | Análises              | `mobile/app/(app)/(manager)/analytics.tsx` |
 | Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |

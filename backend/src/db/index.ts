@@ -27,6 +27,7 @@ export {
   getMockNotifications as listNotifications,
   markAllMockNotificationsRead as markAllNotificationsRead,
   dismissMockNotification as dismissNotification,
+  clearMockNotificationsForUser as clearNotificationsForUser,
   getMockInheritedProblems as listInheritedProblems,
   getMockPendingInheritedProblems as listPendingInheritedProblems,
   addMockInheritedProblem as addInheritedProblem,
@@ -38,4 +39,10 @@ export {
   getMockMonthlyHistory as listMonthlyHistory,
   getMockIndividualRecords as listIndividualRecords,
   getMockFeedbackAuditRecords as listFeedbackAuditRecords,
+  deleteMockProcess as deleteProcess,
+  restoreMockProcess as restoreProcess,
+  getMockDeletionConsentsForUser as listDeletionConsentsForUser,
+  getMockDeletionConsentsForProcess as listDeletionConsentsForProcess,
+  respondMockDeletionConsent as respondDeletionConsent,
+  expireDeletionConsents,
 } from '@mock';

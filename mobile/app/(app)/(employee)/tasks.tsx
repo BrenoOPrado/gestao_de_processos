@@ -5,7 +5,6 @@ import { useFocusEffect } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
 import { CapacityBar } from '@/components/ui/CapacityBar';
-import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { colors } from '@/config/theme';
 import { employeeTasksStyles as styles } from '@/config/styles';
@@ -14,11 +13,10 @@ import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import {
   listActiveStepsForUser,
   getUserWorkloadByProcess,
-  listProcessesWithProgress,
-  listReactiveTemplatesForUser,
+  listRelatedProcessesForUser,
   listDemoTeam,
 } from '@/services/processes.service';
-import { getStepAssigneeIds, getStepHoursPerAssignee, hasStepTimeEstimate } from '@/domain/step-assignees';
+import { getStepAssigneeIds } from '@/domain/step-assignees';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
 import {
   isStepCurrentlyActionable,
@@ -58,13 +56,9 @@ export default function EmployeeTasksScreen() {
     () => (user ? getUserWorkloadByProcess(user.id) : Promise.resolve([])),
     [user?.id, version],
   );
-  const { data: reactiveTemplates = [] } = useAsyncData(
-    () => (user ? listReactiveTemplatesForUser(user.id) : Promise.resolve([])),
-    [user?.id, version],
-  );
   const { data: allProcesses = [] } = useAsyncData(
-    () => listProcessesWithProgress(),
-    [version],
+    () => (user ? listRelatedProcessesForUser(user.id) : Promise.resolve([])),
+    [user?.id, version],
   );
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
   const teamById = Object.fromEntries(team.map((member) => [member.id, member.name]));
@@ -85,9 +79,7 @@ export default function EmployeeTasksScreen() {
     return { available: availableList, waiting: waitingList };
   }, [steps, processById]);
 
-  const [activateTemplateId, setActivateTemplateId] = useState<string | null>(null);
   const [completeStep, setCompleteStep] = useState<Step | null>(null);
-  const activateTemplate = reactiveTemplates.find((process) => process.id === activateTemplateId);
 
   const capacity = user
     ? calculateCapacityPercentage(user.currentLoadHours, user.maxCapacityHours)
@@ -103,38 +95,11 @@ export default function EmployeeTasksScreen() {
         </Text>
       </View>
 
-      {reactiveTemplates.length > 0 && (
-        <View style={styles.reactiveSection}>
-          <Text style={styles.reactiveTitle}>Processos reativos</Text>
-          <Text style={styles.reactiveSubtitle}>
-            Ative quando uma ocorrência exigir este fluxo
-          </Text>
-          {reactiveTemplates.map((template) => (
-            <Card key={template.id} style={styles.reactiveCard}>
-              <View style={styles.reactiveHeader}>
-                <Text style={styles.reactiveName}>{template.title}</Text>
-                <CategoryTag category="reactive" />
-              </View>
-              <Text style={styles.reactiveDesc} numberOfLines={2}>
-                {template.description}
-              </Text>
-              <Pressable
-                onPress={() => setActivateTemplateId(template.id)}
-                style={styles.activateButton}
-              >
-                <MaterialCommunityIcons name="flash" size={14} color={colors.white} />
-                <Text style={styles.activateButtonText}>Ativar processo</Text>
-              </Pressable>
-            </Card>
-          ))}
-        </View>
-      )}
-
       <Card>
         <Text style={styles.capacityLabel}>Sua capacidade semanal ({WEEKLY_WORK_HOURS}h)</Text>
         <CapacityBar percentage={capacity} />
         <Text style={styles.loadSummary}>
-          {user?.currentLoadHours ?? 0}h efetivas (com urgência) em {processLoads.length} processo
+          {capacity}% da capacidade · {processLoads.length} processo
           {processLoads.length === 1 ? '' : 's'}
         </Text>
         {processLoads.map((load) => (
@@ -142,9 +107,7 @@ export default function EmployeeTasksScreen() {
             <Text style={styles.processLoadTitle} numberOfLines={1}>
               {load.processTitle}
             </Text>
-            <Text style={styles.processLoadHours}>
-              {load.weightedHours}h · urg. {Math.round(load.urgency)}%
-            </Text>
+            <Text style={styles.processLoadHours}>urg. {Math.round(load.urgency)}%</Text>
           </View>
         ))}
         {capacity >= 95 && (
@@ -199,21 +162,6 @@ export default function EmployeeTasksScreen() {
           }}
         />
       )}
-
-      {activateTemplate && user && (
-        <ActivateReactiveModal
-          template={activateTemplate}
-          team={team}
-          userId={user.id}
-          visible={Boolean(activateTemplateId)}
-          onDismiss={() => setActivateTemplateId(null)}
-          onActivated={() => {
-            syncProcesses();
-            refreshUser();
-            setActivateTemplateId(null);
-          }}
-        />
-      )}
     </ScrollView>
   );
 }
@@ -228,7 +176,6 @@ function TaskHeader({
   stepLabel?: string;
 }) {
   const assigneeCount = getStepAssigneeIds(step).length;
-  const hoursEach = getStepHoursPerAssignee(step);
   const category = process?.category ?? 'active';
   const deadlineDisplay = formatDeadline(step.deadline ?? process?.deadline);
 
@@ -242,13 +189,6 @@ function TaskHeader({
         <CategoryTag category={category} />
       </View>
       <View style={styles.meta}>
-        <Text style={styles.metaText}>
-          {hasStepTimeEstimate(step)
-            ? assigneeCount > 1
-              ? `${hoursEach}h sua parte (${step.estimatedHours}h total)`
-              : `${step.estimatedHours}h estimadas`
-            : 'Sem estimativa de tempo'}
-        </Text>
         <Text style={styles.metaText}>
           Prazo: {deadlineDisplay === 'Sem prazo' ? '—' : deadlineDisplay}
         </Text>

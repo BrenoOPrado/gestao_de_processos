@@ -28,6 +28,10 @@ export type ProcessRecurrence =
 
 export type ProcessActivationStatus = 'dormant' | 'active' | 'completed';
 
+export type ProcessDeletionMode = 'immediate' | 'evaluate' | 'disregard';
+
+export type DeletionConsentDecision = 'pending' | 'request_evaluation' | 'agree_disregard';
+
 export type DeadlineRelativeUnit = 'days' | 'months';
 
 export type NotificationType =
@@ -36,7 +40,9 @@ export type NotificationType =
   | 'success'
   | 'info'
   | 'validation'
-  | 'step_issue';
+  | 'step_issue'
+  | 'deletion'
+  | 'feedback';
 
 export type CapacityStatus = 'available' | 'warning' | 'blocked';
 
@@ -85,6 +91,12 @@ export interface Process {
   instanceDescription?: string;
   activatedAt?: string;
   startedAt?: string;
+  /** Exclusão iniciada pelo gestor. Enquanto restoreUntil for futuro, dá para restaurar. */
+  deletedAt?: string;
+  restoreUntil?: string;
+  deletionMode?: ProcessDeletionMode;
+  statusBeforeDeletion?: ProcessStatus;
+  activationStatusBeforeDeletion?: ProcessActivationStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -249,6 +261,7 @@ export interface ConflictNotification {
 
 export interface AppNotification {
   id: string;
+  recipientId: string;
   type: NotificationType;
   title: string;
   body: string;
@@ -292,6 +305,8 @@ export interface IndividualProcessRecord {
   feedbackComment?: string;
   feedbackTimeFactor?: number;
   feedbackId?: string;
+  /** Etapa desconsiderada após exclusão do processo (não entra na eficiência). */
+  disregarded?: boolean;
 }
 
 export type IndividualRecordsByCategory = Record<TaskCategory, IndividualProcessRecord[]>;
@@ -327,6 +342,17 @@ export const RECURRENCE_LABELS: Record<ProcessRecurrence, string> = {
 
 export const REACTIVE_INSTANCE_MIN_DESCRIPTION = 50;
 
+export interface ProcessDeletionConsent {
+  id: string;
+  processId: string;
+  userId: string;
+  decision: DeletionConsentDecision;
+  deadline: string;
+  respondedAt?: string;
+  createdAt: string;
+}
+
+export const DELETION_RESTORE_DAYS = 7;
 export const MIN_TASKS_FOR_PROFILE = 10;
 export const OVERLOAD_WARNING_THRESHOLD = 75;
 export const OVERLOAD_BLOCK_THRESHOLD = 95;

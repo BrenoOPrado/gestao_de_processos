@@ -8,6 +8,7 @@ import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ProcessDistributionModal } from '@/components/process/ProcessDistributionModal';
 import { ProcessFormModal } from '@/components/process/ProcessFormModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
+import { DeleteProcessModal } from '@/components/process/DeleteProcessModal';
 import { colors, categoryColors } from '@/config/theme';
 import { managerProcessesStyles as styles } from '@/config/styles';
 import {
@@ -15,11 +16,15 @@ import {
   listDemoTeam,
   buildProcessAssigneeLabel,
   buildProcessFormFromExisting,
+  restoreProcess,
 } from '@/services/processes.service';
 import { countUnassignedActiveSteps } from '@/domain/step-assignees';
 import { isReactiveTemplate, resolveProcessDeadline } from '@/domain/process-instance';
+import { isPendingDeletion } from '@/domain/process-deletion';
 import { formatDate, formatDeadline } from '@/domain/date-format';
 import { ProcessFormValues } from '@/domain/process-form';
+import { listProcessesPendingFeedback } from '@/services/feedback.service';
+import { useDeletionCountdown } from '@/hooks/useDeletionCountdown';
 import { useCurrentUser, useProcessDistributionStore, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import {
@@ -35,6 +40,16 @@ type FormMode = 'create' | 'edit';
 
 function isCompletedProcess(process: { status: ProcessStatus; isReactiveTemplate?: boolean }): boolean {
   return process.status === 'completed' && !process.isReactiveTemplate;
+}
+
+function isRemovedFromManagerLists(process: { status: ProcessStatus; deletedAt?: string }): boolean {
+  return process.status === 'cancelled' && Boolean(process.deletedAt);
+}
+
+function deletionModeHint(mode?: ProcessWithSteps['deletionMode']): string {
+  if (mode === 'evaluate') return 'Encerrado para avaliação das etapas já iniciadas';
+  if (mode === 'disregard') return 'Desconsiderado — colaboradores podem pedir avaliação';
+  return 'Exclusão sem etapas concluídas';
 }
 
 function formatCompletedOn(iso?: string): string {
@@ -61,6 +76,10 @@ export default function ProcessesScreen() {
 
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
   const { data: rawProcesses = [] } = useAsyncData(() => listProcessesWithProgress(), [version]);
+  const { data: pendingFeedback = [] } = useAsyncData(
+    () => (user ? listProcessesPendingFeedback(user.id) : Promise.resolve([])),
+    [user?.id, version],
+  );
 
   const teamById = useMemo(
     () => Object.fromEntries(team.map((member) => [member.id, member.name])),
@@ -97,6 +116,8 @@ export default function ProcessesScreen() {
   const [formInitialValues, setFormInitialValues] = useState<ProcessFormValues | undefined>();
   const [activateTemplateId, setActivateTemplateId] = useState<string | null>(null);
   const [selectedProcessId, setSelectedProcessId] = useState<string | null>(null);
+  const [deleteProcessId, setDeleteProcessId] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const openPendingProcess = useCallback(() => {
     const processId = consumePendingOpenProcess();
@@ -114,6 +135,7 @@ export default function ProcessesScreen() {
   }, [pendingOpenProcessId, openPendingProcess]);
 
   const selectedProcess = processes.find((process) => process.id === selectedProcessId);
+  const deleteProcessTarget = processes.find((process) => process.id === deleteProcessId);
 
   const filtered = useMemo(
     () =>
@@ -126,26 +148,79 @@ export default function ProcessesScreen() {
   );
 
   const activeProcesses = useMemo(
-    () => filtered.filter((process) => !isCompletedProcess(process) && !isReactiveTemplate(process)),
+    () =>
+      filtered.filter(
+        (process) =>
+          !isCompletedProcess(process) &&
+          !isReactiveTemplate(process) &&
+          !isRemovedFromManagerLists(process),
+      ),
     [filtered],
   );
 
   const dormantProcesses = useMemo(
-    () => filtered.filter((process) => isReactiveTemplate(process)),
+    () =>
+      filtered.filter((process) => isReactiveTemplate(process) && !isRemovedFromManagerLists(process)),
     [filtered],
   );
 
   const historyProcesses = useMemo(
     () =>
       filtered
-        .filter(isCompletedProcess)
+        .filter((process) => isCompletedProcess(process) && !isRemovedFromManagerLists(process))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [filtered],
   );
 
-  const historyCount = processes.filter(isCompletedProcess).length;
-  const dormantCount = processes.filter((process) => isReactiveTemplate(process)).length;
-  const activeCount = processes.length - historyCount - dormantCount;
+  const evaluationRequestedIds = useMemo(
+    () =>
+      new Set(
+        pendingFeedback
+          .filter(
+            (process) => process.status === 'cancelled' && process.deletionMode === 'disregard',
+          )
+          .map((process) => process.id),
+      ),
+    [pendingFeedback],
+  );
+
+  const deletedProcesses = useMemo(
+    () =>
+      filtered
+        .filter((process) => isPendingDeletion(process))
+        .sort((a, b) => {
+          const requestedA = evaluationRequestedIds.has(a.id) ? 1 : 0;
+          const requestedB = evaluationRequestedIds.has(b.id) ? 1 : 0;
+          if (requestedA !== requestedB) return requestedB - requestedA;
+          return (b.deletedAt ?? '').localeCompare(a.deletedAt ?? '');
+        }),
+    [filtered, evaluationRequestedIds],
+  );
+
+  const historyCount = processes.filter(
+    (process) => isCompletedProcess(process) && !isRemovedFromManagerLists(process),
+  ).length;
+  const dormantCount = processes.filter(
+    (process) => isReactiveTemplate(process) && !isRemovedFromManagerLists(process),
+  ).length;
+  const deletedCount = processes.filter((process) => isPendingDeletion(process)).length;
+  const activeCount = processes.filter(
+    (process) =>
+      !isCompletedProcess(process) &&
+      !isReactiveTemplate(process) &&
+      !isRemovedFromManagerLists(process),
+  ).length;
+
+  const handleRestore = async (processId: string) => {
+    if (!user) return;
+    setRestoreError(null);
+    try {
+      await restoreProcess(processId, user.id);
+      syncProcesses();
+    } catch (caught) {
+      setRestoreError(caught instanceof Error ? caught.message : 'Não foi possível restaurar.');
+    }
+  };
 
   const [expandedProcessId, setExpandedProcessId] = useState<string | null>(null);
   const [dormantOpen, setDormantOpen] = useState(false);
@@ -187,7 +262,9 @@ export default function ProcessesScreen() {
         <View>
           <Text style={styles.title}>Gestão de Processos</Text>
           <Text style={styles.subtitle}>
-            {activeCount} em andamento · {dormantCount} aguardando ativação · {historyCount} no histórico · TechVance
+            {activeCount} em andamento · {dormantCount} aguardando ativação · {historyCount} no
+            histórico
+            {deletedCount > 0 ? ` · ${deletedCount} em exclusão` : ''} · TechVance
           </Text>
         </View>
 
@@ -231,7 +308,8 @@ export default function ProcessesScreen() {
 
         {activeProcesses.length === 0 &&
           dormantProcesses.length === 0 &&
-          historyProcesses.length === 0 && (
+          historyProcesses.length === 0 &&
+          deletedProcesses.length === 0 && (
           <Card style={styles.emptyCard}>
             <MaterialCommunityIcons name="layers-off-outline" size={32} color={colors.muted} />
             <Text style={styles.emptyTitle}>Nenhum processo encontrado</Text>
@@ -252,6 +330,7 @@ export default function ProcessesScreen() {
             onEdit={() => openEditForm(process.id)}
             onDistribute={() => setSelectedProcessId(process.id)}
             onActivate={() => setActivateTemplateId(process.id)}
+            onDelete={() => setDeleteProcessId(process.id)}
           />
         ))}
 
@@ -276,6 +355,7 @@ export default function ProcessesScreen() {
                 onEdit={() => openEditForm(process.id)}
                 onDistribute={() => setSelectedProcessId(process.id)}
                 onActivate={() => setActivateTemplateId(process.id)}
+                onDelete={() => setDeleteProcessId(process.id)}
               />
             ))}
           </CollapsibleProcessSection>
@@ -303,9 +383,28 @@ export default function ProcessesScreen() {
                 onEdit={() => openEditForm(process.id)}
                 onDistribute={() => setSelectedProcessId(process.id)}
                 onActivate={() => setActivateTemplateId(process.id)}
+                onDelete={() => setDeleteProcessId(process.id)}
               />
             ))}
           </CollapsibleProcessSection>
+        )}
+
+        {deletedProcesses.length > 0 && (
+          <View style={styles.deletedSection}>
+            <Text style={styles.deletedSectionTitle}>Excluídos recentemente</Text>
+            <Text style={styles.deletedSectionHint}>
+              Cada item mostra o tempo restante para restaurar. Restaurar cancela a exclusão.
+            </Text>
+            {restoreError ? <Text style={styles.deletedBannerText}>{restoreError}</Text> : null}
+            {deletedProcesses.map((process) => (
+              <DeletedProcessItem
+                key={process.id}
+                process={process}
+                evaluationRequested={evaluationRequestedIds.has(process.id)}
+                onRestore={() => void handleRestore(process.id)}
+              />
+            ))}
+          </View>
         )}
       </ScrollView>
 
@@ -336,6 +435,19 @@ export default function ProcessesScreen() {
             syncProcesses();
             setActivateTemplateId(null);
             setSelectedProcessId(instanceId);
+          }}
+        />
+      )}
+
+      {deleteProcessTarget && user && (
+        <DeleteProcessModal
+          process={deleteProcessTarget}
+          managerId={user.id}
+          visible={Boolean(deleteProcessId)}
+          onDismiss={() => setDeleteProcessId(null)}
+          onDeleted={() => {
+            syncProcesses();
+            setDeleteProcessId(null);
           }}
         />
       )}
@@ -416,6 +528,7 @@ interface ProcessListItemProps {
   onEdit: () => void;
   onDistribute: () => void;
   onActivate: () => void;
+  onDelete: () => void;
 }
 
 function ProcessListItem({
@@ -426,6 +539,7 @@ function ProcessListItem({
   onEdit,
   onDistribute,
   onActivate,
+  onDelete,
 }: ProcessListItemProps) {
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
@@ -542,9 +656,57 @@ function ProcessListItem({
                 </Text>
               </Pressable>
             )}
+            <Pressable onPress={onDelete} style={styles.destructiveAction}>
+              <MaterialCommunityIcons name="trash-can-outline" size={14} color={colors.red} />
+              <Text style={styles.destructiveActionText}>Excluir</Text>
+            </Pressable>
           </View>
         </View>
       )}
+    </Card>
+  );
+}
+
+function DeletedProcessItem({
+  process,
+  evaluationRequested,
+  onRestore,
+}: {
+  process: ProcessListItemData;
+  evaluationRequested: boolean;
+  onRestore: () => void;
+}) {
+  const countdown = useDeletionCountdown(process.restoreUntil);
+
+  return (
+    <Card style={evaluationRequested ? styles.processCardDeletedRequested : styles.processCardDeleted}>
+      <View style={styles.collapsedRow}>
+        <Text style={styles.processTitle} numberOfLines={2}>
+          {process.title}
+        </Text>
+        <CategoryTag category={process.category} />
+      </View>
+      <View style={styles.deletedBanner}>
+        <MaterialCommunityIcons
+          name={evaluationRequested ? 'alert-circle-outline' : 'delete-clock-outline'}
+          size={14}
+          color={colors.red}
+        />
+        <View style={styles.listToggleCopy}>
+          <Text style={styles.deletedBannerText}>
+            {evaluationRequested
+              ? 'Avaliação solicitada após cancelamento'
+              : deletionModeHint(process.deletionMode)}
+          </Text>
+          <Text style={styles.deletedBannerText}>{countdown}</Text>
+        </View>
+      </View>
+      <View style={styles.expandedActions}>
+        <Pressable onPress={onRestore} style={styles.restoreButton}>
+          <MaterialCommunityIcons name="backup-restore" size={14} color={colors.white} />
+          <Text style={styles.restoreButtonText}>Restaurar processo</Text>
+        </Pressable>
+      </View>
     </Card>
   );
 }

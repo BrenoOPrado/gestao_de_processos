@@ -4,7 +4,6 @@ import { Button, Modal, Portal, TextInput, Checkbox } from 'react-native-paper';
 import { Step } from '@/types';
 import { completeStep, getPreviousStepsForReport } from '@/services/processes.service';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
-import { hasStepTimeEstimate } from '@/domain/step-assignees';
 import { useAsyncData } from '@/hooks/useApi';
 import { colors } from '@/config/theme';
 import { completeStepModalStyles as styles } from '@/config/styles';
@@ -97,11 +96,7 @@ export function CompleteStepModal({
             dense
             keyboardType="decimal-pad"
           />
-          <Text style={styles.hint}>
-            {hasStepTimeEstimate(step)
-              ? `Estimativa original: ${step.estimatedHours}h`
-              : 'Esta etapa não tem estimativa de tempo — o valor informado não entra na urgência nem na avaliação.'}
-          </Text>
+          <Text style={styles.hint}>Informe o tempo realmente gasto nesta etapa.</Text>
 
           {previousSteps.length > 0 && (
             <Pressable

@@ -98,6 +98,7 @@ interface NotificationState {
   refresh: () => Promise<void>;
   markAllRead: () => Promise<void>;
   dismiss: (id: string) => Promise<void>;
+  dismissAll: () => Promise<void>;
 }
 
 export const useNotificationStore = create<NotificationState>((set) => ({
@@ -105,22 +106,38 @@ export const useNotificationStore = create<NotificationState>((set) => ({
   unreadCount: 0,
 
   refresh: async () => {
+    const userId = useAuthStore.getState().session?.profile.id;
+    if (!userId) {
+      set({ notifications: [], unreadCount: 0 });
+      return;
+    }
     try {
-      const notifications = await api.notifications.list();
-      set({ notifications, unreadCount: notifications.filter((n) => !n.read).length });
+      const notifications = await api.notifications.list(userId);
+      set({ notifications, unreadCount: notifications.filter((item) => !item.read).length });
     } catch {
       // silencioso: notificações não devem bloquear a navegação
     }
   },
 
   markAllRead: async () => {
-    const notifications = await api.notifications.markAllRead();
+    const userId = useAuthStore.getState().session?.profile.id;
+    if (!userId) return;
+    const notifications = await api.notifications.markAllRead(userId);
     set({ notifications, unreadCount: 0 });
   },
 
   dismiss: async (id) => {
-    const notifications = await api.notifications.dismiss(id);
-    set({ notifications, unreadCount: notifications.filter((n) => !n.read).length });
+    const userId = useAuthStore.getState().session?.profile.id;
+    if (!userId) return;
+    const notifications = await api.notifications.dismiss(id, userId);
+    set({ notifications, unreadCount: notifications.filter((item) => !item.read).length });
+  },
+
+  dismissAll: async () => {
+    const userId = useAuthStore.getState().session?.profile.id;
+    if (!userId) return;
+    await api.notifications.clearAll(userId);
+    set({ notifications: [], unreadCount: 0 });
   },
 }));
 

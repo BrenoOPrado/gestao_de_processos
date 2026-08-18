@@ -18,10 +18,12 @@ const ICONS: Record<AppNotification['type'], { name: keyof typeof MaterialCommun
   info: { name: 'bell-outline', color: colors.indigo },
   validation: { name: 'clipboard-check-outline', color: colors.indigo },
   step_issue: { name: 'alert-circle-outline', color: colors.gold },
+  deletion: { name: 'delete-clock-outline', color: colors.red },
+  feedback: { name: 'star-outline', color: colors.gold },
 };
 
 export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps) {
-  const { notifications, unreadCount, markAllRead } = useNotificationStore();
+  const { notifications, unreadCount, markAllRead, dismiss, dismissAll } = useNotificationStore();
 
   if (!visible) return null;
 
@@ -38,8 +40,13 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
         </View>
         <View style={styles.headerActions}>
           {unreadCount > 0 && (
-            <Pressable onPress={markAllRead}>
+            <Pressable onPress={() => void markAllRead()}>
               <Text style={styles.markRead}>Marcar lidas</Text>
+            </Pressable>
+          )}
+          {notifications.length > 0 && (
+            <Pressable onPress={() => void dismissAll()}>
+              <Text style={styles.clearAll}>Limpar todas</Text>
             </Pressable>
           )}
           <Pressable onPress={onClose}>
@@ -49,23 +56,43 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
       </View>
 
       <ScrollView contentContainerStyle={styles.list}>
+        {notifications.length === 0 && (
+          <Text style={styles.emptyText}>Nenhuma notificação no momento.</Text>
+        )}
         {notifications.map((notification) => {
           const icon = ICONS[notification.type];
+          const iconColor = notification.read ? colors.muted : icon.color;
           return (
             <View
               key={notification.id}
               style={[
                 styles.item,
-                { borderColor: notification.read ? colors.midGray : `${icon.color}66`, opacity: notification.read ? 0.7 : 1 },
+                notification.read ? styles.itemRead : { borderColor: `${icon.color}66` },
               ]}
             >
-              <View style={[styles.iconWrap, { backgroundColor: `${icon.color}18` }]}>
-                <MaterialCommunityIcons name={icon.name} size={16} color={icon.color} />
+              <View
+                style={[
+                  styles.iconWrap,
+                  { backgroundColor: notification.read ? `${colors.muted}14` : `${icon.color}18` },
+                ]}
+              >
+                <MaterialCommunityIcons name={icon.name} size={16} color={iconColor} />
               </View>
               <View style={styles.content}>
-                <Text style={styles.itemTitle}>{notification.title}</Text>
-                <Text style={styles.itemBody}>{notification.body}</Text>
+                <Text style={[styles.itemTitle, notification.read && styles.itemTitleRead]}>
+                  {notification.title}
+                </Text>
+                <Text style={[styles.itemBody, notification.read && styles.itemBodyRead]}>
+                  {notification.body}
+                </Text>
               </View>
+              <Pressable
+                onPress={() => void dismiss(notification.id)}
+                style={styles.dismissButton}
+                hitSlop={8}
+              >
+                <MaterialCommunityIcons name="close" size={16} color={colors.muted} />
+              </Pressable>
             </View>
           );
         })}

@@ -15,6 +15,8 @@ interface ProcessStepsTimelineProps {
   highlightStepIds?: string[];
   onCompleteStep?: (stepId: string) => void;
   readOnly?: boolean;
+  /** Tempo estimado das etapas. O colaborador não vê; o gestor vê. */
+  showEstimates?: boolean;
 }
 
 const STATUS_LABELS: Record<Step['status'], string> = {
@@ -42,6 +44,7 @@ export function ProcessStepsTimeline({
   highlightStepIds = [],
   onCompleteStep,
   readOnly = true,
+  showEstimates = true,
 }: ProcessStepsTimelineProps) {
   const sorted = [...steps].sort((a, b) => {
     const la = labels.get(a.id)?.shortLabel ?? '';
@@ -88,12 +91,18 @@ export function ProcessStepsTimeline({
               <Text style={styles.meta}>
                 <MaterialCommunityIcons name="account-outline" size={11} /> {assignees}
               </Text>
-              <Text style={styles.meta}>
-                <MaterialCommunityIcons name="clock-outline" size={11} />{' '}
-                {hasStepTimeEstimate(step)
-                  ? `${step.estimatedHours}h est.${step.actualHours ? ` · ${step.actualHours}h real` : ''}`
-                  : 'Sem estimativa'}
-              </Text>
+              {showEstimates ? (
+                <Text style={styles.meta}>
+                  <MaterialCommunityIcons name="clock-outline" size={11} />{' '}
+                  {hasStepTimeEstimate(step)
+                    ? `${step.estimatedHours}h est.${step.actualHours ? ` · ${step.actualHours}h real` : ''}`
+                    : 'Sem estimativa'}
+                </Text>
+              ) : step.actualHours ? (
+                <Text style={styles.meta}>
+                  <MaterialCommunityIcons name="clock-outline" size={11} /> {step.actualHours}h real
+                </Text>
+              ) : null}
             </View>
             {step.deadline ? (
               <Text style={styles.meta}>Prazo: {formatDeadline(step.deadline)}</Text>

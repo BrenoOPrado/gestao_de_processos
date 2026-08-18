@@ -80,6 +80,25 @@ export const saveProcessForm = (
 export const applyDistribution = (processId: string, assignees: Record<string, string[]>) =>
   api.processes.applyDistribution(processId, assignees);
 
+export const deleteProcess = (
+  processId: string,
+  managerId: string,
+  mode?: 'evaluate' | 'disregard',
+) => api.processes.delete(processId, managerId, mode);
+
+export const restoreProcess = (processId: string, managerId: string) =>
+  api.processes.restore(processId, managerId);
+
+export const listDeletionConsentsForUser = (userId: string) =>
+  api.team.deletionConsents(userId);
+
+export const respondDeletionConsent = (
+  consentId: string,
+  userId: string,
+  decision: 'request_evaluation' | 'agree_disregard',
+  processId?: string,
+) => api.team.respondDeletionConsent(consentId, userId, decision, processId);
+
 // ── Construção de formulário a partir de processo existente ───────────────────
 
 export async function buildProcessFormFromExisting(

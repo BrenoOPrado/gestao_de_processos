@@ -13,6 +13,22 @@ export async function teamRoutes(app: FastifyInstance) {
     },
   );
 
+  app.get<{ Params: { userId: string } }>('/users/:userId/deletion-consents', async (request) =>
+    processes.listDeletionConsentsForUser(request.params.userId),
+  );
+
+  app.post<{
+    Params: { consentId: string };
+    Body: { userId: string; decision: 'request_evaluation' | 'agree_disregard'; processId?: string };
+  }>('/deletion-consents/:consentId/respond', async (request) =>
+    processes.respondDeletionConsent(
+      request.params.consentId,
+      request.body.userId,
+      request.body.decision,
+      request.body.processId,
+    ),
+  );
+
   // Carga de trabalho e visão do colaborador
   app.get<{ Params: { userId: string } }>('/users/:userId/related-processes', async (request) =>
     processes.listRelatedProcessesForUser(request.params.userId),
@@ -29,7 +45,7 @@ export async function teamRoutes(app: FastifyInstance) {
   );
 
   app.get<{ Params: { userId: string } }>('/users/:userId/active-steps', async (request) =>
-    processes.listActiveStepsForUser(request.params.userId),
+    processes.listActiveStepsForUserView(request.params.userId),
   );
 
   app.get<{ Params: { userId: string } }>('/users/:userId/workload', async (request) =>

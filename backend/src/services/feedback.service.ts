@@ -5,9 +5,11 @@ import {
   buildActivityFeedback,
   getStepAssigneeIds,
   stepsToFeedbackInput,
+  stepsEligibleForDeletionEvaluation,
 } from '@ascendra/shared';
 import * as db from '../db';
 import { badRequest, notFound } from '../errors';
+import { notifyRecipients } from './notifications.service';
 
 export function listPendingInheritedProblems() {
   return db.listPendingInheritedProblems();
@@ -38,17 +40,19 @@ export function resolveInheritedProblem(input: {
     input.managerNote,
   );
 
-  db.pushNotification({
-    id: `notif-${Date.now()}`,
+  const process = db.findProcessById(claim.processId);
+  const attributed = db
+    .listSteps(claim.processId)
+    .find((step) => step.id === claim.attributedStepId);
+  notifyRecipients([claim.reporterId, ...(attributed ? getStepAssigneeIds(attributed) : [])], {
     type: 'validation',
     title: input.decision === 'confirmed' ? 'Impedimento confirmado' : 'Impedimento rejeitado',
     body:
       input.decision === 'confirmed'
-        ? 'O gestor confirmou o problema na etapa anterior.'
-        : 'O gestor rejeitou o impedimento reportado.',
-    read: false,
-    createdAt: new Date().toISOString(),
+        ? `O gestor confirmou o impedimento em "${process?.title ?? 'um processo'}".`
+        : `O gestor rejeitou o impedimento reportado em "${process?.title ?? 'um processo'}".`,
     metadata: { claimId: claim.id, processId: claim.processId },
+    actorId: input.managerId,
   });
 
   return claim;
@@ -64,7 +68,16 @@ export function submitActivityFeedback(input: {
   const processData = db.findProcessWithSteps(input.processId);
   if (!processData) throw notFound('Processo não encontrado.');
 
-  const negativeWithoutComment = input.attributions.some(
+  const evaluableSteps =
+    processData.status === 'cancelled' &&
+    (processData.deletionMode === 'evaluate' || processData.deletionMode === 'disregard')
+      ? stepsEligibleForDeletionEvaluation(processData.steps)
+      : processData.steps;
+
+  const allowedIds = new Set(evaluableSteps.map((step) => step.id));
+  const attributions = input.attributions.filter((item) => allowedIds.has(item.stepId));
+
+  const negativeWithoutComment = attributions.some(
     (item) => item.impact === 'negative' && !item.comment?.trim(),
   );
   if (negativeWithoutComment) {
@@ -81,13 +94,25 @@ export function submitActivityFeedback(input: {
     managerId: input.managerId,
     category: processData.category,
     overallScore: input.overallScore,
-    steps: stepsToFeedbackInput(processData.steps),
-    attributions: input.attributions,
+    steps: stepsToFeedbackInput(evaluableSteps),
+    attributions,
     optionalNotes: input.optionalNotes,
     confirmedInheritedProblems: confirmedProblems,
   });
 
-  return db.addActivityFeedback(feedback);
+  const saved = db.addActivityFeedback(feedback);
+  const evaluatedIds = [
+    ...new Set(feedback.derivedStepScores.flatMap((derived) => derived.assigneeIds)),
+  ];
+  notifyRecipients(evaluatedIds, {
+    type: 'feedback',
+    title: 'Avaliação registrada',
+    body: `Sua atuação em "${processData.title}" foi avaliada. Nota geral: ${input.overallScore}.`,
+    metadata: { processId: processData.id, feedbackId: saved.id },
+    actorId: input.managerId,
+  });
+
+  return saved;
 }
 
 export function getFeedbackContextForProcess(processId: string) {
@@ -97,11 +122,17 @@ export function getFeedbackContextForProcess(processId: string) {
   const inheritedProblems = db.listInheritedProblems(processId);
   const existingFeedback = db.listActivityFeedbacks(processId)[0];
 
+  const evaluableSteps =
+    process.status === 'cancelled' &&
+    (process.deletionMode === 'evaluate' || process.deletionMode === 'disregard')
+      ? stepsEligibleForDeletionEvaluation(process.steps)
+      : process.steps;
+
   return {
-    process,
+    process: { ...process, steps: evaluableSteps },
     inheritedProblems,
     existingFeedback,
-    steps: process.steps.map((step) => ({
+    steps: evaluableSteps.map((step) => ({
       stepId: step.id,
       title: step.title,
       estimatedHours: step.estimatedHours,

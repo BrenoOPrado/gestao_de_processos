@@ -5,6 +5,7 @@ import {
   InheritedProblemClaim,
   MonthlyEfficiencyEntry,
   ProcessFormValues,
+  ProcessDeletionMode,
   StepLabelInfo,
   WEEKLY_WORK_HOURS,
   analyzeProcessSteps,
@@ -24,13 +25,17 @@ import {
   isReactiveTemplate,
   isUserAssignedToStep,
   parseEstimatedHours,
+  processHasCompletedSteps,
+  resolveDeletionMode,
   resolveProcessDeadline,
+  uniqueAssigneesOfCompletedSteps,
   validateDistribution,
   validateReactiveActivationInput,
   validateUniqueInstanceDescription,
 } from '@ascendra/shared';
 import * as db from '../db';
 import { badRequest, forbidden, notFound } from '../errors';
+import { assigneesOfSteps, notifyRecipients, userDisplayName } from './notifications.service';
 
 // ---------------------------------------------------------------------------
 // Leitura
@@ -43,6 +48,7 @@ export function getProcessWithSteps(id: string) {
 }
 
 export function listProcessesWithProgress() {
+  db.expireDeletionConsents();
   return db.listProcessesWithSteps();
 }
 
@@ -124,6 +130,10 @@ export function applyDistribution(processId: string, assignees: Record<string, s
   const process = db.findProcessById(processId);
   if (!process) throw notFound('Processo não encontrado.');
 
+  const previousByStep = new Map(
+    db.listSteps(processId).map((step) => [step.id, new Set(getStepAssigneeIds(step))]),
+  );
+
   db.listSteps(processId).forEach((step) => {
     if (!Object.prototype.hasOwnProperty.call(assignees, step.id)) return;
     if (step.status === 'completed' || step.status === 'completed_with_caveat') return;
@@ -139,6 +149,34 @@ export function applyDistribution(processId: string, assignees: Record<string, s
             : step.status
           : 'pending',
     });
+  });
+
+  const added = new Set<string>();
+  const removed = new Set<string>();
+  db.listSteps(processId).forEach((step) => {
+    const next = new Set(getStepAssigneeIds(step));
+    const previous = previousByStep.get(step.id) ?? new Set<string>();
+    next.forEach((id) => {
+      if (!previous.has(id)) added.add(id);
+    });
+    previous.forEach((id) => {
+      if (!next.has(id)) removed.add(id);
+    });
+  });
+
+  notifyRecipients([...added], {
+    type: 'info',
+    title: 'Você foi designado',
+    body: `Você passou a ser responsável por etapa(s) em "${process.title}".`,
+    metadata: { processId },
+    actorId: process.managerId,
+  });
+  notifyRecipients([...removed], {
+    type: 'info',
+    title: 'Atribuição atualizada',
+    body: `Sua responsabilidade em "${process.title}" foi alterada.`,
+    metadata: { processId },
+    actorId: process.managerId,
   });
 
   return db.findProcessWithSteps(processId);
@@ -162,6 +200,11 @@ export function listActiveStepsForUser(userId: string): Step[] {
       step.status !== 'completed_with_caveat' &&
       step.status !== 'blocked',
   );
+}
+
+/** Visão do colaborador: etapas ativas sem tempo estimado. */
+export function listActiveStepsForUserView(userId: string): Step[] {
+  return listActiveStepsForUser(userId).map(omitStepTimeEstimates);
 }
 
 export function getUserWorkloadByProcess(userId: string) {
@@ -259,21 +302,40 @@ export function listAvailableTeamMembers(excludeUserId?: string, threshold = 75)
 // Visão do colaborador
 // ---------------------------------------------------------------------------
 
+function omitStepTimeEstimates(step: Step): Step {
+  return { ...step, estimatedHours: 0, hasTimeEstimate: false };
+}
+
+function omitProcessTimeEstimates<T extends { steps: Step[]; totalEstimatedHours: number }>(process: T): T {
+  return {
+    ...process,
+    totalEstimatedHours: 0,
+    steps: process.steps.map(omitStepTimeEstimates),
+  };
+}
+
 export function listReactiveTemplatesForUser(userId: string) {
   const user = db.findUserById(userId);
   if (!user) return [];
   return db
     .listProcessesWithSteps()
     .filter((process) => isReactiveTemplate(process))
-    .filter((template) => canUserActivateReactiveTemplate(user, template));
+    .filter((template) => canUserActivateReactiveTemplate(user, template))
+    .map(omitProcessTimeEstimates);
 }
 
 export function listRelatedProcessesForUser(userId: string) {
-  return db.listProcessesWithSteps().filter((process) => {
-    if (isReactiveTemplate(process)) return false;
-    if (process.activationStatus === 'dormant') return false;
-    return process.steps.some((step) => isUserAssignedToStep(step, userId));
-  });
+  db.expireDeletionConsents();
+  return db
+    .listProcessesWithSteps()
+    .filter((process) => {
+      if (isReactiveTemplate(process)) return false;
+      if (process.activationStatus === 'dormant') return false;
+      if (process.status === 'cancelled' && process.deletionMode === 'immediate') return false;
+      if (process.status === 'cancelled' && !process.deletedAt) return false;
+      return process.steps.some((step) => isUserAssignedToStep(step, userId));
+    })
+    .map(omitProcessTimeEstimates);
 }
 
 export interface ProcessDetailForUser {
@@ -296,7 +358,7 @@ export function getProcessDetailForUser(processId: string, userId: string): Proc
   });
 
   return {
-    process,
+    process: omitProcessTimeEstimates(process),
     labels,
     userStepIds: steps.filter((step) => isUserAssignedToStep(step, userId)).map((step) => step.id),
   };
@@ -306,7 +368,7 @@ export function getPreviousStepsForReport(stepId: string) {
   const step = db.listSteps().find((item) => item.id === stepId);
   if (!step) return [];
   const processSteps = db.listSteps(step.processId);
-  return getPreviousStepCandidates(step, processSteps);
+  return getPreviousStepCandidates(step, processSteps).map(omitStepTimeEstimates);
 }
 
 // ---------------------------------------------------------------------------
@@ -430,8 +492,19 @@ export function saveProcessForm(
   const effectiveDeadline =
     resolveProcessDeadline(process) ?? (form.deadline.trim() || undefined);
   const steps = buildStepsFromForm(processId, form, effectiveDeadline, existingSteps);
+  const saved = isUpdate ? db.replaceProcess(process, steps) : db.insertProcess(process, steps);
 
-  return isUpdate ? db.replaceProcess(process, steps) : db.insertProcess(process, steps);
+  notifyRecipients(assigneesOfSteps(steps), {
+    type: 'info',
+    title: isUpdate ? 'Processo atualizado' : 'Novo processo',
+    body: isUpdate
+      ? `"${saved.title}" foi atualizado pelo gestor.`
+      : `Você foi incluído no processo "${saved.title}".`,
+    metadata: { processId: saved.id },
+    actorId: context.managerId,
+  });
+
+  return saved;
 }
 
 export function activateReactiveProcess(input: {
@@ -502,7 +575,17 @@ export function activateReactiveProcess(input: {
 
   const effectiveDeadline = resolveProcessDeadline(instance);
   const steps = cloneStepsForProcess(template.steps, instanceId, assigneeIds, effectiveDeadline);
-  return db.insertProcess(instance, steps);
+  const saved = db.insertProcess(instance, steps);
+
+  notifyRecipients([template.managerId, ...assigneeIds], {
+    type: 'info',
+    title: 'Processo reativo ativado',
+    body: `${userDisplayName(input.userId)} ativou "${saved.title}".`,
+    metadata: { processId: saved.id, templateId: template.id },
+    actorId: input.userId,
+  });
+
+  return saved;
 }
 
 // ---------------------------------------------------------------------------
@@ -515,7 +598,7 @@ function maybeCompleteProcess(processId: string) {
   if (!allDone) return;
 
   const process = db.findProcessById(processId);
-  if (!process || process.status === 'completed') return;
+  if (!process || process.status === 'completed' || process.status === 'cancelled') return;
 
   const index = db.database.processes.findIndex((item) => item.id === processId);
   if (index >= 0) {
@@ -560,6 +643,9 @@ export function completeStep(input: {
   const now = new Date().toISOString();
   const process = db.findProcessById(step.processId);
   if (!process) throw notFound('Processo não encontrado.');
+  if (process.status === 'cancelled' || process.deletedAt) {
+    throw badRequest('Este processo foi cancelado e não aceita novas conclusões.');
+  }
 
   if (input.inheritedProblem) {
     if (!input.inheritedProblem.description.trim()) {
@@ -587,27 +673,21 @@ export function completeStep(input: {
     db.addInheritedProblem(claim);
 
     const reporter = db.findUserById(input.userId);
-    db.pushNotification({
-      id: `notif-${Date.now()}-mgr`,
+    notifyRecipients([process.managerId], {
       type: 'validation',
       title: 'Impedimento reportado',
       body: `${reporter?.name ?? 'Colaborador'} reportou problema na etapa anterior em "${process.title}".`,
-      read: false,
-      createdAt: now,
       metadata: { claimId: claim.id, processId: process.id, stepId: step.id },
+      actorId: input.userId,
     });
 
     const attributed = allSteps.find((item) => item.id === input.inheritedProblem!.attributedStepId);
-    getStepAssigneeIds(attributed ?? step).forEach((assigneeId) => {
-      db.pushNotification({
-        id: `notif-${Date.now()}-${assigneeId}`,
-        type: 'step_issue',
-        title: 'Problema reportado em etapa anterior',
-        body: `Um impedimento foi reportado relacionado à sua etapa em "${process.title}".`,
-        read: false,
-        createdAt: now,
-        metadata: { claimId: claim.id, processId: process.id },
-      });
+    notifyRecipients(getStepAssigneeIds(attributed ?? step), {
+      type: 'step_issue',
+      title: 'Problema reportado em etapa anterior',
+      body: `Um impedimento foi reportado relacionado à sua etapa em "${process.title}".`,
+      metadata: { claimId: claim.id, processId: process.id },
+      actorId: input.userId,
     });
   } else {
     db.updateStep(step.id, {
@@ -619,5 +699,142 @@ export function completeStep(input: {
     maybeCompleteProcess(step.processId);
   }
 
+  const processSteps = db.listSteps(step.processId);
+  notifyRecipients([process.managerId, ...assigneesOfSteps(processSteps)], {
+    type: 'success',
+    title: 'Etapa concluída',
+    body: `${userDisplayName(input.userId)} concluiu "${step.title}" em "${process.title}".`,
+    metadata: { processId: process.id, stepId: step.id },
+    actorId: input.userId,
+  });
+
+  const updatedProcess = db.findProcessById(step.processId);
+  if (updatedProcess?.status === 'completed') {
+    notifyRecipients([updatedProcess.managerId, ...assigneesOfSteps(processSteps)], {
+      type: 'success',
+      title: 'Processo concluído',
+      body: `"${updatedProcess.title}" foi concluído e aguarda avaliação.`,
+      metadata: { processId: updatedProcess.id },
+      actorId: input.userId,
+    });
+  }
+
   return db.findProcessWithSteps(step.processId);
+}
+
+export function deleteProcess(processId: string, managerId: string, requestedMode?: ProcessDeletionMode) {
+  const process = db.findProcessWithSteps(processId);
+  if (!process) throw notFound('Processo não encontrado.');
+  if (process.managerId !== managerId) throw forbidden('Apenas o gestor do processo pode excluí-lo.');
+  if (process.deletedAt) throw badRequest('Este processo já está em exclusão.');
+
+  const hasCompleted = processHasCompletedSteps(process.steps);
+  let mode: ProcessDeletionMode;
+  try {
+    mode = resolveDeletionMode(hasCompleted, requestedMode);
+  } catch (error) {
+    throw badRequest(error instanceof Error ? error.message : 'Informe o modo de exclusão.');
+  }
+
+  const updated = db.deleteProcess(processId, mode);
+  const assigneeIds = assigneesOfSteps(process.steps);
+
+  if (mode === 'immediate') {
+    notifyRecipients(assigneeIds, {
+      type: 'deletion',
+      title: 'Processo excluído',
+      body: `"${process.title}" foi excluído pelo gestor.`,
+      metadata: { processId },
+      actorId: managerId,
+    });
+  }
+
+  if (mode === 'disregard') {
+    notifyRecipients(uniqueAssigneesOfCompletedSteps(process.steps), {
+      type: 'deletion',
+      title: 'Processo cancelado',
+      body: `"${process.title}" foi cancelado. As etapas feitas serão desconsideradas, salvo se você solicitar avaliação em até 7 dias.`,
+      metadata: { processId },
+      actorId: managerId,
+    });
+  }
+
+  if (mode === 'evaluate') {
+    notifyRecipients([managerId], {
+      type: 'deletion',
+      title: 'Avaliação parcial pendente',
+      body: `"${process.title}" foi encerrado. Avalie apenas as etapas já iniciadas.`,
+      metadata: { processId, managerId },
+    });
+    notifyRecipients(assigneeIds, {
+      type: 'deletion',
+      title: 'Processo encerrado',
+      body: `"${process.title}" foi encerrado. O gestor avaliará as etapas já iniciadas.`,
+      metadata: { processId },
+      actorId: managerId,
+    });
+  }
+
+  return db.findProcessWithSteps(updated.id) ?? updated;
+}
+
+export function restoreProcess(processId: string, managerId: string) {
+  const process = db.findProcessById(processId);
+  if (!process) throw notFound('Processo não encontrado.');
+  if (process.managerId !== managerId) throw forbidden('Apenas o gestor do processo pode restaurá-lo.');
+
+  try {
+    const restored = db.restoreProcess(processId);
+    const withSteps = db.findProcessWithSteps(restored.id);
+    notifyRecipients(assigneesOfSteps(withSteps?.steps ?? db.listSteps(processId)), {
+      type: 'info',
+      title: 'Processo restaurado',
+      body: `"${restored.title}" voltou a ficar ativo.`,
+      metadata: { processId },
+      actorId: managerId,
+    });
+    return withSteps ?? restored;
+  } catch (error) {
+    throw badRequest(error instanceof Error ? error.message : 'Não foi possível restaurar.');
+  }
+}
+
+export function listDeletionConsentsForUser(userId: string) {
+  return db.listDeletionConsentsForUser(userId);
+}
+
+export function respondDeletionConsent(
+  consentId: string,
+  userId: string,
+  decision: 'request_evaluation' | 'agree_disregard',
+  processId?: string,
+) {
+  const processHint = processId ? db.findProcessById(processId) : undefined;
+  if (processHint && (!processHint.deletedAt || processHint.status !== 'cancelled')) {
+    throw badRequest('Este processo foi restaurado pelo gestor.');
+  }
+
+  try {
+    const consent = db.respondDeletionConsent(consentId, userId, decision);
+    const process = db.findProcessById(consent.processId);
+    if (process) {
+      notifyRecipients([process.managerId], {
+        type: 'deletion',
+        title:
+          decision === 'request_evaluation' ? 'Avaliação solicitada' : 'Desconsideração aceita',
+        body:
+          decision === 'request_evaluation'
+            ? `${userDisplayName(userId)} pediu avaliação das etapas feitas em "${process.title}".`
+            : `${userDisplayName(userId)} concordou em desconsiderar as etapas de "${process.title}".`,
+        metadata: { processId: consent.processId, managerId: process.managerId },
+        actorId: userId,
+      });
+    }
+    return consent;
+  } catch (error) {
+    if (processHint && (!processHint.deletedAt || processHint.status !== 'cancelled')) {
+      throw badRequest('Este processo foi restaurado pelo gestor.');
+    }
+    throw badRequest(error instanceof Error ? error.message : 'Não foi possível registrar a resposta.');
+  }
 }

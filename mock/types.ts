@@ -13,6 +13,7 @@ import {
   AppNotification,
   InheritedProblemClaim,
   ActivityFeedback,
+  ProcessDeletionConsent,
 } from '@/types';
 
 /** Usuário mock com senha em texto plano (apenas desenvolvimento). */
@@ -38,6 +39,7 @@ export interface IndividualProcessRecord {
   feedbackComment?: string;
   feedbackTimeFactor?: number;
   feedbackId?: string;
+  disregarded?: boolean;
 }
 
 export interface MockOrganization {
@@ -69,6 +71,7 @@ export interface MockDatabase {
   notifications: AppNotification[];
   inheritedProblems: InheritedProblemClaim[];
   activityFeedbacks: ActivityFeedback[];
+  deletionConsents: ProcessDeletionConsent[];
 }
 
 export type IndividualRecordsByCategory = Record<TaskCategory, IndividualProcessRecord[]>;

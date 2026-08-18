@@ -72,10 +72,12 @@ Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via 
 - **Motor de sobrecarga**: bloqueia atribuições quando capacidade ≥ 95%
 - **Categorização**: tarefas ativas, reativas e preventivas
 - **Etapas sem estimativa**: opcional; não entram em urgência, carga nem avaliação
+- **Estimativa só para o gestor**: o colaborador não vê o tempo estimado de cada etapa nem o total do processo; informa só o tempo real na conclusão
 - **Perfil de eficiência**: ponderado por categoria, mínimo 10 etapas avaliadas
 - **Exportação PDF**: pelo próprio usuário — símbolo Ascendra, eficiências (geral e por tipo), processos realizados, período em atividade e gráficos de evolução; sem avaliações internas do gestor
-- **Lista do gestor**: processos em andamento, modelos reativos aguardando ativação (retrátil) e histórico de concluídos (retrátil)
+- **Lista de processos**: em andamento, modelos reativos aguardando ativação (retrátil), histórico de concluídos (retrátil) e exclusão com restauração em 7 dias — o colaborador vê só o que o envolve, os reativos que pode ativar e os cancelados em que atuou
 - **Análises**: gráficos de eficiência da equipe e do colaborador, com histórico de processos finalizados
+- **Notificações**: o colaborador recebe atualizações dos processos em que atua e das avaliações; o gestor recebe alterações da equipe e solicitações (impedimento, avaliação, ativação)
 - **Papéis**: gestor e funcionário com navegação distinta
 - **Modo demo**: funciona sem Firebase configurado
 

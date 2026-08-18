@@ -6,6 +6,7 @@ import type {
   InheritedProblemClaim,
   MonthlyEfficiencyEntry,
   Process,
+  ProcessDeletionConsent,
   ProcessFormValues,
   ProcessWithSteps,
   StepCauseAttribution,
@@ -180,6 +181,16 @@ export const api = {
         method: 'PUT',
         body: { assignees },
       }),
+    delete: (id: string, managerId: string, mode?: 'evaluate' | 'disregard') =>
+      request<ProcessWithSteps>(`/processes/${id}/delete`, {
+        method: 'POST',
+        body: { managerId, mode },
+      }),
+    restore: (id: string, managerId: string) =>
+      request<ProcessWithSteps>(`/processes/${id}/restore`, {
+        method: 'POST',
+        body: { managerId },
+      }),
     previousSteps: (stepId: string) => request<Step[]>(`/steps/${stepId}/previous`),
     completeStep: (
       stepId: string,
@@ -209,6 +220,18 @@ export const api = {
       request<Record<TaskCategory, number>>(`/users/${userId}/efficiency`),
     individualRecords: (userId: string) =>
       request<IndividualProcessRecord[]>(`/users/${userId}/individual-records`),
+    deletionConsents: (userId: string) =>
+      request<ProcessDeletionConsent[]>(`/users/${userId}/deletion-consents`),
+    respondDeletionConsent: (
+      consentId: string,
+      userId: string,
+      decision: 'request_evaluation' | 'agree_disregard',
+      processId?: string,
+    ) =>
+      request<ProcessDeletionConsent>(`/deletion-consents/${consentId}/respond`, {
+        method: 'POST',
+        body: { userId, decision, processId },
+      }),
   },
 
   feedback: {
@@ -243,9 +266,13 @@ export const api = {
   },
 
   notifications: {
-    list: () => request<AppNotification[]>('/notifications'),
-    markAllRead: () => request<AppNotification[]>('/notifications/read-all', { method: 'POST' }),
-    dismiss: (id: string) => request<AppNotification[]>(`/notifications/${id}`, { method: 'DELETE' }),
+    list: (userId: string) => request<AppNotification[]>('/notifications', { query: { userId } }),
+    markAllRead: (userId: string) =>
+      request<AppNotification[]>('/notifications/read-all', { method: 'POST', query: { userId } }),
+    dismiss: (id: string, userId: string) =>
+      request<AppNotification[]>(`/notifications/${id}`, { method: 'DELETE', query: { userId } }),
+    clearAll: (userId: string) =>
+      request<AppNotification[]>('/notifications/clear-all', { method: 'POST', query: { userId } }),
   },
 
   analytics: {

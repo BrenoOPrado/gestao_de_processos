@@ -18,6 +18,7 @@ import { getProcessWithSteps, listDemoTeam } from '@/services/processes.service'
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
+import { stepsEligibleForDeletionEvaluation, isDisregardCancellation } from '@/domain/process-deletion';
 import type { InheritedProblemClaim } from '@/types';
 
 export default function ManagerFeedbackScreen() {
@@ -64,6 +65,28 @@ export default function ManagerFeedbackScreen() {
     [feedbackProcessId, version],
   );
 
+  const evaluableProcess = useMemo(() => {
+    if (!feedbackProcess) return null;
+    if (
+      feedbackProcess.status === 'cancelled' &&
+      (feedbackProcess.deletionMode === 'evaluate' || feedbackProcess.deletionMode === 'disregard')
+    ) {
+      return {
+        ...feedbackProcess,
+        steps: stepsEligibleForDeletionEvaluation(feedbackProcess.steps),
+      };
+    }
+    return feedbackProcess;
+  }, [feedbackProcess]);
+
+  const sortedPendingFeedback = useMemo(() => {
+    return [...pendingFeedback].sort((a, b) => {
+      const requestedA = isDisregardCancellation(a) ? 1 : 0;
+      const requestedB = isDisregardCancellation(b) ? 1 : 0;
+      return requestedB - requestedA;
+    });
+  }, [pendingFeedback]);
+
   const handleResolveClaim = async (claimId: string, decision: 'confirmed' | 'rejected') => {
     if (!user) return;
     await resolveInheritedProblem({
@@ -108,23 +131,40 @@ export default function ManagerFeedbackScreen() {
           <Text style={styles.empty}>Nenhuma atividade concluída pendente de avaliação.</Text>
         </Card>
       )}
-      {pendingFeedback.map((process) => (
-        <Card key={process.id} style={styles.card}>
-          <View style={styles.row}>
-            <Text style={styles.cardTitle}>{process.title}</Text>
-            <CategoryTag category={process.category} />
-          </View>
-          <Text style={styles.hint}>Nota geral e atribuição de causa por etapa</Text>
-          <Pressable onPress={() => setFeedbackProcessId(process.id)} style={styles.evaluateButton}>
-            <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.white} />
-            <Text style={styles.evaluateButtonText}>Avaliar</Text>
-          </Pressable>
-        </Card>
-      ))}
+      {sortedPendingFeedback.map((process) => {
+        const requestedAfterCancel = isDisregardCancellation(process);
+        return (
+          <Card key={process.id} style={requestedAfterCancel ? styles.requestedCard : styles.card}>
+            {requestedAfterCancel && (
+              <View style={styles.requestedBanner}>
+                <MaterialCommunityIcons name="alert-circle-outline" size={14} color={colors.red} />
+                <Text style={styles.requestedBannerText}>
+                  Avaliação solicitada após cancelamento
+                </Text>
+              </View>
+            )}
+            <View style={styles.row}>
+              <Text style={styles.cardTitle}>{process.title}</Text>
+              <CategoryTag category={process.category} />
+            </View>
+            <Text style={requestedAfterCancel ? styles.requestedHint : styles.hint}>
+              {requestedAfterCancel
+                ? 'Avalie apenas as etapas já iniciadas'
+                : process.status === 'cancelled'
+                  ? 'Processo encerrado — avalie apenas as etapas já iniciadas'
+                  : 'Nota geral e atribuição de causa por etapa'}
+            </Text>
+            <Pressable onPress={() => setFeedbackProcessId(process.id)} style={styles.evaluateButton}>
+              <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.white} />
+              <Text style={styles.evaluateButtonText}>Avaliar</Text>
+            </Pressable>
+          </Card>
+        );
+      })}
 
       {user && (
         <ActivityFeedbackModal
-          process={feedbackProcess}
+          process={evaluableProcess}
           managerId={user.id}
           inheritedProblemStepIds={inheritedForFeedback}
           visible={Boolean(feedbackProcessId)}

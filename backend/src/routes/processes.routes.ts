@@ -63,6 +63,18 @@ export async function processesRoutes(app: FastifyInstance) {
       processes.applyDistribution(request.params.id, request.body?.assignees ?? {}),
   );
 
+  app.post<{
+    Params: { id: string };
+    Body: { managerId: string; mode?: 'evaluate' | 'disregard' };
+  }>('/processes/:id/delete', async (request) =>
+    processes.deleteProcess(request.params.id, request.body.managerId, request.body.mode),
+  );
+
+  app.post<{ Params: { id: string }; Body: { managerId: string } }>(
+    '/processes/:id/restore',
+    async (request) => processes.restoreProcess(request.params.id, request.body.managerId),
+  );
+
   // Etapas
   app.get<{ Params: { stepId: string } }>('/steps/:stepId/previous', async (request) =>
     processes.getPreviousStepsForReport(request.params.stepId),
