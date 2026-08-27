@@ -6,8 +6,9 @@ import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
+import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
 import { colors } from '@/config/theme';
-import { employeeTasksStyles as styles, managerProcessesStyles as processStyles } from '@/config/styles';
+import { employeeTasksStyles as styles } from '@/config/styles';
 import { WEEKLY_WORK_HOURS, Step, StepStatus, ProcessWithSteps, canCreateProcesses, canManageOwnProcesses } from '@/types';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import {
@@ -100,30 +101,32 @@ export default function EmployeeTasksScreen() {
       </View>
 
       {canManage ? (
-        <Card style={processStyles.grantedCard}>
-          <Text style={processStyles.grantedTitle}>Acessos liberados pelo gestor</Text>
-          <View style={processStyles.grantedRow}>
-            {allowCreate ? (
-              <Pressable
-                onPress={() => {
-                  requestCreateProcess();
-                  router.push('/(app)/(employee)/manage');
-                }}
-                style={processStyles.createCta}
-              >
-                <MaterialCommunityIcons name="plus" size={16} color={colors.white} />
-                <Text style={processStyles.createCtaText}>Criar processo</Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              onPress={() => router.push('/(app)/(employee)/manage')}
-              style={processStyles.secondaryAction}
-            >
-              <MaterialCommunityIcons name="folder-edit-outline" size={14} color={colors.indigo} />
-              <Text style={processStyles.secondaryActionText}>Abrir gestão</Text>
-            </Pressable>
-          </View>
-        </Card>
+        <GrantedAccessCard
+          title="Acessos liberados pelo gestor"
+          actions={[
+            ...(allowCreate
+              ? [
+                  {
+                    key: 'create',
+                    label: 'Criar processo',
+                    icon: 'plus' as const,
+                    variant: 'primary' as const,
+                    onPress: () => {
+                      requestCreateProcess();
+                      router.push('/(app)/(employee)/manage');
+                    },
+                  },
+                ]
+              : []),
+            {
+              key: 'manage',
+              label: 'Abrir gestão',
+              icon: 'folder-edit-outline' as const,
+              variant: 'secondary' as const,
+              onPress: () => router.push('/(app)/(employee)/manage'),
+            },
+          ]}
+        />
       ) : null}
 
       <Card>

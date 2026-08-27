@@ -38,3 +38,41 @@ export function formatDeadline(value: string | undefined): string {
   if (!value?.trim()) return 'Sem prazo';
   return value.trim();
 }
+
+export function formatCompletedOn(iso?: string): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return formatDate(date);
+}
+
+export const MONTH_SHORT_NAMES = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+] as const;
+
+/** `YYYY-MM` → `jan`. */
+export function monthShort(month: string): string {
+  const [, part] = month.split('-');
+  const index = Number(part) - 1;
+  return MONTH_SHORT_NAMES[index] ?? month;
+}
+
+/** ISO ou `YYYY-MM` → `jan/2026`. */
+export function formatMonthYear(value: string): string {
+  const datePart = value.length <= 7 ? `${value}-01` : value;
+  const date = new Date(datePart);
+  if (Number.isNaN(date.getTime())) return value;
+  const month = MONTH_SHORT_NAMES[date.getUTCMonth()] ?? String(date.getUTCMonth() + 1);
+  return `${month}/${date.getUTCFullYear()}`;
+}

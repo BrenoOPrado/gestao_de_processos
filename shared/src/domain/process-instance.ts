@@ -2,7 +2,12 @@ import {
   DeadlineRelativeUnit,
   Process,
   ProcessActivationStatus,
+  ProcessCategoryFilter,
+  ProcessRecurrence,
+  ProcessScheduleFilter,
+  ProcessScheduleMode,
   REACTIVE_INSTANCE_MIN_DESCRIPTION,
+  RECURRENCE_LABELS,
   Step,
   TaskCategory,
 } from '../types';
@@ -10,6 +15,32 @@ import { formatDate } from './date-format';
 
 export function isReactiveTemplate(process: Process): boolean {
   return Boolean(process.isReactiveTemplate) && process.category === 'reactive';
+}
+
+export function isCompletedProcess(process: {
+  status: string;
+  isReactiveTemplate?: boolean;
+}): boolean {
+  return process.status === 'completed' && !process.isReactiveTemplate;
+}
+
+export function processMatchesFilters(
+  process: { category: TaskCategory; scheduleMode: ProcessScheduleMode },
+  categoryFilter: ProcessCategoryFilter,
+  scheduleFilter: ProcessScheduleFilter,
+): boolean {
+  if (categoryFilter !== 'all' && process.category !== categoryFilter) return false;
+  if (scheduleFilter !== 'all' && process.scheduleMode !== scheduleFilter) return false;
+  return true;
+}
+
+export function processScheduleLabel(process: {
+  scheduleMode: ProcessScheduleMode;
+  recurrence?: ProcessRecurrence;
+}): string {
+  return process.scheduleMode === 'recurring' && process.recurrence
+    ? RECURRENCE_LABELS[process.recurrence]
+    : 'Ocasional';
 }
 
 export function canUserActivateReactiveTemplate(

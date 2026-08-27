@@ -3,8 +3,9 @@ import { View, Text, ScrollView, Pressable } from 'react-native';
 import { BarChart, LineChart } from 'react-native-chart-kit';
 import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
-import { colors, categoryColors } from '@/config/theme';
+import { colors, categoryColors, hexToRgba } from '@/config/theme';
 import { managerAnalyticsStyles as styles } from '@/config/styles';
+import { monthShort } from '@/domain/date-format';
 import { listMonthlyEfficiency, listProcessesWithProgress } from '@/services/processes.service';
 import { useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
@@ -17,14 +18,6 @@ const CATEGORY_OPTIONS: { key: CategoryKey; label: string; color: string }[] = [
   { key: 'reactive', label: 'Reativa', color: categoryColors.reactive },
   { key: 'preventive', label: 'Preventiva', color: categoryColors.preventive },
 ];
-
-const MONTH_NAMES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
-function monthShort(month: string): string {
-  const [, m] = month.split('-');
-  const index = Number(m) - 1;
-  return MONTH_NAMES[index] ?? month;
-}
 
 function monthChipLabel(month: string): string {
   const [year, m] = month.split('-');
@@ -61,14 +54,6 @@ function formatProcessDate(iso?: string): string {
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
   const year = date.getUTCFullYear();
   return `${day}/${month}/${year}`;
-}
-
-function hexToRgba(hex: string, opacity: number): string {
-  const h = hex.replace('#', '');
-  const r = parseInt(h.substring(0, 2), 16);
-  const g = parseInt(h.substring(2, 4), 16);
-  const b = parseInt(h.substring(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 }
 
 export default function AnalyticsScreen() {

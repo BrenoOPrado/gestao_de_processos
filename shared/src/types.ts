@@ -350,6 +350,20 @@ export const MIN_PASSWORD_LENGTH = 12;
 
 export type OrganizationInviteStatus = 'pending' | 'used' | 'expired' | 'revoked';
 
+export const INVITE_STATUS_LABELS: Record<OrganizationInviteStatus, string> = {
+  pending: 'Pendente',
+  used: 'Usado',
+  expired: 'Expirado',
+  revoked: 'Substituído',
+};
+
+export const INVITE_STATUS_COLORS: Record<OrganizationInviteStatus, string> = {
+  pending: '#F6B93B',
+  used: '#1FBF75',
+  expired: '#E53935',
+  revoked: '#8A90A2',
+};
+
 /** Convite persistido. O token em claro nunca é guardado — só o hash SHA-256. */
 export interface OrganizationInvite {
   id: string;
@@ -407,6 +421,16 @@ export const CATEGORY_LABELS: Record<TaskCategory, string> = {
   reactive: 'Reativa',
   preventive: 'Preventiva',
 };
+
+export const PROCESS_CATEGORY_FILTERS = ['all', 'active', 'reactive', 'preventive'] as const;
+export type ProcessCategoryFilter = (typeof PROCESS_CATEGORY_FILTERS)[number];
+
+export const PROCESS_SCHEDULE_FILTERS = [
+  { key: 'all', label: 'Todas frequências' },
+  { key: 'occasional', label: 'Ocasional' },
+  { key: 'recurring', label: 'Frequente' },
+] as const;
+export type ProcessScheduleFilter = (typeof PROCESS_SCHEDULE_FILTERS)[number]['key'];
 
 export const RECURRENCE_LABELS: Record<ProcessRecurrence, string> = {
   daily: 'Diário',

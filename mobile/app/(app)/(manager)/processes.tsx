@@ -1,10 +1,15 @@
-import React, { useMemo, useState, useCallback, useEffect, type ComponentProps, type ReactNode } from 'react';
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FAB } from 'react-native-paper';
 import { useFocusEffect } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FilterChipRow } from '@/components/ui/FilterChipRow';
+import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
+import { CATEGORY_FILTER_CHIP_OPTIONS } from '@/components/process/process-filter-options';
 import { ProcessDistributionModal } from '@/components/process/ProcessDistributionModal';
 import { ProcessFormModal } from '@/components/process/ProcessFormModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
@@ -19,19 +24,24 @@ import {
   restoreProcess,
 } from '@/services/processes.service';
 import { countUnassignedActiveSteps } from '@/domain/step-assignees';
-import { isReactiveTemplate, resolveProcessDeadline } from '@/domain/process-instance';
+import {
+  isCompletedProcess,
+  isReactiveTemplate,
+  processMatchesFilters,
+  processScheduleLabel,
+  resolveProcessDeadline,
+} from '@/domain/process-instance';
 import { isPendingDeletion } from '@/domain/process-deletion';
-import { formatDate, formatDeadline } from '@/domain/date-format';
+import { formatCompletedOn, formatDeadline } from '@/domain/date-format';
 import { ProcessFormValues } from '@/domain/process-form';
 import { listProcessesPendingFeedback } from '@/services/feedback.service';
 import { useDeletionCountdown } from '@/hooks/useDeletionCountdown';
 import { useCurrentUser, useProcessDistributionStore, useProcessesStore, useAuthStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import {
-  CATEGORY_LABELS,
-  RECURRENCE_LABELS,
-  TaskCategory,
-  ProcessScheduleMode,
+  PROCESS_SCHEDULE_FILTERS,
+  ProcessCategoryFilter,
+  ProcessScheduleFilter,
   ProcessStatus,
   ProcessWithSteps,
   canCreateProcesses,
@@ -43,10 +53,6 @@ import {
 
 type FormMode = 'create' | 'edit';
 
-function isCompletedProcess(process: { status: ProcessStatus; isReactiveTemplate?: boolean }): boolean {
-  return process.status === 'completed' && !process.isReactiveTemplate;
-}
-
 function isRemovedFromManagerLists(process: { status: ProcessStatus; deletedAt?: string }): boolean {
   return process.status === 'cancelled' && Boolean(process.deletedAt);
 }
@@ -55,13 +61,6 @@ function deletionModeHint(mode?: ProcessWithSteps['deletionMode']): string {
   if (mode === 'evaluate') return 'Encerrado para avaliação das etapas já iniciadas';
   if (mode === 'disregard') return 'Desconsiderado — colaboradores podem pedir avaliação';
   return 'Exclusão sem etapas concluídas';
-}
-
-function formatCompletedOn(iso?: string): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return formatDate(date);
 }
 
 export default function ProcessesScreen() {
@@ -114,16 +113,13 @@ export default function ProcessesScreen() {
         urgency: process.urgency,
         progress: process.progressPercentage,
         unassignedStepCount,
-        scheduleLabel:
-          process.scheduleMode === 'recurring' && process.recurrence
-            ? RECURRENCE_LABELS[process.recurrence]
-            : 'Ocasional',
+        scheduleLabel: processScheduleLabel(process),
       };
     });
   }, [rawProcesses, teamById]);
 
-  const [catFilter, setCatFilter] = useState<'all' | TaskCategory>('all');
-  const [scheduleFilter, setScheduleFilter] = useState<'all' | ProcessScheduleMode>('all');
+  const [catFilter, setCatFilter] = useState<ProcessCategoryFilter>('all');
+  const [scheduleFilter, setScheduleFilter] = useState<ProcessScheduleFilter>('all');
   const [formVisible, setFormVisible] = useState(false);
   const [formMode, setFormMode] = useState<FormMode>('create');
   const [editingProcessId, setEditingProcessId] = useState<string | null>(null);
@@ -152,12 +148,7 @@ export default function ProcessesScreen() {
   const deleteProcessTarget = processes.find((process) => process.id === deleteProcessId);
 
   const filtered = useMemo(
-    () =>
-      processes.filter((process) => {
-        if (catFilter !== 'all' && process.category !== catFilter) return false;
-        if (scheduleFilter !== 'all' && process.scheduleMode !== scheduleFilter) return false;
-        return true;
-      }),
+    () => processes.filter((process) => processMatchesFilters(process, catFilter, scheduleFilter)),
     [processes, catFilter, scheduleFilter],
   );
 
@@ -272,8 +263,6 @@ export default function ProcessesScreen() {
     setFormInitialValues(undefined);
   };
 
-  const CATEGORY_FILTERS = ['all', 'active', 'reactive', 'preventive'] as const;
-
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -287,102 +276,83 @@ export default function ProcessesScreen() {
         </View>
 
         {isEmployee && permissions ? (
-          <Card style={styles.grantedCard}>
-            <Text style={styles.grantedTitle}>O que você pode fazer</Text>
-            {allowCreate || permissions.editOwnProcesses || permissions.deleteOwnProcesses ? (
-              <View style={styles.grantedRow}>
-                {allowCreate ? (
-                  <Pressable onPress={openCreateForm} style={styles.createCta}>
-                    <MaterialCommunityIcons name="plus" size={16} color={colors.white} />
-                    <Text style={styles.createCtaText}>Criar processo</Text>
-                  </Pressable>
-                ) : null}
-                {permissions.editOwnProcesses ? (
-                  <View style={styles.grantedChip}>
-                    <MaterialCommunityIcons name="pencil-outline" size={14} color={colors.indigo} />
-                    <Text style={styles.grantedChipText}>Editar os que criou</Text>
-                  </View>
-                ) : null}
-                {permissions.deleteOwnProcesses ? (
-                  <View style={styles.grantedChip}>
-                    <MaterialCommunityIcons name="trash-can-outline" size={14} color={colors.indigo} />
-                    <Text style={styles.grantedChipText}>Excluir os que criou</Text>
-                  </View>
-                ) : null}
-              </View>
-            ) : (
-              <Text style={styles.grantedHint}>
-                O gestor ainda não liberou criação, edição ou exclusão. Quando liberar, as ações
-                aparecem aqui.
-              </Text>
-            )}
-            {permissions.editOwnProcesses || permissions.deleteOwnProcesses ? (
-              <Text style={styles.grantedHint}>
-                Editar, distribuir e excluir aparecem em cada processo que você criou.
-              </Text>
-            ) : null}
-          </Card>
+          <GrantedAccessCard
+            title="O que você pode fazer"
+            emptyHint="O gestor ainda não liberou criação, edição ou exclusão. Quando liberar, as ações aparecem aqui."
+            hint={
+              permissions.editOwnProcesses || permissions.deleteOwnProcesses
+                ? 'Editar, distribuir e excluir aparecem em cada processo que você criou.'
+                : null
+            }
+            actions={[
+              ...(allowCreate
+                ? [
+                    {
+                      key: 'create',
+                      label: 'Criar processo',
+                      icon: 'plus' as const,
+                      variant: 'primary' as const,
+                      onPress: openCreateForm,
+                    },
+                  ]
+                : []),
+              ...(permissions.editOwnProcesses
+                ? [
+                    {
+                      key: 'edit',
+                      label: 'Editar os que criou',
+                      icon: 'pencil-outline' as const,
+                      variant: 'chip' as const,
+                    },
+                  ]
+                : []),
+              ...(permissions.deleteOwnProcesses
+                ? [
+                    {
+                      key: 'delete',
+                      label: 'Excluir os que criou',
+                      icon: 'trash-can-outline' as const,
+                      variant: 'chip' as const,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         ) : null}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {CATEGORY_FILTERS.map((filter) => {
-            const active = catFilter === filter;
-            const color = filter === 'all' ? colors.indigo : categoryColors[filter];
-            const label = filter === 'all' ? 'Todas' : CATEGORY_LABELS[filter];
-            return (
-              <Pressable
-                key={filter}
-                onPress={() => setCatFilter(filter)}
-                style={[styles.chip, active && { backgroundColor: color, borderColor: color }]}
-              >
-                <Text style={[styles.chipText, active && { color: colors.white }]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {(
-            [
-              { key: 'all', label: 'Todas frequências' },
-              { key: 'occasional', label: 'Ocasional' },
-              { key: 'recurring', label: 'Frequente' },
-            ] as const
-          ).map((filter) => {
-            const active = scheduleFilter === filter.key;
-            return (
-              <Pressable
-                key={filter.key}
-                onPress={() => setScheduleFilter(filter.key)}
-                style={[styles.chip, active && styles.chipScheduleActive]}
-              >
-                <Text style={[styles.chipText, active && { color: colors.white }]}>{filter.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <FilterChipRow
+          options={CATEGORY_FILTER_CHIP_OPTIONS}
+          value={catFilter}
+          onChange={setCatFilter}
+          colorActive
+        />
+        <FilterChipRow
+          options={PROCESS_SCHEDULE_FILTERS}
+          value={scheduleFilter}
+          onChange={setScheduleFilter}
+        />
 
         {activeProcesses.length === 0 &&
           dormantProcesses.length === 0 &&
           historyProcesses.length === 0 &&
           deletedProcesses.length === 0 && (
-          <Card style={styles.emptyCard}>
-            <MaterialCommunityIcons name="layers-off-outline" size={32} color={colors.muted} />
-            <Text style={styles.emptyTitle}>Nenhum processo encontrado</Text>
-            <Text style={styles.emptyText}>
-              {processes.length === 0
+          <EmptyState
+            title="Nenhum processo encontrado"
+            text={
+              processes.length === 0
                 ? allowCreate
                   ? 'Você ainda não cadastrou processos. Toque em Criar processo para começar.'
                   : 'Você ainda não criou processos. Peça ao gestor para liberar o acesso de criação, se precisar cadastrar.'
-                : 'Nenhum processo corresponde ao filtro selecionado.'}
-            </Text>
+                : 'Nenhum processo corresponde ao filtro selecionado.'
+            }
+          >
             {processes.length === 0 && allowCreate ? (
               <Pressable onPress={openCreateForm} style={styles.createCta}>
                 <MaterialCommunityIcons name="plus" size={16} color={colors.white} />
                 <Text style={styles.createCtaText}>Criar processo</Text>
               </Pressable>
             ) : null}
-          </Card>
+          </EmptyState>
         )}
 
         {activeProcesses.map((process) => (
@@ -401,7 +371,7 @@ export default function ProcessesScreen() {
         ))}
 
         {dormantProcesses.length > 0 && (
-          <CollapsibleProcessSection
+          <CollapsibleSection
             icon="sleep"
             title="Aguardando ativação"
             hint={
@@ -426,11 +396,11 @@ export default function ProcessesScreen() {
                 onDelete={user && canDeleteProcess(user, process) ? () => setDeleteProcessId(process.id) : undefined}
               />
             ))}
-          </CollapsibleProcessSection>
+          </CollapsibleSection>
         )}
 
         {historyProcesses.length > 0 && (
-          <CollapsibleProcessSection
+          <CollapsibleSection
             icon="history"
             title="Histórico"
             hint={
@@ -456,7 +426,7 @@ export default function ProcessesScreen() {
                 onDelete={user && canDeleteProcess(user, process) ? () => setDeleteProcessId(process.id) : undefined}
               />
             ))}
-          </CollapsibleProcessSection>
+          </CollapsibleSection>
         )}
 
         {deletedProcesses.length > 0 && (
@@ -544,42 +514,6 @@ export default function ProcessesScreen() {
           }}
         />
       )}
-    </View>
-  );
-}
-
-type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
-
-function CollapsibleProcessSection({
-  title,
-  hint,
-  icon,
-  open,
-  onToggle,
-  children,
-}: {
-  title: string;
-  hint: string;
-  icon: IconName;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <View style={styles.listSection}>
-      <Pressable onPress={onToggle} style={styles.listToggle}>
-        <MaterialCommunityIcons name={icon} size={18} color={colors.indigo} />
-        <View style={styles.listToggleCopy}>
-          <Text style={styles.listToggleTitle}>{title}</Text>
-          <Text style={styles.listToggleHint}>{hint}</Text>
-        </View>
-        <MaterialCommunityIcons
-          name={open ? 'chevron-up' : 'chevron-down'}
-          size={20}
-          color={colors.muted}
-        />
-      </Pressable>
-      {open ? children : null}
     </View>
   );
 }

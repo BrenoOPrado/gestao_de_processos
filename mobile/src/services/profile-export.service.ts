@@ -1,7 +1,8 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { EfficiencyProfile, MonthlyEfficiencyEntry, ProcessWithSteps, User } from '@/types';
+import { EfficiencyProfile, MonthlyEfficiencyEntry, ProcessWithSteps, User, getEfficiencyPresentation } from '@/types';
+import { formatMonthYear, monthShort } from '@/domain/date-format';
 import { listMonthlyEfficiency, listRelatedProcessesForUser } from '@/services/processes.service';
 import { ASCENDRA_ICON_DATA_URI } from '@/brand/ascendra-icon-data';
 
@@ -9,8 +10,6 @@ interface ExportProfileInput {
   user: Pick<User, 'id' | 'name' | 'jobTitle' | 'createdAt'>;
   profile: EfficiencyProfile;
 }
-
-const MONTH_NAMES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const BRAND = {
   indigo: '#3F51B5',
@@ -32,79 +31,26 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function formatMonthYear(value: string): string {
-  const datePart = value.length <= 7 ? `${value}-01` : value;
-  const date = new Date(datePart);
-  if (Number.isNaN(date.getTime())) return value;
-  const month = MONTH_NAMES[date.getUTCMonth()] ?? String(date.getUTCMonth() + 1);
-  return `${month}/${date.getUTCFullYear()}`;
-}
-
-function monthShort(month: string): string {
-  const [, m] = month.split('-');
-  const index = Number(m) - 1;
-  return MONTH_NAMES[index] ?? month;
-}
-
 function averageWithData(values: number[]): number {
   const withData = values.filter((value) => value > 0);
   if (withData.length === 0) return 0;
   return Math.round(withData.reduce((sum, value) => sum + value, 0) / withData.length);
 }
 
-function buildLineChartSvg(
-  labels: string[],
-  values: number[],
-  color: string,
-  width = 720,
-  height = 200,
-): string {
+function buildBandTimeline(labels: string[], values: number[]): string {
   if (values.length === 0) {
     return `<div class="empty-chart">Sem dados de evolução neste recorte.</div>`;
   }
 
-  const padL = 40;
-  const padR = 16;
-  const padT = 18;
-  const padB = 32;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const yMax = Math.max(100, ...values, 1);
-  const lastIndex = Math.max(values.length - 1, 1);
-  const xAt = (index: number) => padL + (values.length === 1 ? plotW / 2 : (index / lastIndex) * plotW);
-  const yAt = (value: number) => padT + plotH - (value / yMax) * plotH;
-  const points = values.map((value, index) => `${xAt(index).toFixed(1)},${yAt(value).toFixed(1)}`).join(' ');
-  const areaPoints = `${padL.toFixed(1)},${(padT + plotH).toFixed(1)} ${points} ${xAt(values.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)}`;
-  const grid = [0, 25, 50, 75, 100].filter((tick) => tick <= yMax);
-  const gridLines = grid
-    .map((tick) => {
-      const y = yAt(tick);
-      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${width - padR}" y2="${y.toFixed(1)}" stroke="${BRAND.midGray}" stroke-width="1" />
-        <text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="${BRAND.muted}">${tick}</text>`;
+  return `<div class="band-row">${labels
+    .map((label, index) => {
+      const band = getEfficiencyPresentation(values[index] ?? 0);
+      return `<div class="band-pill" style="border-color:${band.color}55;background:${band.color}14">
+        <span class="band-month">${escapeHtml(label)}</span>
+        <span class="band-label" style="color:${band.color}">${escapeHtml(band.label)}</span>
+      </div>`;
     })
-    .join('');
-  const dots = values
-    .map(
-      (value, index) =>
-        `<circle cx="${xAt(index).toFixed(1)}" cy="${yAt(value).toFixed(1)}" r="3.2" fill="${color}" />`,
-    )
-    .join('');
-  const xLabels = labels
-    .map(
-      (label, index) =>
-        `<text x="${xAt(index).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10" fill="${BRAND.darkGray}">${escapeHtml(label)}</text>`,
-    )
-    .join('');
-
-  return `
-    <svg width="100%" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-      ${gridLines}
-      <polygon points="${areaPoints}" fill="${color}" opacity="0.12" />
-      <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
-      ${dots}
-      ${xLabels}
-    </svg>
-  `;
+    .join('')}</div>`;
 }
 
 function printHtmlOnWeb(html: string): Promise<void> {
@@ -165,6 +111,10 @@ function buildHtml(input: {
     input.profile.reactiveEfficiency,
     input.profile.preventiveEfficiency,
   ]);
+  const generalBand = getEfficiencyPresentation(general);
+  const activeBand = getEfficiencyPresentation(input.profile.activeEfficiency);
+  const reactiveBand = getEfficiencyPresentation(input.profile.reactiveEfficiency);
+  const preventiveBand = getEfficiencyPresentation(input.profile.preventiveEfficiency);
   const periodStart = formatMonthYear(input.user.createdAt || input.profile.periodStart);
   const lastMonth = input.monthly[input.monthly.length - 1]?.month;
   const periodEnd = formatMonthYear(lastMonth ? `${lastMonth}-28` : input.profile.periodEnd);
@@ -232,7 +182,17 @@ function buildHtml(input: {
       }
       .kpi.featured { background: #EEF0FA; border-color: ${BRAND.indigo}55; }
       .kpi .label { font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: ${BRAND.muted}; font-weight: 700; }
-      .kpi .value { font-size: 22px; font-weight: 800; margin-top: 4px; }
+      .kpi .value { font-size: 16px; font-weight: 800; margin-top: 6px; }
+      .band-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .band-pill {
+        min-width: 72px;
+        border: 1px solid ${BRAND.midGray};
+        border-radius: 10px;
+        padding: 8px 10px;
+        text-align: center;
+      }
+      .band-month { display: block; font-size: 10px; color: ${BRAND.muted}; text-transform: uppercase; letter-spacing: 0.04em; }
+      .band-label { display: block; font-size: 13px; font-weight: 800; margin-top: 4px; }
       .section { margin-top: 20px; }
       .section h2 {
         font-size: 13px;
@@ -293,21 +253,21 @@ function buildHtml(input: {
     </section>
 
     <section class="kpis">
-      <div class="kpi featured">
+      <div class="kpi featured" style="border-color:${generalBand.color}55">
         <div class="label">Eficiência geral</div>
-        <div class="value" style="color:${BRAND.indigo}">${general}%</div>
+        <div class="value" style="color:${generalBand.color}">${escapeHtml(generalBand.label)}</div>
       </div>
-      <div class="kpi">
+      <div class="kpi" style="border-color:${activeBand.color}44">
         <div class="label">Ativa</div>
-        <div class="value" style="color:${BRAND.indigo}">${input.profile.activeEfficiency}%</div>
+        <div class="value" style="color:${activeBand.color}">${escapeHtml(activeBand.label)}</div>
       </div>
-      <div class="kpi">
+      <div class="kpi" style="border-color:${reactiveBand.color}44">
         <div class="label">Reativa</div>
-        <div class="value" style="color:${BRAND.purple}">${input.profile.reactiveEfficiency}%</div>
+        <div class="value" style="color:${reactiveBand.color}">${escapeHtml(reactiveBand.label)}</div>
       </div>
-      <div class="kpi">
+      <div class="kpi" style="border-color:${preventiveBand.color}44">
         <div class="label">Preventiva</div>
-        <div class="value" style="color:${BRAND.green}">${input.profile.preventiveEfficiency}%</div>
+        <div class="value" style="color:${preventiveBand.color}">${escapeHtml(preventiveBand.label)}</div>
       </div>
     </section>
 
@@ -339,20 +299,20 @@ function buildHtml(input: {
       <h2>Evolução da eficiência</h2>
       <div class="chart-box">
         <h3>Geral</h3>
-        ${buildLineChartSvg(labels, input.monthly.map((entry) => entry.general), BRAND.indigo)}
+        ${buildBandTimeline(labels, input.monthly.map((entry) => entry.general))}
       </div>
       <div class="chart-grid">
         <div class="chart-box">
           <h3>Ativa</h3>
-          ${buildLineChartSvg(labels, input.monthly.map((entry) => entry.active), BRAND.indigo, 240, 150)}
+          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.active))}
         </div>
         <div class="chart-box">
           <h3>Reativa</h3>
-          ${buildLineChartSvg(labels, input.monthly.map((entry) => entry.reactive), BRAND.purple, 240, 150)}
+          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.reactive))}
         </div>
         <div class="chart-box">
           <h3>Preventiva</h3>
-          ${buildLineChartSvg(labels, input.monthly.map((entry) => entry.preventive), BRAND.green, 240, 150)}
+          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.preventive))}
         </div>
       </div>
     </section>

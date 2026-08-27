@@ -4,7 +4,7 @@ import { Button } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
-import { colors, categoryColors, getEfficiencyColor } from '@/config/theme';
+import { colors, categoryColors } from '@/config/theme';
 import { profileScreenStyles as styles } from '@/config/styles';
 import { exportEfficiencyProfilePdf } from '@/services/profile-export.service';
 import { listUserFeedbackAudit } from '@/services/feedback.service';
@@ -14,9 +14,12 @@ import { useAsyncData } from '@/hooks/useApi';
 import {
   CATEGORY_LABELS,
   EfficiencyProfile,
+  EMPTY_CATEGORY_EFFICIENCY,
   IndividualProcessRecord,
   ProcessWithSteps,
   TaskCategory,
+  averageCategoryEfficiency,
+  getEfficiencyPresentation,
 } from '@/types';
 
 const IMPACT_LABELS = {
@@ -25,7 +28,6 @@ const IMPACT_LABELS = {
   negative: 'Impacto negativo',
 } as const;
 
-const EMPTY_EFFICIENCY: Record<TaskCategory, number> = { active: 0, reactive: 0, preventive: 0 };
 const HISTORY_CATEGORIES: TaskCategory[] = ['active', 'reactive', 'preventive'];
 
 interface ProcessHistoryItem {
@@ -117,8 +119,8 @@ export default function ProfileScreen() {
     preventive: false,
   });
 
-  const { data: efficiency = EMPTY_EFFICIENCY } = useAsyncData(
-    () => (user ? getTeamEfficiency(user.id) : Promise.resolve(EMPTY_EFFICIENCY)),
+  const { data: efficiency = EMPTY_CATEGORY_EFFICIENCY } = useAsyncData(
+    () => (user ? getTeamEfficiency(user.id) : Promise.resolve(EMPTY_CATEGORY_EFFICIENCY)),
     [user?.id, version],
   );
   const { data: auditRecords = [] } = useAsyncData(
@@ -163,10 +165,12 @@ export default function ProfileScreen() {
 
   if (!user || !profile) return null;
 
-  const avg = Math.round(
-    (profile.activeEfficiency + profile.reactiveEfficiency + profile.preventiveEfficiency) / 3,
-  );
-  const avgColor = getEfficiencyColor(avg);
+  const avg = averageCategoryEfficiency({
+    active: profile.activeEfficiency,
+    reactive: profile.reactiveEfficiency,
+    preventive: profile.preventiveEfficiency,
+  });
+  const avgBand = getEfficiencyPresentation(avg);
 
   const handleExport = async () => {
     setExporting(true);
@@ -202,31 +206,26 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
-      <Card style={[styles.scoreCard, { borderColor: `${avgColor}55` }]}>
+      <Card style={[styles.scoreCard, { borderColor: `${avgBand.color}55` }]}>
         <Text style={styles.scoreLabel}>EFICIÊNCIA GLOBAL</Text>
-        <Text style={[styles.scoreValue, { color: avgColor }]}>{avg}%</Text>
+        <Text style={[styles.scoreValue, { color: avgBand.color }]}>{avgBand.label}</Text>
         <Text style={styles.scoreHint}>
           Baseado em {profile.totalCompletedTasks} etapas avaliadas
         </Text>
       </Card>
 
       <Text style={styles.sectionTitle}>EFICIÊNCIA POR CATEGORIA</Text>
-      {categories.map(({ key, value }) => (
-        <Card key={key} style={styles.catCard}>
-          <View style={styles.catHeader}>
-            <Text style={styles.catName}>{CATEGORY_LABELS[key]}</Text>
-            <Text style={[styles.catValue, { color: getEfficiencyColor(value) }]}>{value}%</Text>
-          </View>
-          <View style={styles.track}>
-            <View
-              style={[
-                styles.fill,
-                { width: `${Math.min(value, 100)}%`, backgroundColor: categoryColors[key] },
-              ]}
-            />
-          </View>
-        </Card>
-      ))}
+      {categories.map(({ key, value }) => {
+        const band = getEfficiencyPresentation(value);
+        return (
+          <Card key={key} style={[styles.catCard, { borderColor: `${band.color}44` }]}>
+            <View style={styles.catHeader}>
+              <Text style={styles.catName}>{CATEGORY_LABELS[key]}</Text>
+              <Text style={[styles.catValue, { color: band.color }]}>{band.label}</Text>
+            </View>
+          </Card>
+        );
+      })}
 
       <Text style={styles.sectionTitle}>HISTÓRICO</Text>
       {HISTORY_CATEGORIES.map((key) => {

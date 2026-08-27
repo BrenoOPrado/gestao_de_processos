@@ -133,6 +133,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 | `feedback-engine.ts`    | Distribuição de notas e eficiência                    |
 | `date-format.ts`        | Formato único **DD-MM-AAAA**                          |
 | `permissions.ts`        | Acessos do colaborador (criar/editar/excluir os próprios processos) |
+| `efficiency-display.ts` | Faixas de eficiência na UI/PDF (texto e cor, sem percentual) |
 
 ---
 
@@ -445,7 +446,7 @@ fator_ajuste = clamp(peso_médio_responsável / peso_médio_categoria, 0,75 … 
 eficiência_normalizada = eficiência × fator_ajuste
 ```
 
-Evita comparar pessoas que assumem etapas de naturezas muito diferentes.
+Evita comparar pessoas que assumem etapas de naturezas muito diferentes. O colaborador vê a própria eficiência só como texto e cor, sem percentual: **Muito bom** (>95), **Bom** (>80), **Na média** (>60) e **Ruim** (≤60) — inclusive no PDF. O gestor vê os **percentuais** dos colaboradores em **Equipe** (e nas Análises).
 
 #### Persistência pós-feedback
 
@@ -537,11 +538,11 @@ A nota geral é escolhida em **11 botões (0 a 10)** na mesma linha, sem campo d
 
 ```
 Perfil → Gerar PDF Portátil → profile-export.service
-       → HTML A4 (símbolo, identidade, KPIs, contagens, gráficos SVG)
+       → HTML A4 (símbolo, identidade, faixas de eficiência, contagens, evolução mensal)
        → nativo: expo-print + expo-sharing · web: diálogo de impressão
 ```
 
-O PDF contém apenas dados do próprio usuário: nome completo, cargo, período em atividade, eficiências (geral, ativa, reativa, preventiva), quantidade de processos concluídos por tipo e gráficos de evolução (geral e por categoria). Sem avaliações internas do gestor.
+O PDF contém apenas dados do próprio usuário: nome completo, cargo, período em atividade, eficiências em texto e cor (geral, ativa, reativa, preventiva), quantidade de processos concluídos por tipo e evolução mensal por faixa. Sem percentuais e sem avaliações internas do gestor.
 
 ### 7.7 Análises (gestor)
 
@@ -678,7 +679,7 @@ Tela `app/(app)/(manager)/analytics.tsx`:
 
 ### 12.3 Perfil e PDF
 
-Tela `app/(app)/(manager)/profile.tsx` (reexportada pelo colaborador). O botão **Gerar PDF Portátil** chama `profile-export.service.ts`. Conteúdo do documento: símbolo Ascendra, nome, cargo, período em atividade, quatro KPIs de eficiência, contagem de processos por tipo e gráficos SVG de evolução.
+Tela `app/(app)/(manager)/profile.tsx` (reexportada pelo colaborador). O botão **Gerar PDF Portátil** chama `profile-export.service.ts`. Conteúdo do documento: símbolo Ascendra, nome, cargo, período em atividade, quatro faixas de eficiência (texto e cor, sem percentual), contagem de processos por tipo e evolução mensal.
 
 A seção **Histórico** agrupa os processos avaliados em Ativa, Reativa e Preventiva (retrátil). Cada item exibe o nome do processo, `etapas em que atuou / total de etapas`, a nota derivada e o motivo do feedback.
 

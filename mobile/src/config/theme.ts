@@ -87,8 +87,10 @@ export function getCapacityColor(percentage: number): string {
   return colors.green;
 }
 
-export function getEfficiencyColor(percentage: number): string {
-  if (percentage >= 100) return colors.green;
-  if (percentage >= 85) return colors.gold;
-  return colors.red;
+export function hexToRgba(hex: string, opacity: number): string {
+  const value = hex.replace('#', '');
+  const r = parseInt(value.substring(0, 2), 16);
+  const g = parseInt(value.substring(2, 4), 16);
+  const b = parseInt(value.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 }
