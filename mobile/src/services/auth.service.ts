@@ -14,6 +14,22 @@ import {
 import { getFirebaseAuth, getFirestoreDb, COLLECTIONS, isFirebaseConfigured } from '@/config/firebase';
 import { User, UserRole, WEEKLY_WORK_HOURS } from '@/types';
 import { api } from '@/services/api';
+import { persistAuthToken } from '@/services/session-token';
+
+export interface CreateOrganizationInput {
+  organizationName: string;
+  name: string;
+  email: string;
+  password: string;
+  jobTitle?: string;
+}
+
+export interface AcceptInviteInput {
+  inviteId: string;
+  token: string;
+  name: string;
+  password: string;
+}
 
 export interface RegisterInput {
   email: string;
@@ -33,6 +49,24 @@ export interface AuthSession {
 /** Constrói uma sessão a partir de um perfil retornado pela API (modo demo/local). */
 function sessionFromProfile(profile: User): AuthSession {
   return { firebaseUser: { uid: profile.id } as FirebaseUser, profile };
+}
+
+export async function createOrganizationAccount(input: CreateOrganizationInput): Promise<AuthSession> {
+  if (isFirebaseConfigured) {
+    throw new Error('Cadastro de organização no Firebase ainda não está disponível.');
+  }
+  const { user, token } = await api.auth.createOrganization(input);
+  await persistAuthToken(token);
+  return sessionFromProfile(user);
+}
+
+export async function acceptInvite(input: AcceptInviteInput): Promise<AuthSession> {
+  if (isFirebaseConfigured) {
+    throw new Error('Aceite de convite no Firebase ainda não está disponível.');
+  }
+  const { user, token } = await api.auth.acceptInvite(input);
+  await persistAuthToken(token);
+  return sessionFromProfile(user);
 }
 
 export async function registerUser(input: RegisterInput): Promise<AuthSession> {
@@ -68,7 +102,8 @@ export async function registerUser(input: RegisterInput): Promise<AuthSession> {
 
 export async function loginUser(email: string, password: string): Promise<AuthSession> {
   if (!isFirebaseConfigured) {
-    const { user } = await api.auth.login(email, password);
+    const { user, token } = await api.auth.login(email, password);
+    await persistAuthToken(token);
     return sessionFromProfile(user);
   }
 
@@ -88,6 +123,7 @@ export async function loginUser(email: string, password: string): Promise<AuthSe
 }
 
 export async function logoutUser(): Promise<void> {
+  await persistAuthToken(null);
   if (!isFirebaseConfigured) return;
   await signOut(getFirebaseAuth());
 }
@@ -121,6 +157,7 @@ export function subscribeToAuth(callback: (session: AuthSession | null) => void)
 }
 
 export async function getDemoSession(role: UserRole = 'manager'): Promise<AuthSession> {
-  const { user } = await api.auth.demo(role === 'manager' ? 'manager' : 'employee');
+  const { user, token } = await api.auth.demo(role === 'manager' ? 'manager' : 'employee');
+  await persistAuthToken(token);
   return sessionFromProfile(user);
 }

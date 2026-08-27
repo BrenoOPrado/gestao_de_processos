@@ -87,7 +87,7 @@ export default function LoginScreen() {
           )}
 
           <Link href="/(auth)/register" asChild>
-            <Button mode="text">Criar conta</Button>
+            <Button mode="text">Criar organização</Button>
           </Link>
         </View>
       </ScrollView>

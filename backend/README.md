@@ -20,7 +20,17 @@ Configuração opcional (`backend/.env`, copie de `.env.example`):
 ```
 PORT=4000
 CORS_ORIGIN=*
+AUTH_SECRET=
+DATA_SECRET=
+PUBLIC_APP_URL=http://localhost:8081
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+MAIL_FROM=
 ```
+
+O convite de colaborador/gestor só é enviado se o SMTP estiver preenchido. No Gmail, use uma **senha de app** (não a senha da conta).
 
 ## Build de produção
 

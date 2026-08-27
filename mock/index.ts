@@ -1,4 +1,4 @@
-import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, ProcessDeletionMode } from '@/types';
+import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, ProcessDeletionMode, Organization, OrganizationInvite, EMPTY_USER_PERMISSIONS } from '@/types';
 import {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
@@ -69,6 +69,7 @@ function hydrateProcesses(steps: Step[]): Process[] {
 
     return {
       ...process,
+      createdBy: process.createdBy ?? process.managerId,
       urgency,
       totalEstimatedHours,
     };
@@ -78,6 +79,7 @@ function hydrateProcesses(steps: Step[]): Process[] {
 function hydrateUsers(steps: Step[], processUrgencyById: Record<string, number>): MockUser[] {
   return MOCK_USERS.map((user) => ({
     ...user,
+    permissions: user.role === 'manager' ? user.permissions : { ...EMPTY_USER_PERMISSIONS, ...user.permissions },
     maxCapacityHours: WEEKLY_WORK_HOURS,
     currentLoadHours: calculateUserLoadHours(steps, user.id, processUrgencyById),
   }));
@@ -98,7 +100,8 @@ const HYDRATED_USERS = hydrateUsers(MOCK_STEPS, PROCESS_URGENCY_MAP);
 
 /** Banco de dados mock completo — espelha as coleções do Firestore. */
 export const MOCK_DATABASE: MockDatabase = {
-  organization: MOCK_ORGANIZATION,
+  organizations: [MOCK_ORGANIZATION],
+  invites: [],
   users: HYDRATED_USERS,
   processes: HYDRATED_PROCESSES,
   steps: MOCK_STEPS,
@@ -122,21 +125,39 @@ export function getMockUsers(): MockUser[] {
   return MOCK_DATABASE.users;
 }
 
-export function getMockEmployees(): MockUser[] {
-  return MOCK_DATABASE.users.filter((u) => u.role === 'employee');
+export function getMockEmployees(organizationId?: string): MockUser[] {
+  return MOCK_DATABASE.users.filter(
+    (u) => u.role === 'employee' && (!organizationId || u.organizationId === organizationId),
+  );
+}
+
+export function getMockUsersByOrganization(organizationId: string): MockUser[] {
+  return MOCK_DATABASE.users.filter((u) => u.organizationId === organizationId);
+}
+
+export function getMockOrganizationById(id: string): Organization | undefined {
+  return MOCK_DATABASE.organizations.find((organization) => organization.id === id);
+}
+
+export function getMockOrganizations(): Organization[] {
+  return MOCK_DATABASE.organizations;
 }
 
 export function getMockUserById(id: string): MockUser | undefined {
   return MOCK_DATABASE.users.find((u) => u.id === id);
 }
 
+export function getMockUserByEmail(email: string): MockUser | undefined {
+  return MOCK_DATABASE.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+}
+
 export function getMockUserByCredentials(
   email: string,
   password: string,
 ): MockUser | undefined {
-  return MOCK_DATABASE.users.find(
-    (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password,
-  );
+  const user = getMockUserByEmail(email);
+  if (!user || user.password !== password) return undefined;
+  return user;
 }
 
 export function getMockProcesses(): Process[] {
@@ -217,6 +238,10 @@ export function getMockUserWorkloadByProcess(userId: string): UserProcessLoad[] 
 
 export function getMockIndividualRecords(userId: string): IndividualProcessRecord[] {
   return MOCK_DATABASE.individualRecords.filter((r) => r.userId === userId);
+}
+
+export function getMockAllIndividualRecords(): IndividualProcessRecord[] {
+  return MOCK_DATABASE.individualRecords;
 }
 
 export function getMockFeedbackAuditRecords(userId: string): IndividualProcessRecord[] {
@@ -300,8 +325,8 @@ export function toPublicUser(mockUser: MockUser): User {
   return user;
 }
 
-export function getMockTeamAsUsers(): User[] {
-  return getMockEmployees().map(toPublicUser);
+export function getMockTeamAsUsers(organizationId?: string): User[] {
+  return getMockEmployees(organizationId).map(toPublicUser);
 }
 
 /** Histórico mensal (eficiência por mês/colaborador) para análises do gestor. */
@@ -339,7 +364,7 @@ function rehydrateDatabase(): void {
           referenceDate,
         })
       : 0;
-    return { ...process, urgency, totalEstimatedHours };
+    return { ...process, createdBy: process.createdBy ?? process.managerId, urgency, totalEstimatedHours };
   });
 
   const urgencyMap = Object.fromEntries(
@@ -610,10 +635,10 @@ export function getMockActivityFeedbacks(processId?: string) {
     : MOCK_DATABASE.activityFeedbacks;
 }
 
-export function getProcessesAwaitingFeedback(managerId: string) {
+export function getProcessesAwaitingFeedback(organizationId: string) {
   expireDeletionConsents();
   return MOCK_DATABASE.processes.filter((process) => {
-    if (process.managerId !== managerId) return false;
+    if (process.organizationId !== organizationId) return false;
     if (MOCK_DATABASE.activityFeedbacks.some((feedback) => feedback.processId === process.id)) {
       return false;
     }
@@ -764,6 +789,43 @@ export function respondMockDeletionConsent(
   }
 
   return MOCK_DATABASE.deletionConsents[index];
+}
+
+export function insertMockOrganization(organization: Organization): Organization {
+  MOCK_DATABASE.organizations.push(organization);
+  return organization;
+}
+
+export function insertMockUser(user: MockUser): MockUser {
+  MOCK_DATABASE.users.push(user);
+  return user;
+}
+
+export function replaceMockUser(user: MockUser): MockUser {
+  const index = MOCK_DATABASE.users.findIndex((item) => item.id === user.id);
+  if (index === -1) throw new Error('Usuário não encontrado.');
+  MOCK_DATABASE.users[index] = user;
+  return user;
+}
+
+export function getMockInvitesByOrganization(organizationId: string): OrganizationInvite[] {
+  return MOCK_DATABASE.invites.filter((invite) => invite.organizationId === organizationId);
+}
+
+export function getMockInviteById(id: string): OrganizationInvite | undefined {
+  return MOCK_DATABASE.invites.find((invite) => invite.id === id);
+}
+
+export function insertMockInvite(invite: OrganizationInvite): OrganizationInvite {
+  MOCK_DATABASE.invites.push(invite);
+  return invite;
+}
+
+export function replaceMockInvite(invite: OrganizationInvite): OrganizationInvite {
+  const index = MOCK_DATABASE.invites.findIndex((item) => item.id === invite.id);
+  if (index === -1) throw new Error('Convite não encontrado.');
+  MOCK_DATABASE.invites[index] = invite;
+  return invite;
 }
 
 export {

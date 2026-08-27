@@ -814,6 +814,12 @@ export const processFormModalStyles = StyleSheet.create({
 export const appLayoutStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.lightGray },
   content: { flex: 1 },
+  bootSplash: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.lightGray,
+  },
 });
 
 // ─── Screen: app/(auth)/login ───
@@ -862,9 +868,24 @@ export const loginScreenStyles = StyleSheet.create({
 // ─── Screen: app/(auth)/register ───
 export const registerScreenStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.lightGray },
-  content: { padding: spacing.xl, gap: spacing.sm },
+  content: { padding: spacing.xl, gap: spacing.sm, paddingBottom: 40 },
+  title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack, marginBottom: 4 },
+  subtitle: { fontSize: 13, color: colors.darkGray, marginBottom: spacing.sm, lineHeight: 18 },
   input: { marginTop: spacing.sm },
   segment: { marginVertical: spacing.md },
+  hint: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  submit: { marginTop: spacing.md },
+  inviteBox: {
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.midGray,
+    backgroundColor: colors.white,
+    gap: 4,
+    marginBottom: spacing.sm,
+  },
+  inviteOrg: { fontSize: 16, fontWeight: '700', color: colors.nearBlack },
+  inviteMeta: { fontSize: 12, color: colors.darkGray },
 });
 
 // ─── Screen: app/(app)/(manager)/dashboard ───
@@ -920,6 +941,69 @@ export const managerTeamStyles = StyleSheet.create({
   },
   catValue: { fontSize: 16, fontWeight: '700' },
   catLabel: { fontSize: 9, color: colors.darkGray, marginTop: 2 },
+  accessBox: {
+    gap: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.midGray,
+  },
+  accessTitle: { fontSize: 12, fontWeight: '700', color: colors.nearBlack },
+  accessHint: { fontSize: 11, color: colors.darkGray, lineHeight: 15, marginBottom: 2 },
+  accessRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  accessLabel: { fontSize: 13, color: colors.nearBlack, flex: 1 },
+  inviteCard: { gap: 10 },
+  inviteTitle: { fontSize: 15, fontWeight: '700', color: colors.nearBlack },
+  inviteHint: { fontSize: 12, color: colors.darkGray, lineHeight: 17 },
+  inviteActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  inviteSubmit: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.indigo,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inviteSubmitText: { fontSize: 13, fontWeight: '700', color: colors.white },
+  inviteSubmitDisabled: { opacity: 0.5 },
+  linkBox: {
+    padding: spacing.sm,
+    borderRadius: 10,
+    backgroundColor: `${colors.indigo}10`,
+    borderWidth: 1,
+    borderColor: `${colors.indigo}33`,
+    gap: 6,
+  },
+  linkLabel: { fontSize: 11, fontWeight: '700', color: colors.indigo },
+  linkText: { fontSize: 11, color: colors.darkGray, lineHeight: 16 },
+  copyButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: colors.indigo,
+  },
+  copyButtonText: { fontSize: 11, fontWeight: '700', color: colors.white },
+  inviteRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.midGray,
+  },
+  inviteRowInfo: { flex: 1, gap: 2 },
+  inviteEmail: { fontSize: 13, fontWeight: '600', color: colors.nearBlack },
+  inviteStatus: { fontSize: 11, fontWeight: '700' },
+  resendButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.indigo,
+  },
+  resendText: { fontSize: 11, fontWeight: '700', color: colors.indigo },
+  inviteError: { fontSize: 12, color: colors.red, fontWeight: '600' },
 });
 
 // ─── Screen: app/(app)/(manager)/workload ───
@@ -1209,7 +1293,34 @@ export const managerProcessesStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.red,
   },
-  fab: { position: 'absolute', right: 16, bottom: 16, backgroundColor: colors.indigo },
+  grantedCard: { gap: 10 },
+  grantedTitle: { fontSize: 14, fontWeight: '700', color: colors.nearBlack },
+  grantedHint: { fontSize: 12, color: colors.darkGray, lineHeight: 17 },
+  grantedRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  createCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: colors.indigo,
+  },
+  createCtaText: { fontSize: 13, fontWeight: '700', color: colors.white },
+  grantedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: `${colors.indigo}44`,
+    backgroundColor: `${colors.indigo}10`,
+  },
+  grantedChipText: { fontSize: 12, fontWeight: '600', color: colors.indigo },
+  fab: { position: 'absolute', right: 16, bottom: 24, backgroundColor: colors.indigo },
 });
 
 // ─── Process: DeleteProcessModal ─────────────────────────────────────────────

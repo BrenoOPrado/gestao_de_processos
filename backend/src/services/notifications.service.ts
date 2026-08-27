@@ -20,6 +20,7 @@ export function notifyRecipients(
   const seen = new Set<string>();
   recipientIds.forEach((recipientId, index) => {
     if (!recipientId || seen.has(recipientId) || recipientId === input.actorId) return;
+    if (!db.findUserById(recipientId)) return;
     seen.add(recipientId);
     const notification: AppNotification = {
       id: `notif-${Date.now()}-${recipientId}-${index}`,

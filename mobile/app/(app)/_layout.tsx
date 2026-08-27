@@ -9,13 +9,15 @@ import { useAuthStore, useNotificationStore, useProcessesStore } from '@/stores'
 
 export default function AppLayout() {
   const session = useAuthStore((state) => state.session);
+  const refreshUser = useAuthStore((state) => state.refreshUser);
   const version = useProcessesStore((state) => state.version);
   const refreshNotifications = useNotificationStore((state) => state.refresh);
   const [showNotifications, setShowNotifications] = useState(false);
 
   useEffect(() => {
     void refreshNotifications();
-  }, [session?.profile.id, version, refreshNotifications]);
+    void refreshUser();
+  }, [session?.profile.id, version, refreshNotifications, refreshUser]);
 
   if (!session) {
     return <Redirect href="/(auth)/login" />;
@@ -25,6 +27,7 @@ export default function AppLayout() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <AppHeader
         onNotificationsPress={() => {
+          void refreshUser();
           void refreshNotifications();
           setShowNotifications(true);
         }}

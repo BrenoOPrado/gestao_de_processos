@@ -33,13 +33,11 @@ export const resolveInheritedProblem = (input: {
 
 export const submitActivityFeedback = (input: {
   processId: string;
-  managerId: string;
   overallScore: number;
   attributions: StepCauseAttribution[];
   optionalNotes?: string;
 }) =>
   api.feedback.submit(input.processId, {
-    managerId: input.managerId,
     overallScore: input.overallScore,
     attributions: input.attributions,
     optionalNotes: input.optionalNotes,

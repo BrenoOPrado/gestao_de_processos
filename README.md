@@ -79,6 +79,9 @@ Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via 
 - **Análises**: gráficos de eficiência da equipe e do colaborador, com histórico de processos finalizados
 - **Notificações**: o colaborador recebe atualizações dos processos em que atua e das avaliações; o gestor recebe alterações da equipe e solicitações (impedimento, avaliação, ativação)
 - **Papéis**: gestor e funcionário com navegação distinta
+- **Organizações**: o mesmo app atende várias empresas; cada sessão só vê a própria (`organizationId` no JWT)
+- **Convites**: o gestor chama colaboradores/gestores por e-mail; a API envia o link (12 horas, uso único)
+- **Segurança**: senha com hash scrypt, sessão JWT, feedback cifrado (AES-GCM) só para o gestor, eficiência do perfil assinada e recalculada no servidor
 - **Modo demo**: funciona sem Firebase configurado
 
 ## Como executar
@@ -97,7 +100,7 @@ npm run backend
 # API em http://localhost:4000  (health: http://localhost:4000/health)
 ```
 
-Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PORT`, `CORS_ORIGIN`.
+Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PORT`, `CORS_ORIGIN`, `AUTH_SECRET`, `DATA_SECRET`, `PUBLIC_APP_URL` (base dos links de convite; padrão `http://localhost:8081`) e **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) para o convite chegar na caixa de e-mail.
 
 ### 2) Aponte o app para a API
 

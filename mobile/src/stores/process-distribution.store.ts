@@ -9,16 +9,26 @@ import { create } from 'zustand';
  */
 interface ProcessDistributionState {
   pendingOpenProcessId: string | null;
+  pendingCreate: boolean;
   requestOpenProcess: (processId: string) => void;
   consumePendingOpenProcess: () => string | null;
+  requestCreateProcess: () => void;
+  consumePendingCreate: () => boolean;
 }
 
 export const useProcessDistributionStore = create<ProcessDistributionState>((set, get) => ({
   pendingOpenProcessId: null,
+  pendingCreate: false,
   requestOpenProcess: (processId) => set({ pendingOpenProcessId: processId }),
   consumePendingOpenProcess: () => {
     const processId = get().pendingOpenProcessId;
     if (processId) set({ pendingOpenProcessId: null });
     return processId;
+  },
+  requestCreateProcess: () => set({ pendingCreate: true }),
+  consumePendingCreate: () => {
+    if (!get().pendingCreate) return false;
+    set({ pendingCreate: false });
+    return true;
   },
 }));

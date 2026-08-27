@@ -132,6 +132,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 | `workload-engine.ts`    | Urgência, peso, carga e capacidade                    |
 | `feedback-engine.ts`    | Distribuição de notas e eficiência                    |
 | `date-format.ts`        | Formato único **DD-MM-AAAA**                          |
+| `permissions.ts`        | Acessos do colaborador (criar/editar/excluir os próprios processos) |
 
 ---
 
@@ -141,8 +142,11 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 
 #### Organização e usuários
 
-- **User** — `manager` ou `employee`; possui `maxCapacityHours` (padrão: 40h/semana) e `currentLoadHours` calculada
+- **Organization** — empresa/tenant. Várias organizações usam o mesmo app e a mesma API, sem ver dados umas das outras.
+- **User** — `manager` ou `employee`; possui `organizationId`, `maxCapacityHours` (padrão: 40h/semana) e `currentLoadHours` calculada. O e-mail é único no sistema (uma pessoa, uma organização). Colaboradores têm `permissions` (`createProcesses`, `editOwnProcesses`, `deleteOwnProcesses`), todas **desligadas** por padrão; o gestor liga ou desliga em **Equipe**. Gestores ignoram essas flags e têm acesso completo.
 - Papéis definem rotas e permissões na UI
+- **Cadastro:** o primeiro gestor cria a organização. Colaboradores e outros gestores entram só por **convite** (e-mail + link).
+- **Convite:** token aleatório (32 bytes), guardado só como **SHA-256**; vale **12 horas**; **uso único**. Se expirar, for usado ou vazar, o gestor envia outro (o anterior é revogado).
 
 #### Processo (`Process`)
 
@@ -158,6 +162,8 @@ Representa uma **atividade** (ou modelo reativo). Campos relevantes:
 | `deadline`          | Prazo absoluto (DD-MM-AAAA), opcional |
 | `deadlineRelative*` | Prazo relativo a `activatedAt` / `startedAt` |
 | `urgency`           | % calculado a partir do prazo e horas restantes |
+| `managerId`         | Gestor responsável pelo processo na organização (notificações, feedback) |
+| `createdBy`         | Quem cadastrou o processo (colaborador só edita/exclui os que ele criou) |
 | `isReactiveTemplate`| Modelo reativo aguardando ativação |
 | `activatorIds`      | Colaboradores autorizados a ativar modelo reativo |
 | `templateId`        | Referência ao modelo em instâncias reativas |
@@ -274,6 +280,8 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 | `OVERLOAD_WARNING_THRESHOLD` | 75%   | Alerta visual                    |
 | `OVERLOAD_BLOCK_THRESHOLD`   | 95%   | Bloqueio de novas atribuições    |
 | `MIN_TASKS_FOR_PROFILE`      | 10    | Mínimo para perfil “disponível”  |
+| `INVITE_TTL_HOURS`           | 12    | Validade do convite por e-mail   |
+| `MIN_PASSWORD_LENGTH`        | 12    | Senha de contas novas            |
 
 **Urgência do processo:**
 
@@ -300,23 +308,44 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 
 | Ação                              | Gestor | Colaborador |
 |-----------------------------------|--------|-------------|
-| CRUD de processos                 | ✅     | ❌          |
-| Distribuir responsáveis           | ✅     | ❌          |
+| CRUD de processos                 | ✅     | ⚙️ se o gestor liberar (só os que criou) |
+| Distribuir responsáveis           | ✅     | ⚙️ se tiver permissão de editar os próprios |
 | Ver processos relacionados        | ✅     | ✅ (somente leitura) |
 | Ver andamento e responsáveis      | ✅     | ✅          |
-| Ver tempo estimado das etapas     | ✅     | ❌          |
+| Ver tempo estimado das etapas     | ✅     | ❌ na aba Processos; ⚙️ na aba Gestão |
+| Liberar/revogar acessos da equipe | ✅     | ❌            |
 | Concluir etapa própria            | ❌*    | ✅          |
 | Reportar impedimento              | ❌     | ✅          |
 | Validar impedimento               | ✅     | ❌          |
 | Avaliar atividade (feedback)      | ✅     | ❌          |
-| Excluir / restaurar processo      | ✅     | ❌          |
+| Ver formulário interno de feedback | ✅     | ❌          |
+| Ver eficiência da equipe          | ✅     | ❌          |
+| Ver a própria eficiência          | ✅     | ✅          |
+| Excluir / restaurar processo      | ✅     | ⚙️ se o gestor liberar (só os que criou) |
 | Pedir avaliação após desconsideração | ❌  | ✅ (próprias etapas, 7 dias) |
 | Ver histórico de processos avaliados | ✅     | ✅ (próprios) |
 | Exportar PDF do próprio perfil    | ✅     | ✅            |
 | Análises da equipe                | ✅     | ❌            |
+| Convidar colaborador / gestor     | ✅     | ❌            |
 | Ativar processo reativo           | ✅     | ✅ se em `activatorIds` |
 
-\*O gestor não conclui etapas operacionais pela UI de colaborador.
+\*O gestor não conclui etapas operacionais pela UI de colaborador. Os acessos de processo do colaborador (criar, editar os próprios, excluir os próprios) começam desligados; o gestor liga ou desliga em **Equipe**. A API relê o usuário a cada requisição — o JWT não carrega essas flags.
+
+### 6.8b Segurança (senha, feedback, eficiência)
+
+Prioridade: **senha** → **sigilo do feedback** → **integridade da eficiência**. O app (Android/web) nunca é a fonte da verdade.
+
+**Isolamento entre organizações (tenant).** O `organizationId` do **JWT** é a parede: toda listagem e todo acesso por id filtram por ele. Recurso de outra empresa responde **404** (não confirma existência). O cliente nunca escolhe a organização no body.
+
+**Senha.** Guardada só como hash **scrypt** (parâmetros OWASP, nativo no Node). Comparação em tempo constante. Sessão **JWT HMAC-SHA256** no cabeçalho `Authorization: Bearer`. No Android o token fica no SecureStore (Keystore); na web, em `sessionStorage`. Após 5 logins falhos o e-mail é bloqueado por 15 minutos. A API recusa rotas sem token válido. O `managerId` / `userId` / `organizationId` de escrita sai **do token**, não do body. Contas novas exigem senha de no mínimo 12 caracteres (as contas demo seguem `demo123456`).
+
+**Convites.** O gestor informa o e-mail e o papel. O servidor gera um token aleatório, persiste só o hash e **envia o link por SMTP** para esse endereço. TTL 12 h, uso único. Token errado, expirado ou já usado: a pessoa precisa pedir um novo envio. Sem `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` o envio é recusado.
+
+**Feedback (sigiloso).** Só o gestor autenticado registra e lê o formulário interno (`optionalNotes`, comentários por etapa). Comentários são cifrados em repouso com **AES-256-GCM**. O colaborador não recebe a avaliação bruta; vê só o histórico derivado das **próprias** etapas. A notificação não inclui a nota geral.
+
+**Eficiência (não falsificável).** Cada `IndividualProcessRecord` leva um HMAC do servidor. A eficiência do perfil é **recalculada no back-end** só com registros cuja assinatura confere. Não existe rota para o cliente enviar percentual de eficiência. Alterar um número no banco sem a chave invalida o registro.
+
+Chaves: `AUTH_SECRET` e `DATA_SECRET` (ver `backend/.env.example`).
 
 ### 6.9 Impedimento herdado (etapa anterior)
 
@@ -635,6 +664,10 @@ Tela `app/(app)/(employee)/processes.tsx`. Mesma organização retrátil da list
 
 Exclusão imediata (nenhuma etapa concluída) some da lista do colaborador. Filtros de categoria e frequência valem para as áreas. A ativação reativa saiu de **Tarefas** e passou para esta lista, alinhada à do gestor. O colaborador **não** vê o tempo estimado das etapas (nem o total do processo); a timeline mostra prazo, responsáveis e, se houver, o tempo real informado.
 
+### 12.1c Gestão de processos do colaborador
+
+Tela `app/(app)/(employee)/manage.tsx` (reexporta a lista do gestor). Aba **Gestão**. Lista só os processos que o colaborador **criou**. O botão +, editar, distribuir e excluir aparecem conforme as flags liberadas pelo gestor em **Equipe**. Processos criados pelo gestor ou por outros colaboradores não entram nesta aba (continuam em **Processos**, somente leitura, se o colaborador atuar neles).
+
 ### 12.2 Análises do gestor
 
 Tela `app/(app)/(manager)/analytics.tsx`:
@@ -657,24 +690,33 @@ Base: `http://<host>:4000/api` (configurável via `PORT`). Health check: `GET /h
 Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403/404/500).
 
 ### Autenticação
+Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem ser 401/403/429.
+
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| POST | `/auth/login` | Login por e-mail/senha → `{ user }` |
-| POST | `/auth/demo` | Sessão demo por papel (`manager`/`employee`) |
-| GET  | `/auth/users/:id` | Perfil público de um usuário |
+| POST | `/auth/login` | Login por e-mail/senha → `{ user, token }` (público) |
+| POST | `/auth/demo` | Sessão demo por papel → `{ user, token }` (público) |
+| POST | `/auth/register/organization` | Cria organização + primeiro gestor (público) |
+| GET  | `/invites/:id/preview` | Prévia do convite (`?token=`) (público) |
+| POST | `/auth/register/invite` | Aceita convite e cria a conta (público) |
+| GET  | `/auth/me` | Perfil da sessão atual |
+| GET  | `/auth/users/:id` | Perfil público (próprio ou gestor da mesma org) |
+| GET  | `/organizations/invites` | Lista convites da organização (gestor) |
+| POST | `/organizations/invites` | Envia convite por e-mail (12 h, uso único); devolve `acceptUrl` uma vez |
+| POST | `/organizations/invites/:id/resend` | Revoga o anterior, emite outro link e reenvia o e-mail |
 
 ### Processos e etapas
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| GET  | `/processes` | Lista processos com etapas e progresso |
+| GET  | `/processes` | Lista processos com etapas e progresso (gestor: toda a org; colaborador: só os que criou) |
 | GET  | `/processes/:id` | Processo com etapas |
-| POST | `/processes` | Cria processo a partir do formulário |
-| PUT  | `/processes/:id` | Atualiza processo |
+| POST | `/processes` | Cria processo a partir do formulário (colaborador: se o gestor liberou criar) |
+| PUT  | `/processes/:id` | Atualiza processo (colaborador: só os que criou, se liberado editar) |
 | POST | `/processes/activate-reactive` | Ativa instância de modelo reativo |
 | GET  | `/processes/:id/distribution` | Análise topológica das etapas |
 | GET  | `/processes/:id/distribution/validation` | Validação de sobrecarga |
 | PUT  | `/processes/:id/distribution` | Aplica responsáveis por etapa |
-| POST | `/processes/:id/delete` | Exclui (immediate / evaluate / disregard) |
+| POST | `/processes/:id/delete` | Exclui (immediate / evaluate / disregard); colaborador só os que criou, se liberado |
 | POST | `/processes/:id/restore` | Restaura dentro de 7 dias |
 | GET  | `/steps/:stepId/previous` | Etapas anteriores (para reportar impedimento) |
 | POST | `/steps/:stepId/complete` | Conclui etapa (horas reais + impedimento opcional) |
@@ -683,6 +725,7 @@ Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403
 | Método | Rota | Descrição |
 |--------|------|-----------|
 | GET | `/team` | Equipe com carga efetiva |
+| PATCH | `/users/:userId/permissions` | Gestor libera/revoga criar, editar e excluir processos do colaborador |
 | GET | `/team/available` | Membros abaixo do limite de capacidade |
 | GET | `/users/:userId/related-processes` | Processos em que o colaborador atua |
 | GET | `/users/:userId/reactive-templates` | Modelos reativos que o usuário pode ativar |

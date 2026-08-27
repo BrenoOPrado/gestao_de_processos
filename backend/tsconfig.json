@@ -20,5 +20,5 @@
       "@mock/*": ["../mock/*"]
     }
   },
-  "include": ["src/**/*.ts", "../mock/**/*.ts", "../shared/src/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "../mock/**/*.ts", "../shared/src/**/*.ts"]
 }

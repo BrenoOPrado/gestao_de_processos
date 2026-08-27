@@ -5,6 +5,8 @@ import {
   Feedback,
   ManagerEvaluation,
   MonthlyHistory,
+  Organization,
+  OrganizationInvite,
   Process,
   Step,
   TaskCategory,
@@ -39,14 +41,11 @@ export interface IndividualProcessRecord {
   feedbackComment?: string;
   feedbackTimeFactor?: number;
   feedbackId?: string;
+  integrity?: string;
   disregarded?: boolean;
 }
 
-export interface MockOrganization {
-  id: string;
-  name: string;
-  createdAt: string;
-}
+export type MockOrganization = Organization;
 
 /** Processo com etapas embutidas para leitura conveniente. */
 export interface ProcessWithSteps extends Process {
@@ -56,7 +55,8 @@ export interface ProcessWithSteps extends Process {
 }
 
 export interface MockDatabase {
-  organization: MockOrganization;
+  organizations: Organization[];
+  invites: OrganizationInvite[];
   users: MockUser[];
   processes: Process[];
   steps: Step[];

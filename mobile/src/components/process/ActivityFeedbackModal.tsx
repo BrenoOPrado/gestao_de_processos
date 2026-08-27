@@ -85,7 +85,6 @@ export function ActivityFeedbackModal({
     try {
       await submitActivityFeedback({
         processId: process.id,
-        managerId,
         overallScore: score,
         attributions,
         optionalNotes: optionalNotes.trim() || undefined,

@@ -1,17 +1,106 @@
 import { FastifyInstance } from 'fastify';
+import { UserRole } from '@ascendra/shared';
 import * as auth from '../services/auth.service';
+import * as invites from '../services/invites.service';
+import { getActor, requireManager, requireSelfOrManager } from '../security/auth-guard';
 
 export async function authRoutes(app: FastifyInstance) {
-  app.post<{ Body: { email?: string; password?: string } }>('/auth/login', async (request) => {
-    const { email, password } = request.body ?? {};
-    return auth.authenticate(email ?? '', password ?? '');
+  app.post<{ Body: { email?: string; password?: string } }>(
+    '/auth/login',
+    { config: { public: true } },
+    async (request) => {
+      const { email, password } = request.body ?? {};
+      return auth.authenticate(email ?? '', password ?? '');
+    },
+  );
+
+  app.post<{ Body: { role?: 'manager' | 'employee' } }>(
+    '/auth/demo',
+    { config: { public: true } },
+    async (request) => {
+      return auth.demoSession(request.body?.role ?? 'manager');
+    },
+  );
+
+  app.post<{
+    Body: {
+      organizationName?: string;
+      name?: string;
+      email?: string;
+      password?: string;
+      jobTitle?: string;
+    };
+  }>('/auth/register/organization', { config: { public: true } }, async (request, reply) => {
+    const body = request.body ?? {};
+    const created = await invites.createOrganizationAccount({
+      organizationName: body.organizationName ?? '',
+      name: body.name ?? '',
+      email: body.email ?? '',
+      password: body.password ?? '',
+      jobTitle: body.jobTitle,
+    });
+    reply.code(201);
+    return created;
   });
 
-  app.post<{ Body: { role?: 'manager' | 'employee' } }>('/auth/demo', async (request) => {
-    return auth.demoSession(request.body?.role ?? 'manager');
+  app.get<{ Params: { id: string }; Querystring: { token?: string } }>(
+    '/invites/:id/preview',
+    { config: { public: true } },
+    async (request) => invites.previewInvite(request.params.id, request.query.token ?? ''),
+  );
+
+  app.post<{
+    Body: { inviteId?: string; token?: string; name?: string; password?: string };
+  }>('/auth/register/invite', { config: { public: true } }, async (request, reply) => {
+    const body = request.body ?? {};
+    const accepted = await invites.acceptInvite({
+      inviteId: body.inviteId ?? '',
+      token: body.token ?? '',
+      name: body.name ?? '',
+      password: body.password ?? '',
+    });
+    reply.code(201);
+    return accepted;
+  });
+
+  app.get('/auth/me', async (request) => {
+    return { user: auth.getSessionUser(getActor(request)) };
   });
 
   app.get<{ Params: { id: string } }>('/auth/users/:id', async (request) => {
+    requireSelfOrManager(request, request.params.id);
     return { user: auth.getUser(request.params.id) };
   });
 }
+
+export async function organizationRoutes(app: FastifyInstance) {
+  app.get('/organizations/invites', async (request) => {
+    const actor = requireManager(request);
+    return invites.listInvites(actor.organizationId);
+  });
+
+  app.post<{ Body: { email?: string; role?: UserRole } }>(
+    '/organizations/invites',
+    async (request, reply) => {
+      const actor = requireManager(request);
+      const created = await invites.createInvite({
+        organizationId: actor.organizationId,
+        invitedBy: actor.userId,
+        email: request.body?.email ?? '',
+        role: request.body?.role,
+      });
+      reply.code(201);
+      return created;
+    },
+  );
+
+  app.post<{ Params: { id: string } }>('/organizations/invites/:id/resend', async (request) => {
+    const actor = requireManager(request);
+    return await invites.resendInvite({
+      organizationId: actor.organizationId,
+      invitedBy: actor.userId,
+      inviteId: request.params.id,
+    });
+  });
+}
+

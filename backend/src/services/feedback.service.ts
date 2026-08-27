@@ -10,30 +10,44 @@ import {
 import * as db from '../db';
 import { badRequest, notFound } from '../errors';
 import { notifyRecipients } from './notifications.service';
+import { publicRecord, sealFeedback, sealRecordComment, unsealFeedback } from '../security/feedback-crypto';
+import { signRecord } from '../security/integrity';
+import { listVerifiedRecordsForUser } from './integrity-query';
+import { assertProcessInOrganization } from '../security/tenant';
 
-export function listPendingInheritedProblems() {
-  return db.listPendingInheritedProblems();
+export function listPendingInheritedProblems(organizationId: string) {
+  return db.listPendingInheritedProblems().filter((claim) => {
+    const process = db.findProcessById(claim.processId);
+    return process?.organizationId === organizationId;
+  });
 }
 
-export function listInheritedProblemsForProcess(processId: string) {
+export function listInheritedProblemsForProcess(processId: string, organizationId: string) {
+  assertProcessInOrganization(processId, organizationId);
   return db.listInheritedProblems(processId);
 }
 
-export function listActivityFeedbacks(processId?: string) {
-  return db.listActivityFeedbacks(processId);
+export function listActivityFeedbacks(processId: string | undefined, organizationId: string) {
+  if (processId) assertProcessInOrganization(processId, organizationId);
+  return db.listActivityFeedbacks(processId).map(unsealFeedback);
 }
 
-export function listProcessesPendingFeedback(managerId: string) {
-  return db.listProcessesAwaitingFeedback(managerId);
+export function listProcessesPendingFeedback(organizationId: string) {
+  return db.listProcessesAwaitingFeedback(organizationId);
 }
 
 export function resolveInheritedProblem(input: {
   claimId: string;
   managerId: string;
+  organizationId: string;
   decision: 'confirmed' | 'rejected';
   managerNote?: string;
 }) {
-  const claim = db.resolveInheritedProblemRecord(
+  const claim = db.listInheritedProblems().find((item) => item.id === input.claimId);
+  if (!claim) throw notFound('Registro de impedimento não encontrado.');
+  assertProcessInOrganization(claim.processId, input.organizationId);
+
+  const resolved = db.resolveInheritedProblemRecord(
     input.claimId,
     input.decision,
     input.managerId,
@@ -55,18 +69,21 @@ export function resolveInheritedProblem(input: {
     actorId: input.managerId,
   });
 
-  return claim;
+  return resolved;
 }
 
 export function submitActivityFeedback(input: {
   processId: string;
   managerId: string;
+  organizationId: string;
   overallScore: number;
   attributions: StepCauseAttribution[];
   optionalNotes?: string;
 }) {
   const processData = db.findProcessWithSteps(input.processId);
-  if (!processData) throw notFound('Processo não encontrado.');
+  if (!processData || processData.organizationId !== input.organizationId) {
+    throw notFound('Processo não encontrado.');
+  }
 
   const evaluableSteps =
     processData.status === 'cancelled' &&
@@ -101,23 +118,31 @@ export function submitActivityFeedback(input: {
   });
 
   const saved = db.addActivityFeedback(feedback);
+  sealFeedback(saved);
+  db.listAllIndividualRecords()
+    .filter((record) => record.feedbackId === saved.id)
+    .forEach((record) => {
+      sealRecordComment(record);
+      signRecord(record);
+    });
+
   const evaluatedIds = [
     ...new Set(feedback.derivedStepScores.flatMap((derived) => derived.assigneeIds)),
   ];
   notifyRecipients(evaluatedIds, {
     type: 'feedback',
     title: 'Avaliação registrada',
-    body: `Sua atuação em "${processData.title}" foi avaliada. Nota geral: ${input.overallScore}.`,
+    body: `Sua atuação em "${processData.title}" foi avaliada.`,
     metadata: { processId: processData.id, feedbackId: saved.id },
     actorId: input.managerId,
   });
 
-  return saved;
+  return unsealFeedback(saved);
 }
 
-export function getFeedbackContextForProcess(processId: string) {
+export function getFeedbackContextForProcess(processId: string, organizationId: string) {
   const process = db.findProcessWithSteps(processId);
-  if (!process) throw notFound('Processo não encontrado.');
+  if (!process || process.organizationId !== organizationId) throw notFound('Processo não encontrado.');
 
   const inheritedProblems = db.listInheritedProblems(processId);
   const existingFeedback = db.listActivityFeedbacks(processId)[0];
@@ -131,7 +156,7 @@ export function getFeedbackContextForProcess(processId: string) {
   return {
     process: { ...process, steps: evaluableSteps },
     inheritedProblems,
-    existingFeedback,
+    existingFeedback: existingFeedback ? unsealFeedback(existingFeedback) : undefined,
     steps: evaluableSteps.map((step) => ({
       stepId: step.id,
       title: step.title,
@@ -146,7 +171,10 @@ export function getFeedbackContextForProcess(processId: string) {
 }
 
 export function listUserFeedbackAudit(userId: string) {
-  return db.listFeedbackAuditRecords(userId);
+  return listVerifiedRecordsForUser(userId)
+    .filter((record) => record.feedbackId)
+    .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+    .map(publicRecord);
 }
 
 export function buildDefaultAttributions(

@@ -1,12 +1,15 @@
+import './load-env';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { config } from './config';
 import { HttpError } from './errors';
-import { authRoutes } from './routes/auth.routes';
+import { authRoutes, organizationRoutes } from './routes/auth.routes';
 import { processesRoutes } from './routes/processes.routes';
 import { teamRoutes } from './routes/team.routes';
 import { feedbackRoutes } from './routes/feedback.routes';
 import { notificationsRoutes } from './routes/notifications.routes';
+import { authenticateRequest } from './security/auth-guard';
+import { bootstrapSecurity } from './security/bootstrap';
 
 export function buildServer() {
   const app = Fastify({
@@ -35,7 +38,9 @@ export function buildServer() {
   app.get('/health', async () => ({ status: 'ok', service: 'ascendra-api', time: new Date().toISOString() }));
 
   app.register(async (api) => {
+    api.addHook('preHandler', authenticateRequest);
     await authRoutes(api);
+    await organizationRoutes(api);
     await processesRoutes(api);
     await teamRoutes(api);
     await feedbackRoutes(api);
@@ -46,6 +51,7 @@ export function buildServer() {
 }
 
 async function start() {
+  await bootstrapSecurity();
   const app = buildServer();
   try {
     await app.listen({ port: config.port, host: '0.0.0.0' });

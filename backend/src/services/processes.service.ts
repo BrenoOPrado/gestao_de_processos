@@ -36,38 +36,51 @@ import {
 import * as db from '../db';
 import { badRequest, forbidden, notFound } from '../errors';
 import { assigneesOfSteps, notifyRecipients, userDisplayName } from './notifications.service';
+import { efficiencyFromVerifiedRecords } from './integrity-query';
+import {
+  assertAssigneesInOrganization,
+  assertProcessInOrganization,
+  employeesInOrganization,
+} from '../security/tenant';
 
 // ---------------------------------------------------------------------------
 // Leitura
 // ---------------------------------------------------------------------------
 
-export function getProcessWithSteps(id: string) {
+export function getProcessWithSteps(id: string, organizationId: string) {
   const data = db.findProcessWithSteps(id);
-  if (!data) throw notFound('Processo não encontrado.');
+  if (!data || data.organizationId !== organizationId) throw notFound('Processo não encontrado.');
   return data;
 }
 
-export function listProcessesWithProgress() {
+export function listProcessesWithProgress(
+  organizationId: string,
+  actor?: { id: string; role: string },
+) {
   db.expireDeletionConsents();
-  return db.listProcessesWithSteps();
+  const all = db.listProcessesWithSteps().filter((process) => process.organizationId === organizationId);
+  if (!actor || actor.role === 'manager') return all;
+  return all.filter((process) => (process.createdBy ?? process.managerId) === actor.id);
 }
 
-export function getTeam(): User[] {
-  return db.listTeam();
+export function getTeam(organizationId: string): User[] {
+  return employeesInOrganization(organizationId);
 }
 
 export function getTeamEfficiency(userId: string) {
-  return db.efficiencyByCategory(userId);
+  return efficiencyFromVerifiedRecords(userId);
 }
 
 /**
  * Eficiência mensal por colaborador (achatada) para os gráficos de análise do
  * gestor: valor geral (média das categorias com dados) + por categoria.
  */
-export function listMonthlyEfficiency(): MonthlyEfficiencyEntry[] {
-  const nameById = new Map(db.listUsers().map((user) => [user.id, user.name]));
+export function listMonthlyEfficiency(organizationId: string): MonthlyEfficiencyEntry[] {
+  const orgUsers = db.listUsers().filter((user) => user.organizationId === organizationId);
+  const nameById = new Map(orgUsers.map((user) => [user.id, user.name]));
+  const orgUserIds = new Set(orgUsers.map((user) => user.id));
 
-  return db.listMonthlyHistory().map((entry) => {
+  return db.listMonthlyHistory().filter((entry) => orgUserIds.has(entry.userId)).map((entry) => {
     const profile = entry.efficiencyProfile;
     const categoryValues = [
       profile.activeEfficiency,
@@ -109,26 +122,37 @@ export function getProcessAssigneeLabel(
   return getProcessAssigneeSummary(steps, assigneesByStep, teamById);
 }
 
-export function getProcessDistributionAnalysis(processId: string) {
+export function getProcessDistributionAnalysis(processId: string, organizationId: string) {
+  assertProcessInOrganization(processId, organizationId);
   return analyzeProcessSteps(db.listSteps(processId));
 }
 
-export function validateProcessDistribution(processId: string) {
-  const process = db.findProcessById(processId);
+export function validateProcessDistribution(processId: string, organizationId: string) {
+  const process = assertProcessInOrganization(processId, organizationId);
   const steps = db.listSteps(processId);
   const assigneesByStep = Object.fromEntries(
     steps.map((step) => [step.id, getStepAssigneeIds(step)]),
   );
-  return validateDistribution(steps, assigneesByStep, db.listTeam(), process?.urgency ?? 0);
+  return validateDistribution(
+    steps,
+    assigneesByStep,
+    employeesInOrganization(organizationId),
+    process.urgency ?? 0,
+  );
 }
 
 /**
  * Persiste a distribuição de responsáveis por etapa de um processo.
  * `assignees` mapeia stepId → lista de ids de colaboradores.
  */
-export function applyDistribution(processId: string, assignees: Record<string, string[]>) {
-  const process = db.findProcessById(processId);
-  if (!process) throw notFound('Processo não encontrado.');
+export function applyDistribution(
+  processId: string,
+  assignees: Record<string, string[]>,
+  organizationId: string,
+) {
+  const process = assertProcessInOrganization(processId, organizationId);
+  const allAssigneeIds = Object.values(assignees).flat();
+  assertAssigneesInOrganization(allAssigneeIds, organizationId);
 
   const previousByStep = new Map(
     db.listSteps(processId).map((step) => [step.id, new Set(getStepAssigneeIds(step))]),
@@ -290,8 +314,12 @@ export function getUserWorkloadDetail(userId: string): UserWorkloadProcessDetail
   });
 }
 
-export function listAvailableTeamMembers(excludeUserId?: string, threshold = 75): User[] {
-  return db.listTeam().filter((member) => {
+export function listAvailableTeamMembers(
+  organizationId: string,
+  excludeUserId?: string,
+  threshold = 75,
+): User[] {
+  return employeesInOrganization(organizationId).filter((member) => {
     if (member.id === excludeUserId) return false;
     const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
     return pct < threshold;
@@ -319,6 +347,7 @@ export function listReactiveTemplatesForUser(userId: string) {
   if (!user) return [];
   return db
     .listProcessesWithSteps()
+    .filter((process) => process.organizationId === user.organizationId)
     .filter((process) => isReactiveTemplate(process))
     .filter((template) => canUserActivateReactiveTemplate(user, template))
     .map(omitProcessTimeEstimates);
@@ -326,8 +355,11 @@ export function listReactiveTemplatesForUser(userId: string) {
 
 export function listRelatedProcessesForUser(userId: string) {
   db.expireDeletionConsents();
+  const user = db.findUserById(userId);
+  if (!user) return [];
   return db
     .listProcessesWithSteps()
+    .filter((process) => process.organizationId === user.organizationId)
     .filter((process) => {
       if (isReactiveTemplate(process)) return false;
       if (process.activationStatus === 'dormant') return false;
@@ -345,8 +377,9 @@ export interface ProcessDetailForUser {
 }
 
 export function getProcessDetailForUser(processId: string, userId: string): ProcessDetailForUser {
+  const user = db.findUserById(userId);
   const process = db.findProcessWithSteps(processId);
-  if (!process || isReactiveTemplate(process)) {
+  if (!user || !process || process.organizationId !== user.organizationId || isReactiveTemplate(process)) {
     throw notFound('Processo não encontrado.');
   }
 
@@ -364,9 +397,11 @@ export function getProcessDetailForUser(processId: string, userId: string): Proc
   };
 }
 
-export function getPreviousStepsForReport(stepId: string) {
+export function getPreviousStepsForReport(stepId: string, organizationId: string) {
   const step = db.listSteps().find((item) => item.id === stepId);
   if (!step) return [];
+  const process = db.findProcessById(step.processId);
+  if (!process || process.organizationId !== organizationId) return [];
   const processSteps = db.listSteps(step.processId);
   return getPreviousStepCandidates(step, processSteps).map(omitStepTimeEstimates);
 }
@@ -425,7 +460,13 @@ function buildStepsFromForm(
 
 function buildProcessFromForm(
   form: ProcessFormValues,
-  context: { organizationId: string; managerId: string; processId: string; existing?: Process },
+  context: {
+    organizationId: string;
+    managerId: string;
+    createdBy: string;
+    processId: string;
+    existing?: Process;
+  },
 ): Process {
   const now = new Date().toISOString();
   const activation = getInitialActivationForCategory(form.category);
@@ -445,7 +486,8 @@ function buildProcessFromForm(
     scheduleMode: form.scheduleMode,
     recurrence: form.scheduleMode === 'recurring' ? form.recurrence || undefined : undefined,
     status: context.existing?.status ?? activation.status,
-    managerId: context.managerId,
+    managerId: context.existing?.managerId ?? context.managerId,
+    createdBy: context.existing?.createdBy ?? context.createdBy,
     deadline:
       form.category === 'active' || form.deadline.trim()
         ? form.deadline.trim() || undefined
@@ -475,16 +517,30 @@ function buildProcessFromForm(
 
 export function saveProcessForm(
   form: ProcessFormValues,
-  context: { organizationId: string; managerId: string; processId?: string },
+  context: { organizationId: string; managerId: string; createdBy?: string; processId?: string },
 ): Process {
   const isUpdate = Boolean(context.processId);
   const processId = context.processId ?? generateProcessId();
   const existing = isUpdate ? db.findProcessById(processId) : undefined;
+  if (isUpdate && (!existing || existing.organizationId !== context.organizationId)) {
+    throw notFound('Processo não encontrado.');
+  }
+
+  const assigneeIds = [
+    ...new Set([
+      ...form.processAssigneeIds,
+      ...form.steps.flatMap((step) => step.assigneeIds),
+      ...form.activatorIds,
+    ]),
+  ];
+  assertAssigneesInOrganization(assigneeIds, context.organizationId);
+
   const existingSteps = isUpdate ? db.listSteps(processId) : [];
 
   const process = buildProcessFromForm(form, {
     organizationId: context.organizationId,
     managerId: context.managerId,
+    createdBy: context.createdBy ?? context.managerId,
     processId,
     existing,
   });
@@ -498,10 +554,10 @@ export function saveProcessForm(
     type: 'info',
     title: isUpdate ? 'Processo atualizado' : 'Novo processo',
     body: isUpdate
-      ? `"${saved.title}" foi atualizado pelo gestor.`
+      ? `"${saved.title}" foi atualizado.`
       : `Você foi incluído no processo "${saved.title}".`,
     metadata: { processId: saved.id },
-    actorId: context.managerId,
+    actorId: context.createdBy ?? context.managerId,
   });
 
   return saved;
@@ -515,13 +571,12 @@ export function activateReactiveProcess(input: {
   assigneeIds?: string[];
   userId: string;
 }): Process {
+  const user = db.findUserById(input.userId);
   const template = db.findProcessWithSteps(input.templateId);
-  if (!template || !isReactiveTemplate(template)) {
+  if (!user || !template || !isReactiveTemplate(template) || template.organizationId !== user.organizationId) {
     throw notFound('Modelo reativo não encontrado.');
   }
-
-  const user = db.findUserById(input.userId);
-  if (!user || !canUserActivateReactiveTemplate(user, template)) {
+  if (!canUserActivateReactiveTemplate(user, template)) {
     throw forbidden('Você não tem permissão para ativar este processo reativo.');
   }
 
@@ -537,7 +592,7 @@ export function activateReactiveProcess(input: {
   const uniqueError = validateUniqueInstanceDescription(
     input.templateId,
     input.instanceDescription,
-    db.listProcesses(),
+    db.listProcesses().filter((process) => process.organizationId === user.organizationId),
   );
   if (uniqueError) validationErrors.push(uniqueError);
   if (validationErrors.length > 0) {
@@ -551,6 +606,7 @@ export function activateReactiveProcess(input: {
   ];
   const assigneeIds =
     input.assigneeIds && input.assigneeIds.length > 0 ? input.assigneeIds : templateAssignees;
+  assertAssigneesInOrganization(assigneeIds, user.organizationId);
 
   const instance: Process = {
     ...template,
@@ -624,6 +680,12 @@ export function completeStep(input: {
   const step = allSteps.find((item) => item.id === input.stepId);
   if (!step) throw notFound('Etapa não encontrada.');
 
+  const actor = db.findUserById(input.userId);
+  const process = db.findProcessById(step.processId);
+  if (!actor || !process || process.organizationId !== actor.organizationId) {
+    throw notFound('Etapa não encontrada.');
+  }
+
   if (!isUserAssignedToStep(step, input.userId)) {
     throw forbidden('Você não é responsável por esta etapa.');
   }
@@ -641,8 +703,6 @@ export function completeStep(input: {
   }
 
   const now = new Date().toISOString();
-  const process = db.findProcessById(step.processId);
-  if (!process) throw notFound('Processo não encontrado.');
   if (process.status === 'cancelled' || process.deletedAt) {
     throw badRequest('Este processo foi cancelado e não aceita novas conclusões.');
   }
@@ -722,10 +782,14 @@ export function completeStep(input: {
   return db.findProcessWithSteps(step.processId);
 }
 
-export function deleteProcess(processId: string, managerId: string, requestedMode?: ProcessDeletionMode) {
+export function deleteProcess(
+  processId: string,
+  actorId: string,
+  organizationId: string,
+  requestedMode?: ProcessDeletionMode,
+) {
   const process = db.findProcessWithSteps(processId);
-  if (!process) throw notFound('Processo não encontrado.');
-  if (process.managerId !== managerId) throw forbidden('Apenas o gestor do processo pode excluí-lo.');
+  if (!process || process.organizationId !== organizationId) throw notFound('Processo não encontrado.');
   if (process.deletedAt) throw badRequest('Este processo já está em exclusão.');
 
   const hasCompleted = processHasCompletedSteps(process.steps);
@@ -743,9 +807,9 @@ export function deleteProcess(processId: string, managerId: string, requestedMod
     notifyRecipients(assigneeIds, {
       type: 'deletion',
       title: 'Processo excluído',
-      body: `"${process.title}" foi excluído pelo gestor.`,
+      body: `"${process.title}" foi excluído.`,
       metadata: { processId },
-      actorId: managerId,
+      actorId,
     });
   }
 
@@ -755,33 +819,33 @@ export function deleteProcess(processId: string, managerId: string, requestedMod
       title: 'Processo cancelado',
       body: `"${process.title}" foi cancelado. As etapas feitas serão desconsideradas, salvo se você solicitar avaliação em até 7 dias.`,
       metadata: { processId },
-      actorId: managerId,
+      actorId,
     });
   }
 
   if (mode === 'evaluate') {
-    notifyRecipients([managerId], {
+    notifyRecipients([process.managerId], {
       type: 'deletion',
       title: 'Avaliação parcial pendente',
       body: `"${process.title}" foi encerrado. Avalie apenas as etapas já iniciadas.`,
-      metadata: { processId, managerId },
+      metadata: { processId, managerId: process.managerId },
+      actorId,
     });
     notifyRecipients(assigneeIds, {
       type: 'deletion',
       title: 'Processo encerrado',
       body: `"${process.title}" foi encerrado. O gestor avaliará as etapas já iniciadas.`,
       metadata: { processId },
-      actorId: managerId,
+      actorId,
     });
   }
 
   return db.findProcessWithSteps(updated.id) ?? updated;
 }
 
-export function restoreProcess(processId: string, managerId: string) {
+export function restoreProcess(processId: string, managerId: string, organizationId: string) {
   const process = db.findProcessById(processId);
-  if (!process) throw notFound('Processo não encontrado.');
-  if (process.managerId !== managerId) throw forbidden('Apenas o gestor do processo pode restaurá-lo.');
+  if (!process || process.organizationId !== organizationId) throw notFound('Processo não encontrado.');
 
   try {
     const restored = db.restoreProcess(processId);

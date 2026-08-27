@@ -2,7 +2,7 @@ import React, { useMemo, useState, useCallback, type ComponentProps, type ReactN
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Portal, Modal } from 'react-native-paper';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
@@ -22,7 +22,7 @@ import {
 import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { isReactiveTemplate, resolveProcessDeadline } from '@/domain/process-instance';
 import { formatDate, formatDeadline } from '@/domain/date-format';
-import { useCurrentUser, useProcessesStore } from '@/stores';
+import { useCurrentUser, useProcessesStore, useAuthStore, useProcessDistributionStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useDeletionCountdown } from '@/hooks/useDeletionCountdown';
 import {
@@ -33,6 +33,9 @@ import {
   ProcessStatus,
   ProcessWithSteps,
   ProcessDeletionConsent,
+  canCreateProcesses,
+  canManageOwnProcesses,
+  resolveUserPermissions,
 } from '@/types';
 
 function isCompletedProcess(process: { status: ProcessStatus; isReactiveTemplate?: boolean }): boolean {
@@ -84,14 +87,26 @@ function matchesFilters(
 
 export default function EmployeeProcessesScreen() {
   const user = useCurrentUser();
+  const router = useRouter();
   const version = useProcessesStore((state) => state.version);
   const syncProcesses = useProcessesStore((state) => state.syncFromMock);
+  const refreshUser = useAuthStore((state) => state.refreshUser);
+  const requestCreateProcess = useProcessDistributionStore((state) => state.requestCreateProcess);
+  const permissions = user ? resolveUserPermissions(user) : null;
+  const allowCreate = user ? canCreateProcesses(user) : false;
+  const canManage = user ? canManageOwnProcesses(user) : false;
 
   useFocusEffect(
     useCallback(() => {
+      void refreshUser();
       syncProcesses();
-    }, [syncProcesses]),
+    }, [syncProcesses, refreshUser]),
   );
+
+  const openManagement = (create = false) => {
+    if (create) requestCreateProcess();
+    router.push('/(app)/(employee)/manage');
+  };
 
   const { data: related = [] } = useAsyncData(
     () => (user ? listRelatedProcessesForUser(user.id) : Promise.resolve([])),
@@ -219,6 +234,33 @@ export default function EmployeeProcessesScreen() {
             {cancelledCount > 0 ? ` · ${cancelledCount} cancelado${cancelledCount === 1 ? '' : 's'}` : ''}
           </Text>
         </View>
+
+        {canManage && permissions ? (
+          <Card style={listStyles.grantedCard}>
+            <Text style={listStyles.grantedTitle}>Acessos liberados pelo gestor</Text>
+            <View style={listStyles.grantedRow}>
+              {allowCreate ? (
+                <Pressable onPress={() => openManagement(true)} style={listStyles.createCta}>
+                  <MaterialCommunityIcons name="plus" size={16} color={colors.white} />
+                  <Text style={listStyles.createCtaText}>Criar processo</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => openManagement(false)} style={listStyles.secondaryAction}>
+                <MaterialCommunityIcons name="folder-edit-outline" size={14} color={colors.indigo} />
+                <Text style={listStyles.secondaryActionText}>Abrir gestão</Text>
+              </Pressable>
+            </View>
+            {permissions.editOwnProcesses || permissions.deleteOwnProcesses ? (
+              <Text style={listStyles.grantedHint}>
+                {permissions.editOwnProcesses && permissions.deleteOwnProcesses
+                  ? 'Na Gestão você edita, distribui e exclui os processos que criou.'
+                  : permissions.editOwnProcesses
+                    ? 'Na Gestão você edita e distribui os processos que criou.'
+                    : 'Na Gestão você exclui os processos que criou.'}
+              </Text>
+            ) : null}
+          </Card>
+        ) : null}
 
         {consentError ? (
           <View style={listStyles.deletedBanner}>

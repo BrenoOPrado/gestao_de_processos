@@ -1,10 +1,13 @@
 import { API_BASE_URL, API_TIMEOUT_MS } from '@/config/api';
+import { getAuthToken } from '@/services/session-token';
 import type {
   ActivityFeedback,
   AppNotification,
   IndividualProcessRecord,
   InheritedProblemClaim,
   MonthlyEfficiencyEntry,
+  OrganizationInvitePreview,
+  OrganizationInviteView,
   Process,
   ProcessDeletionConsent,
   ProcessFormValues,
@@ -15,6 +18,8 @@ import type {
   StepDistributionNode,
   TaskCategory,
   User,
+  UserPermissions,
+  UserRole,
 } from '@ascendra/shared';
 
 export class ApiError extends Error {
@@ -30,7 +35,7 @@ export class ApiError extends Error {
 type Query = Record<string, string | number | boolean | undefined>;
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   query?: Query;
 }
@@ -52,9 +57,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
   try {
+    const token = getAuthToken();
+    const headers: Record<string, string> = {};
+    if (options.body) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
+
     const response = await fetch(buildUrl(path, options.query), {
       method: options.method ?? 'GET',
-      headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+      headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
     });
@@ -87,6 +97,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
 export interface AuthResult {
   user: User;
+  token: string;
 }
 
 export interface UserWorkloadSummary {
@@ -146,7 +157,31 @@ export const api = {
       request<AuthResult>('/auth/login', { method: 'POST', body: { email, password } }),
     demo: (role: 'manager' | 'employee' = 'manager') =>
       request<AuthResult>('/auth/demo', { method: 'POST', body: { role } }),
+    me: () => request<{ user: User }>('/auth/me'),
     getUser: (id: string) => request<{ user: User }>(`/auth/users/${id}`),
+    createOrganization: (input: {
+      organizationName: string;
+      name: string;
+      email: string;
+      password: string;
+      jobTitle?: string;
+    }) =>
+      request<AuthResult>('/auth/register/organization', { method: 'POST', body: input }),
+    previewInvite: (id: string, token: string) =>
+      request<OrganizationInvitePreview>(`/invites/${id}/preview`, { query: { token } }),
+    acceptInvite: (input: { inviteId: string; token: string; name: string; password: string }) =>
+      request<AuthResult>('/auth/register/invite', { method: 'POST', body: input }),
+  },
+
+  organizations: {
+    listInvites: () => request<OrganizationInviteView[]>('/organizations/invites'),
+    createInvite: (email: string, role: UserRole) =>
+      request<OrganizationInviteView>('/organizations/invites', {
+        method: 'POST',
+        body: { email, role },
+      }),
+    resendInvite: (id: string) =>
+      request<OrganizationInviteView>(`/organizations/invites/${id}/resend`, { method: 'POST' }),
   },
 
   processes: {
@@ -204,6 +239,8 @@ export const api = {
 
   team: {
     list: () => request<User[]>('/team'),
+    updatePermissions: (userId: string, permissions: UserPermissions) =>
+      request<User>(`/users/${userId}/permissions`, { method: 'PATCH', body: permissions }),
     available: (exclude?: string, threshold?: number) =>
       request<User[]>('/team/available', { query: { exclude, threshold } }),
     relatedProcesses: (userId: string) =>
@@ -255,7 +292,6 @@ export const api = {
     submit: (
       processId: string,
       input: {
-        managerId: string;
         overallScore: number;
         attributions: StepCauseAttribution[];
         optionalNotes?: string;

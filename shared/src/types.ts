@@ -46,6 +46,27 @@ export type NotificationType =
 
 export type CapacityStatus = 'available' | 'warning' | 'blocked';
 
+export interface UserPermissions {
+  /** Pode cadastrar novos processos na organização. */
+  createProcesses: boolean;
+  /** Pode editar (e distribuir) processos que ele mesmo criou. */
+  editOwnProcesses: boolean;
+  /** Pode excluir/restaurar processos que ele mesmo criou. */
+  deleteOwnProcesses: boolean;
+}
+
+export const EMPTY_USER_PERMISSIONS: UserPermissions = {
+  createProcesses: false,
+  editOwnProcesses: false,
+  deleteOwnProcesses: false,
+};
+
+export const PROCESS_PERMISSION_LABELS: Record<keyof UserPermissions, string> = {
+  createProcesses: 'Criar processos',
+  editOwnProcesses: 'Editar os que criou',
+  deleteOwnProcesses: 'Excluir os que criou',
+};
+
 export interface User {
   id: string;
   email: string;
@@ -55,6 +76,8 @@ export interface User {
   jobTitle?: string;
   maxCapacityHours: number;
   currentLoadHours: number;
+  /** Acessos liberados pelo gestor. Gestores ignoram e têm acesso completo. */
+  permissions?: UserPermissions;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,6 +93,8 @@ export interface Process {
   recurrence?: ProcessRecurrence;
   status: ProcessStatus;
   managerId: string;
+  /** Quem cadastrou o processo. O colaborador só edita/exclui os próprios. */
+  createdBy?: string;
   /** Prazo absoluto (DD-MM-AAAA). Opcional para reativo/preventivo. */
   deadline?: string;
   /** Prazo relativo opcional (ex.: 30 dias após ativação/início). */
@@ -305,6 +330,8 @@ export interface IndividualProcessRecord {
   feedbackComment?: string;
   feedbackTimeFactor?: number;
   feedbackId?: string;
+  /** HMAC do servidor. Sem assinatura válida o registro não entra na eficiência. */
+  integrity?: string;
   /** Etapa desconsiderada após exclusão do processo (não entra na eficiência). */
   disregarded?: boolean;
 }
@@ -315,6 +342,57 @@ export interface Organization {
   id: string;
   name: string;
   createdAt: string;
+}
+
+export const INVITE_TTL_HOURS = 12;
+export const INVITE_TTL_MS = INVITE_TTL_HOURS * 60 * 60 * 1000;
+export const MIN_PASSWORD_LENGTH = 12;
+
+export type OrganizationInviteStatus = 'pending' | 'used' | 'expired' | 'revoked';
+
+/** Convite persistido. O token em claro nunca é guardado — só o hash SHA-256. */
+export interface OrganizationInvite {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: UserRole;
+  invitedBy: string;
+  tokenHash: string;
+  expiresAt: string;
+  usedAt?: string;
+  revokedAt?: string;
+  createdAt: string;
+}
+
+export interface OrganizationInvitePreview {
+  id: string;
+  organizationName: string;
+  email: string;
+  role: UserRole;
+  expiresAt: string;
+  status: OrganizationInviteStatus;
+}
+
+export interface OrganizationInviteView {
+  id: string;
+  email: string;
+  role: UserRole;
+  expiresAt: string;
+  createdAt: string;
+  invitedBy: string;
+  status: OrganizationInviteStatus;
+  /** Presente só na criação/reenvio — o gestor deve copiar na hora. */
+  acceptUrl?: string;
+}
+
+export function resolveInviteStatus(
+  invite: Pick<OrganizationInvite, 'usedAt' | 'revokedAt' | 'expiresAt'>,
+  now = Date.now(),
+): OrganizationInviteStatus {
+  if (invite.revokedAt) return 'revoked';
+  if (invite.usedAt) return 'used';
+  if (new Date(invite.expiresAt).getTime() <= now) return 'expired';
+  return 'pending';
 }
 
 /** Processo com etapas embutidas para leitura conveniente. */

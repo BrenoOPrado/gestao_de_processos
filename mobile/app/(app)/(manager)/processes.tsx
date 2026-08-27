@@ -25,7 +25,7 @@ import { formatDate, formatDeadline } from '@/domain/date-format';
 import { ProcessFormValues } from '@/domain/process-form';
 import { listProcessesPendingFeedback } from '@/services/feedback.service';
 import { useDeletionCountdown } from '@/hooks/useDeletionCountdown';
-import { useCurrentUser, useProcessDistributionStore, useProcessesStore } from '@/stores';
+import { useCurrentUser, useProcessDistributionStore, useProcessesStore, useAuthStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import {
   CATEGORY_LABELS,
@@ -34,6 +34,11 @@ import {
   ProcessScheduleMode,
   ProcessStatus,
   ProcessWithSteps,
+  canCreateProcesses,
+  canDeleteProcess,
+  canEditProcess,
+  canManageOwnProcesses,
+  resolveUserPermissions,
 } from '@/types';
 
 type FormMode = 'create' | 'edit';
@@ -61,24 +66,33 @@ function formatCompletedOn(iso?: string): string {
 
 export default function ProcessesScreen() {
   const user = useCurrentUser();
+  const refreshUser = useAuthStore((state) => state.refreshUser);
   const version = useProcessesStore((state) => state.version);
   const syncProcesses = useProcessesStore((state) => state.syncFromMock);
   const pendingOpenProcessId = useProcessDistributionStore((state) => state.pendingOpenProcessId);
   const consumePendingOpenProcess = useProcessDistributionStore(
     (state) => state.consumePendingOpenProcess,
   );
+  const consumePendingCreate = useProcessDistributionStore((state) => state.consumePendingCreate);
+
+  const allowCreate = user ? canCreateProcesses(user) : false;
+  const showEstimates = user ? user.role === 'manager' || canManageOwnProcesses(user) : false;
+  const isEmployee = user?.role === 'employee';
+  const permissions = user ? resolveUserPermissions(user) : null;
 
   useFocusEffect(
     useCallback(() => {
+      void refreshUser();
       syncProcesses();
-    }, [syncProcesses]),
+    }, [refreshUser, syncProcesses]),
   );
 
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
   const { data: rawProcesses = [] } = useAsyncData(() => listProcessesWithProgress(), [version]);
   const { data: pendingFeedback = [] } = useAsyncData(
-    () => (user ? listProcessesPendingFeedback(user.id) : Promise.resolve([])),
-    [user?.id, version],
+    () =>
+      user?.role === 'manager' ? listProcessesPendingFeedback(user.id) : Promise.resolve([]),
+    [user?.id, user?.role, version],
   );
 
   const teamById = useMemo(
@@ -239,6 +253,10 @@ export default function ProcessesScreen() {
     setFormVisible(true);
   };
 
+  useEffect(() => {
+    if (consumePendingCreate()) openCreateForm();
+  }, [consumePendingCreate]);
+
   const openEditForm = async (processId: string) => {
     const values = await buildProcessFormFromExisting(processId);
     if (!values) return;
@@ -262,11 +280,49 @@ export default function ProcessesScreen() {
         <View>
           <Text style={styles.title}>Gestão de Processos</Text>
           <Text style={styles.subtitle}>
-            {activeCount} em andamento · {dormantCount} aguardando ativação · {historyCount} no
-            histórico
-            {deletedCount > 0 ? ` · ${deletedCount} em exclusão` : ''} · TechVance
+            {user?.role === 'manager'
+              ? `${activeCount} em andamento · ${dormantCount} aguardando ativação · ${historyCount} no histórico${deletedCount > 0 ? ` · ${deletedCount} em exclusão` : ''}`
+              : 'Processos que você criou. Use as ações liberadas pelo gestor abaixo.'}
           </Text>
         </View>
+
+        {isEmployee && permissions ? (
+          <Card style={styles.grantedCard}>
+            <Text style={styles.grantedTitle}>O que você pode fazer</Text>
+            {allowCreate || permissions.editOwnProcesses || permissions.deleteOwnProcesses ? (
+              <View style={styles.grantedRow}>
+                {allowCreate ? (
+                  <Pressable onPress={openCreateForm} style={styles.createCta}>
+                    <MaterialCommunityIcons name="plus" size={16} color={colors.white} />
+                    <Text style={styles.createCtaText}>Criar processo</Text>
+                  </Pressable>
+                ) : null}
+                {permissions.editOwnProcesses ? (
+                  <View style={styles.grantedChip}>
+                    <MaterialCommunityIcons name="pencil-outline" size={14} color={colors.indigo} />
+                    <Text style={styles.grantedChipText}>Editar os que criou</Text>
+                  </View>
+                ) : null}
+                {permissions.deleteOwnProcesses ? (
+                  <View style={styles.grantedChip}>
+                    <MaterialCommunityIcons name="trash-can-outline" size={14} color={colors.indigo} />
+                    <Text style={styles.grantedChipText}>Excluir os que criou</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={styles.grantedHint}>
+                O gestor ainda não liberou criação, edição ou exclusão. Quando liberar, as ações
+                aparecem aqui.
+              </Text>
+            )}
+            {permissions.editOwnProcesses || permissions.deleteOwnProcesses ? (
+              <Text style={styles.grantedHint}>
+                Editar, distribuir e excluir aparecem em cada processo que você criou.
+              </Text>
+            ) : null}
+          </Card>
+        ) : null}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
           {CATEGORY_FILTERS.map((filter) => {
@@ -315,9 +371,17 @@ export default function ProcessesScreen() {
             <Text style={styles.emptyTitle}>Nenhum processo encontrado</Text>
             <Text style={styles.emptyText}>
               {processes.length === 0
-                ? 'Os dados ainda não foram carregados ou não há processos cadastrados. Toque em + para criar o primeiro.'
+                ? allowCreate
+                  ? 'Você ainda não cadastrou processos. Toque em Criar processo para começar.'
+                  : 'Você ainda não criou processos. Peça ao gestor para liberar o acesso de criação, se precisar cadastrar.'
                 : 'Nenhum processo corresponde ao filtro selecionado.'}
             </Text>
+            {processes.length === 0 && allowCreate ? (
+              <Pressable onPress={openCreateForm} style={styles.createCta}>
+                <MaterialCommunityIcons name="plus" size={16} color={colors.white} />
+                <Text style={styles.createCtaText}>Criar processo</Text>
+              </Pressable>
+            ) : null}
           </Card>
         )}
 
@@ -326,11 +390,13 @@ export default function ProcessesScreen() {
             key={process.id}
             process={process}
             expanded={expandedProcessId === process.id}
+            showEstimates={showEstimates}
+            actionsAlwaysVisible={isEmployee}
             onToggleExpand={() => toggleExpanded(process.id)}
-            onEdit={() => openEditForm(process.id)}
-            onDistribute={() => setSelectedProcessId(process.id)}
-            onActivate={() => setActivateTemplateId(process.id)}
-            onDelete={() => setDeleteProcessId(process.id)}
+            onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
+            onDistribute={user && canEditProcess(user, process) ? () => setSelectedProcessId(process.id) : undefined}
+            onActivate={user && canEditProcess(user, process) ? () => setActivateTemplateId(process.id) : undefined}
+            onDelete={user && canDeleteProcess(user, process) ? () => setDeleteProcessId(process.id) : undefined}
           />
         ))}
 
@@ -351,11 +417,13 @@ export default function ProcessesScreen() {
                 key={process.id}
                 process={process}
                 expanded={expandedProcessId === process.id}
+                showEstimates={showEstimates}
+                actionsAlwaysVisible={isEmployee}
                 onToggleExpand={() => toggleExpanded(process.id)}
-                onEdit={() => openEditForm(process.id)}
-                onDistribute={() => setSelectedProcessId(process.id)}
-                onActivate={() => setActivateTemplateId(process.id)}
-                onDelete={() => setDeleteProcessId(process.id)}
+                onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
+                onDistribute={user && canEditProcess(user, process) ? () => setSelectedProcessId(process.id) : undefined}
+                onActivate={user && canEditProcess(user, process) ? () => setActivateTemplateId(process.id) : undefined}
+                onDelete={user && canDeleteProcess(user, process) ? () => setDeleteProcessId(process.id) : undefined}
               />
             ))}
           </CollapsibleProcessSection>
@@ -379,11 +447,13 @@ export default function ProcessesScreen() {
                 process={process}
                 inHistory
                 expanded={expandedProcessId === process.id}
+                showEstimates={showEstimates}
+                actionsAlwaysVisible={isEmployee}
                 onToggleExpand={() => toggleExpanded(process.id)}
-                onEdit={() => openEditForm(process.id)}
-                onDistribute={() => setSelectedProcessId(process.id)}
-                onActivate={() => setActivateTemplateId(process.id)}
-                onDelete={() => setDeleteProcessId(process.id)}
+                onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
+                onDistribute={user && canEditProcess(user, process) ? () => setSelectedProcessId(process.id) : undefined}
+                onActivate={user && canEditProcess(user, process) ? () => setActivateTemplateId(process.id) : undefined}
+                onDelete={user && canDeleteProcess(user, process) ? () => setDeleteProcessId(process.id) : undefined}
               />
             ))}
           </CollapsibleProcessSection>
@@ -401,14 +471,18 @@ export default function ProcessesScreen() {
                 key={process.id}
                 process={process}
                 evaluationRequested={evaluationRequestedIds.has(process.id)}
-                onRestore={() => void handleRestore(process.id)}
+                onRestore={
+                user && canDeleteProcess(user, process) ? () => void handleRestore(process.id) : undefined
+              }
               />
             ))}
           </View>
         )}
       </ScrollView>
 
-      <FAB icon="plus" style={styles.fab} onPress={openCreateForm} color={colors.white} />
+      {allowCreate ? (
+        <FAB icon="plus" style={styles.fab} onPress={openCreateForm} color={colors.white} />
+      ) : null}
 
       {selectedProcess && !isReactiveTemplate(selectedProcess) && (
         <ProcessDistributionModal
@@ -464,7 +538,7 @@ export default function ProcessesScreen() {
           onDismiss={closeForm}
           onSaved={(processId) => {
             syncProcesses();
-            if (formMode === 'create') {
+            if (formMode === 'create' && user && canEditProcess(user, { createdBy: user.id, managerId: user.id })) {
               setSelectedProcessId(processId);
             }
           }}
@@ -524,17 +598,21 @@ interface ProcessListItemProps {
   process: ProcessListItemData;
   expanded: boolean;
   inHistory?: boolean;
+  showEstimates?: boolean;
+  actionsAlwaysVisible?: boolean;
   onToggleExpand: () => void;
-  onEdit: () => void;
-  onDistribute: () => void;
-  onActivate: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDistribute?: () => void;
+  onActivate?: () => void;
+  onDelete?: () => void;
 }
 
 function ProcessListItem({
   process,
   expanded,
   inHistory = false,
+  showEstimates = false,
+  actionsAlwaysVisible = false,
   onToggleExpand,
   onEdit,
   onDistribute,
@@ -544,6 +622,42 @@ function ProcessListItem({
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
   const completedOn = formatCompletedOn(process.updatedAt);
+  const actionRow = (
+    <View style={styles.expandedActions}>
+      {onEdit ? (
+        <Pressable onPress={onEdit} style={styles.secondaryAction}>
+          <MaterialCommunityIcons name="pencil-outline" size={14} color={colors.indigo} />
+          <Text style={styles.secondaryActionText}>Editar</Text>
+        </Pressable>
+      ) : null}
+      {dormant
+        ? onActivate && (
+            <Pressable onPress={onActivate} style={styles.activateButton}>
+              <MaterialCommunityIcons name="flash" size={14} color={colors.white} />
+              <Text style={styles.activateButtonText}>Ativar processo</Text>
+            </Pressable>
+          )
+        : onDistribute && (
+            <Pressable onPress={onDistribute} style={styles.primaryAction}>
+              <MaterialCommunityIcons
+                name={inHistory ? 'file-tree-outline' : 'account-switch'}
+                size={14}
+                color={colors.white}
+              />
+              <Text style={styles.primaryActionText}>
+                {inHistory ? 'Ver etapas' : 'Distribuir etapas'}
+              </Text>
+            </Pressable>
+          )}
+      {onDelete ? (
+        <Pressable onPress={onDelete} style={styles.destructiveAction}>
+          <MaterialCommunityIcons name="trash-can-outline" size={14} color={colors.red} />
+          <Text style={styles.destructiveActionText}>Excluir</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+  const hasActions = Boolean(onEdit || onDelete || (dormant ? onActivate : onDistribute));
 
   return (
     <Card
@@ -617,9 +731,11 @@ function ProcessListItem({
           </Text>
 
           <View style={styles.meta}>
-            <Text style={styles.metaText}>
-              <MaterialCommunityIcons name="clock-outline" size={10} /> {process.hours}h est.
-            </Text>
+            {showEstimates ? (
+              <Text style={styles.metaText}>
+                <MaterialCommunityIcons name="clock-outline" size={10} /> {process.hours}h est.
+              </Text>
+            ) : null}
             <Text style={styles.metaText}>
               {process.steps.length} etapa{process.steps.length === 1 ? '' : 's'}
             </Text>
@@ -634,35 +750,10 @@ function ProcessListItem({
             )}
           </View>
 
-          <View style={styles.expandedActions}>
-            <Pressable onPress={onEdit} style={styles.secondaryAction}>
-              <MaterialCommunityIcons name="pencil-outline" size={14} color={colors.indigo} />
-              <Text style={styles.secondaryActionText}>Editar</Text>
-            </Pressable>
-            {dormant ? (
-              <Pressable onPress={onActivate} style={styles.activateButton}>
-                <MaterialCommunityIcons name="flash" size={14} color={colors.white} />
-                <Text style={styles.activateButtonText}>Ativar processo</Text>
-              </Pressable>
-            ) : (
-              <Pressable onPress={onDistribute} style={styles.primaryAction}>
-                <MaterialCommunityIcons
-                  name={inHistory ? 'file-tree-outline' : 'account-switch'}
-                  size={14}
-                  color={colors.white}
-                />
-                <Text style={styles.primaryActionText}>
-                  {inHistory ? 'Ver etapas' : 'Distribuir etapas'}
-                </Text>
-              </Pressable>
-            )}
-            <Pressable onPress={onDelete} style={styles.destructiveAction}>
-              <MaterialCommunityIcons name="trash-can-outline" size={14} color={colors.red} />
-              <Text style={styles.destructiveActionText}>Excluir</Text>
-            </Pressable>
-          </View>
+          {hasActions ? actionRow : null}
         </View>
       )}
+      {!expanded && actionsAlwaysVisible && hasActions ? actionRow : null}
     </Card>
   );
 }
@@ -674,7 +765,7 @@ function DeletedProcessItem({
 }: {
   process: ProcessListItemData;
   evaluationRequested: boolean;
-  onRestore: () => void;
+  onRestore?: () => void;
 }) {
   const countdown = useDeletionCountdown(process.restoreUntil);
 
@@ -701,12 +792,14 @@ function DeletedProcessItem({
           <Text style={styles.deletedBannerText}>{countdown}</Text>
         </View>
       </View>
-      <View style={styles.expandedActions}>
-        <Pressable onPress={onRestore} style={styles.restoreButton}>
-          <MaterialCommunityIcons name="backup-restore" size={14} color={colors.white} />
-          <Text style={styles.restoreButtonText}>Restaurar processo</Text>
-        </Pressable>
-      </View>
+      {onRestore ? (
+        <View style={styles.expandedActions}>
+          <Pressable onPress={onRestore} style={styles.restoreButton}>
+            <MaterialCommunityIcons name="backup-restore" size={14} color={colors.white} />
+            <Text style={styles.restoreButtonText}>Restaurar processo</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </Card>
   );
 }

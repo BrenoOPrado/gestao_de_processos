@@ -1,17 +1,20 @@
 import { create } from 'zustand';
 import { User, AppNotification } from '@/types';
-import { AuthSession, getDemoSession, loginUser, logoutUser, registerUser, RegisterInput } from '@/services/auth.service';
+import { AuthSession, getDemoSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
 import { isFirebaseConfigured } from '@/config/firebase';
 import { api } from '@/services/api';
+import { loadPersistedAuthToken, persistAuthToken, getAuthToken } from '@/services/session-token';
 
 interface AuthState {
   session: AuthSession | null;
   isLoading: boolean;
+  isReady: boolean;
   isDemoMode: boolean;
   error: string | null;
-  initialize: () => void;
+  initialize: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
+  createOrganization: (input: CreateOrganizationInput) => Promise<void>;
+  acceptInvite: (input: AcceptInviteInput) => Promise<void>;
   enterDemo: (role?: 'manager' | 'employee') => Promise<void>;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
@@ -21,12 +24,26 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   isLoading: false,
+  isReady: false,
   isDemoMode: !isFirebaseConfigured,
   error: null,
 
-  initialize: () => {
-    if (!isFirebaseConfigured) {
-      set({ isDemoMode: true });
+  initialize: async () => {
+    await loadPersistedAuthToken();
+    if (!getAuthToken()) {
+      set({ session: null, isDemoMode: !isFirebaseConfigured, isReady: true });
+      return;
+    }
+    try {
+      const { user } = await api.auth.me();
+      set({
+        session: { firebaseUser: { uid: user.id } as never, profile: user },
+        isDemoMode: !isFirebaseConfigured,
+        isReady: true,
+      });
+    } catch {
+      await persistAuthToken(null);
+      set({ session: null, isDemoMode: !isFirebaseConfigured, isReady: true });
     }
   },
 
@@ -44,15 +61,29 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  register: async (input) => {
+  createOrganization: async (input) => {
     set({ isLoading: true, error: null });
     try {
-      const session = await registerUser(input);
-      set({ session, isLoading: false, isDemoMode: false });
+      const session = await createOrganizationAccount(input);
+      set({ session, isLoading: false, isDemoMode: !isFirebaseConfigured });
     } catch (error) {
       set({
         isLoading: false,
-        error: error instanceof Error ? error.message : 'Falha ao cadastrar.',
+        error: error instanceof Error ? error.message : 'Falha ao cadastrar a organização.',
+      });
+      throw error;
+    }
+  },
+
+  acceptInvite: async (input) => {
+    set({ isLoading: true, error: null });
+    try {
+      const session = await acceptInvite(input);
+      set({ session, isLoading: false, isDemoMode: !isFirebaseConfigured });
+    } catch (error) {
+      set({
+        isLoading: false,
+        error: error instanceof Error ? error.message : 'Falha ao aceitar o convite.',
       });
       throw error;
     }
@@ -74,10 +105,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   refreshUser: async () => {
     const current = get().session;
-    const userId = current?.profile?.id;
-    if (!current || !userId) return;
+    if (!current) return;
     try {
-      const { user } = await api.auth.getUser(userId);
+      const { user } = await api.auth.me();
       set({ session: { ...current, profile: user } });
     } catch {
       // silencioso: não deve bloquear a navegação

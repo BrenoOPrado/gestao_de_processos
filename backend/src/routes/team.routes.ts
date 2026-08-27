@@ -1,70 +1,108 @@
 import { FastifyInstance } from 'fastify';
+import { UserPermissions } from '@ascendra/shared';
 import * as processes from '../services/processes.service';
-import * as db from '../db';
+import * as auth from '../services/auth.service';
+import { getActor, requireManager, requireSelfOrManager } from '../security/auth-guard';
+import { publicRecord } from '../security/feedback-crypto';
+import { listVerifiedRecordsForUser } from '../services/integrity-query';
+import { assertUserInOrganization } from '../security/tenant';
 
 export async function teamRoutes(app: FastifyInstance) {
-  app.get('/team', async () => processes.getTeam());
+  app.get('/team', async (request) => {
+    const actor = getActor(request);
+    return processes.getTeam(actor.organizationId);
+  });
+
+  app.patch<{ Params: { userId: string }; Body: Partial<UserPermissions> }>(
+    '/users/:userId/permissions',
+    async (request) => {
+      const actor = requireManager(request);
+      return auth.updateEmployeePermissions(
+        actor.organizationId,
+        actor.userId,
+        request.params.userId,
+        request.body ?? {},
+      );
+    },
+  );
 
   app.get<{ Querystring: { exclude?: string; threshold?: string } }>(
     '/team/available',
     async (request) => {
+      const actor = requireManager(request);
       const threshold = request.query.threshold ? Number(request.query.threshold) : 75;
-      return processes.listAvailableTeamMembers(request.query.exclude, threshold);
+      return processes.listAvailableTeamMembers(
+        actor.organizationId,
+        request.query.exclude,
+        threshold,
+      );
     },
   );
 
-  app.get<{ Params: { userId: string } }>('/users/:userId/deletion-consents', async (request) =>
-    processes.listDeletionConsentsForUser(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/deletion-consents', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.listDeletionConsentsForUser(request.params.userId);
+  });
 
   app.post<{
     Params: { consentId: string };
-    Body: { userId: string; decision: 'request_evaluation' | 'agree_disregard'; processId?: string };
-  }>('/deletion-consents/:consentId/respond', async (request) =>
-    processes.respondDeletionConsent(
+    Body: { userId?: string; decision: 'request_evaluation' | 'agree_disregard'; processId?: string };
+  }>('/deletion-consents/:consentId/respond', async (request) => {
+    const actor = getActor(request);
+    return processes.respondDeletionConsent(
       request.params.consentId,
-      request.body.userId,
+      actor.userId,
       request.body.decision,
       request.body.processId,
-    ),
-  );
+    );
+  });
 
-  // Carga de trabalho e visão do colaborador
-  app.get<{ Params: { userId: string } }>('/users/:userId/related-processes', async (request) =>
-    processes.listRelatedProcessesForUser(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/related-processes', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.listRelatedProcessesForUser(request.params.userId);
+  });
 
-  app.get<{ Params: { userId: string } }>('/users/:userId/reactive-templates', async (request) =>
-    processes.listReactiveTemplatesForUser(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/reactive-templates', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.listReactiveTemplatesForUser(request.params.userId);
+  });
 
   app.get<{ Params: { userId: string; processId: string } }>(
     '/users/:userId/processes/:processId/detail',
-    async (request) =>
-      processes.getProcessDetailForUser(request.params.processId, request.params.userId),
+    async (request) => {
+      requireSelfOrManager(request, request.params.userId);
+      return processes.getProcessDetailForUser(request.params.processId, request.params.userId);
+    },
   );
 
-  app.get<{ Params: { userId: string } }>('/users/:userId/active-steps', async (request) =>
-    processes.listActiveStepsForUserView(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/active-steps', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.listActiveStepsForUserView(request.params.userId);
+  });
 
-  app.get<{ Params: { userId: string } }>('/users/:userId/workload', async (request) =>
-    processes.getUserWorkloadByProcess(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/workload', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.getUserWorkloadByProcess(request.params.userId);
+  });
 
-  app.get<{ Params: { userId: string } }>('/users/:userId/workload/detail', async (request) =>
-    processes.getUserWorkloadDetail(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/workload/detail', async (request) => {
+    const actor = requireManager(request);
+    assertUserInOrganization(request.params.userId, actor.organizationId);
+    return processes.getUserWorkloadDetail(request.params.userId);
+  });
 
-  // Perfil / eficiência
-  app.get<{ Params: { userId: string } }>('/users/:userId/efficiency', async (request) =>
-    processes.getTeamEfficiency(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/efficiency', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.getTeamEfficiency(request.params.userId);
+  });
 
-  app.get<{ Params: { userId: string } }>('/users/:userId/individual-records', async (request) =>
-    db.listIndividualRecords(request.params.userId),
-  );
+  app.get<{ Params: { userId: string } }>('/users/:userId/individual-records', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return listVerifiedRecordsForUser(request.params.userId).map(publicRecord);
+  });
 
-  // Análises do gestor: eficiência mensal por colaborador (para gráficos)
-  app.get('/analytics/monthly-efficiency', async () => processes.listMonthlyEfficiency());
+  app.get('/analytics/monthly-efficiency', async (request) => {
+    const actor = requireManager(request);
+    return processes.listMonthlyEfficiency(actor.organizationId);
+  });
 }

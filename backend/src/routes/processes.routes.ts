@@ -1,23 +1,48 @@
 import { FastifyInstance } from 'fastify';
 import { ProcessFormValues } from '@ascendra/shared';
 import * as processes from '../services/processes.service';
+import { getActor } from '../security/auth-guard';
+import { forbidden, notFound } from '../errors';
+import {
+  loadActorUser,
+  requireCanCreateProcesses,
+  requireCanDeleteProcess,
+  requireCanEditProcess,
+} from '../security/access';
+import { firstManagerIdInOrganization } from '../security/tenant';
 
 interface SaveProcessBody {
   form: ProcessFormValues;
-  organizationId: string;
-  managerId: string;
+  organizationId?: string;
+  managerId?: string;
 }
 
 export async function processesRoutes(app: FastifyInstance) {
-  app.get('/processes', async () => processes.listProcessesWithProgress());
+  app.get('/processes', async (request) => {
+    const user = loadActorUser(request);
+    return processes.listProcessesWithProgress(user.organizationId, user);
+  });
 
-  app.get<{ Params: { id: string } }>('/processes/:id', async (request) =>
-    processes.getProcessWithSteps(request.params.id),
-  );
+  app.get<{ Params: { id: string } }>('/processes/:id', async (request) => {
+    const user = loadActorUser(request);
+    const process = processes.getProcessWithSteps(request.params.id, user.organizationId);
+    if (user.role !== 'manager' && (process.createdBy ?? process.managerId) !== user.id) {
+      throw notFound('Processo não encontrado.');
+    }
+    return process;
+  });
 
   app.post<{ Body: SaveProcessBody }>('/processes', async (request, reply) => {
-    const { form, organizationId, managerId } = request.body;
-    const saved = processes.saveProcessForm(form, { organizationId, managerId });
+    const user = requireCanCreateProcesses(request);
+    const managerId =
+      user.role === 'manager'
+        ? user.id
+        : firstManagerIdInOrganization(user.organizationId) ?? user.id;
+    const saved = processes.saveProcessForm(request.body.form, {
+      organizationId: user.organizationId,
+      managerId,
+      createdBy: user.id,
+    });
     reply.code(201);
     return saved;
   });
@@ -25,10 +50,13 @@ export async function processesRoutes(app: FastifyInstance) {
   app.put<{ Params: { id: string }; Body: SaveProcessBody }>(
     '/processes/:id',
     async (request) => {
-      const { form, organizationId, managerId } = request.body;
-      return processes.saveProcessForm(form, {
-        organizationId,
-        managerId,
+      const user = loadActorUser(request);
+      const existing = processes.getProcessWithSteps(request.params.id, user.organizationId);
+      requireCanEditProcess(request, existing);
+      return processes.saveProcessForm(request.body.form, {
+        organizationId: user.organizationId,
+        managerId: user.id,
+        createdBy: user.id,
         processId: request.params.id,
       });
     },
@@ -41,58 +69,93 @@ export async function processesRoutes(app: FastifyInstance) {
       instanceDescription: string;
       deadline?: string;
       assigneeIds?: string[];
-      userId: string;
+      userId?: string;
     };
   }>('/processes/activate-reactive', async (request, reply) => {
-    const saved = processes.activateReactiveProcess(request.body);
+    const actor = getActor(request);
+    const saved = processes.activateReactiveProcess({
+      ...request.body,
+      userId: actor.userId,
+    });
     reply.code(201);
     return saved;
   });
 
-  app.get<{ Params: { id: string } }>('/processes/:id/distribution', async (request) =>
-    processes.getProcessDistributionAnalysis(request.params.id),
-  );
+  app.get<{ Params: { id: string } }>('/processes/:id/distribution', async (request) => {
+    const user = loadActorUser(request);
+    const existing = processes.getProcessWithSteps(request.params.id, user.organizationId);
+    requireCanEditProcess(request, existing);
+    return processes.getProcessDistributionAnalysis(request.params.id, user.organizationId);
+  });
 
-  app.get<{ Params: { id: string } }>('/processes/:id/distribution/validation', async (request) =>
-    processes.validateProcessDistribution(request.params.id),
-  );
+  app.get<{ Params: { id: string } }>('/processes/:id/distribution/validation', async (request) => {
+    const user = loadActorUser(request);
+    const existing = processes.getProcessWithSteps(request.params.id, user.organizationId);
+    requireCanEditProcess(request, existing);
+    return processes.validateProcessDistribution(request.params.id, user.organizationId);
+  });
 
   app.put<{ Params: { id: string }; Body: { assignees: Record<string, string[]> } }>(
     '/processes/:id/distribution',
-    async (request) =>
-      processes.applyDistribution(request.params.id, request.body?.assignees ?? {}),
+    async (request) => {
+      const user = loadActorUser(request);
+      const existing = processes.getProcessWithSteps(request.params.id, user.organizationId);
+      requireCanEditProcess(request, existing);
+      return processes.applyDistribution(
+        request.params.id,
+        request.body?.assignees ?? {},
+        user.organizationId,
+      );
+    },
   );
 
   app.post<{
     Params: { id: string };
-    Body: { managerId: string; mode?: 'evaluate' | 'disregard' };
-  }>('/processes/:id/delete', async (request) =>
-    processes.deleteProcess(request.params.id, request.body.managerId, request.body.mode),
-  );
+    Body: { managerId?: string; mode?: 'evaluate' | 'disregard' };
+  }>('/processes/:id/delete', async (request) => {
+    const user = loadActorUser(request);
+    const existing = processes.getProcessWithSteps(request.params.id, user.organizationId);
+    requireCanDeleteProcess(request, existing);
+    return processes.deleteProcess(
+      request.params.id,
+      user.id,
+      user.organizationId,
+      request.body.mode,
+    );
+  });
 
-  app.post<{ Params: { id: string }; Body: { managerId: string } }>(
+  app.post<{ Params: { id: string }; Body: { managerId?: string } }>(
     '/processes/:id/restore',
-    async (request) => processes.restoreProcess(request.params.id, request.body.managerId),
+    async (request) => {
+      const user = loadActorUser(request);
+      const existing = processes.getProcessWithSteps(request.params.id, user.organizationId);
+      requireCanDeleteProcess(request, existing);
+      return processes.restoreProcess(request.params.id, user.id, user.organizationId);
+    },
   );
 
-  // Etapas
-  app.get<{ Params: { stepId: string } }>('/steps/:stepId/previous', async (request) =>
-    processes.getPreviousStepsForReport(request.params.stepId),
-  );
+  app.get<{ Params: { stepId: string } }>('/steps/:stepId/previous', async (request) => {
+    const actor = getActor(request);
+    return processes.getPreviousStepsForReport(request.params.stepId, actor.organizationId);
+  });
 
   app.post<{
     Params: { stepId: string };
     Body: {
-      userId: string;
+      userId?: string;
       actualHours: number;
       inheritedProblem?: { attributedStepId: string; description: string };
     };
-  }>('/steps/:stepId/complete', async (request) =>
-    processes.completeStep({
+  }>('/steps/:stepId/complete', async (request) => {
+    const actor = getActor(request);
+    if (request.body.userId && request.body.userId !== actor.userId) {
+      throw forbidden('Não é permitido concluir etapa em nome de outro usuário.');
+    }
+    return processes.completeStep({
       stepId: request.params.stepId,
-      userId: request.body.userId,
+      userId: actor.userId,
       actualHours: request.body.actualHours,
       inheritedProblem: request.body.inheritedProblem,
-    }),
-  );
+    });
+  });
 }
