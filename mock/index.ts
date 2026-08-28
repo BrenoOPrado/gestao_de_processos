@@ -1,4 +1,4 @@
-import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, ProcessDeletionMode, Organization, OrganizationInvite, EMPTY_USER_PERMISSIONS } from '@/types';
+import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, EMPTY_USER_PERMISSIONS } from '@/types';
 import {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
@@ -30,6 +30,7 @@ import { MOCK_NOTIFICATIONS } from './data/notifications.mock';
 import { MOCK_INHERITED_PROBLEMS } from './data/inherited-problems.mock';
 import { MOCK_ACTIVITY_FEEDBACKS } from './data/activity-feedbacks.mock';
 import { resolveProcessDeadline, isProcessInWorkload } from '@/domain/process-instance';
+import { getStepAssigneeIds } from '@/domain/step-assignees';
 import {
   computeRestoreUntil,
   isPendingDeletion,
@@ -117,6 +118,7 @@ export const MOCK_DATABASE: MockDatabase = {
   inheritedProblems: [...MOCK_INHERITED_PROBLEMS],
   activityFeedbacks: [...MOCK_ACTIVITY_FEEDBACKS],
   deletionConsents: [],
+  overloadConsents: [],
 };
 
 // ─── Consultas (simulam repositório / API) ───────────────────────────────────
@@ -789,6 +791,91 @@ export function respondMockDeletionConsent(
   }
 
   return MOCK_DATABASE.deletionConsents[index];
+}
+
+export function listPendingOverloadConsentsForUser(userId: string): OverloadAssignmentConsent[] {
+  return MOCK_DATABASE.overloadConsents.filter(
+    (consent) => consent.userId === userId && consent.decision === 'pending',
+  );
+}
+
+export function listOverloadConsentsForUser(userId: string): OverloadAssignmentConsent[] {
+  return MOCK_DATABASE.overloadConsents.filter((consent) => consent.userId === userId);
+}
+
+export function findPendingOverloadConsent(
+  userId: string,
+  stepId: string,
+): OverloadAssignmentConsent | undefined {
+  return MOCK_DATABASE.overloadConsents.find(
+    (consent) =>
+      consent.userId === userId && consent.stepId === stepId && consent.decision === 'pending',
+  );
+}
+
+export function upsertMockOverloadConsent(consent: OverloadAssignmentConsent): OverloadAssignmentConsent {
+  const existingIndex = MOCK_DATABASE.overloadConsents.findIndex(
+    (item) =>
+      item.processId === consent.processId &&
+      item.stepId === consent.stepId &&
+      item.userId === consent.userId &&
+      item.decision === 'pending',
+  );
+  if (existingIndex >= 0) {
+    MOCK_DATABASE.overloadConsents[existingIndex] = {
+      ...MOCK_DATABASE.overloadConsents[existingIndex],
+      projectedPercentage: consent.projectedPercentage,
+      requestedBy: consent.requestedBy,
+    };
+    return MOCK_DATABASE.overloadConsents[existingIndex];
+  }
+  MOCK_DATABASE.overloadConsents.push(consent);
+  return consent;
+}
+
+export function cancelPendingOverloadConsent(processId: string, stepId: string, userId: string): void {
+  MOCK_DATABASE.overloadConsents = MOCK_DATABASE.overloadConsents.filter((consent) => {
+    if (consent.decision !== 'pending') return true;
+    return !(consent.processId === processId && consent.stepId === stepId && consent.userId === userId);
+  });
+}
+
+export function respondMockOverloadConsent(
+  consentId: string,
+  userId: string,
+  decision: 'accepted' | 'declined',
+  message: string,
+): OverloadAssignmentConsent {
+  const index = MOCK_DATABASE.overloadConsents.findIndex((consent) => consent.id === consentId);
+  if (index < 0) throw new Error('Solicitação não encontrada.');
+  const consent = MOCK_DATABASE.overloadConsents[index];
+  if (consent.userId !== userId) throw new Error('Esta solicitação não pertence a você.');
+  if (consent.decision !== 'pending') throw new Error('Você já respondeu esta solicitação.');
+
+  MOCK_DATABASE.overloadConsents[index] = {
+    ...consent,
+    decision,
+    message,
+    respondedAt: new Date().toISOString(),
+  };
+
+  if (decision === 'declined') {
+    const stepIndex = MOCK_DATABASE.steps.findIndex((step) => step.id === consent.stepId);
+    if (stepIndex >= 0) {
+      const step = MOCK_DATABASE.steps[stepIndex];
+      const remaining = getStepAssigneeIds(step).filter((id) => id !== userId);
+      MOCK_DATABASE.steps[stepIndex] = {
+        ...step,
+        assigneeIds: remaining.length > 0 ? remaining : undefined,
+        assigneeId: remaining[0],
+        status: remaining.length > 0 ? step.status : 'pending',
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    rehydrateDatabase();
+  }
+
+  return MOCK_DATABASE.overloadConsents[index];
 }
 
 export function insertMockOrganization(organization: Organization): Organization {

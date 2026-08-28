@@ -30,8 +30,13 @@ import {
   resolveProcessDeadline,
   uniqueAssigneesOfCompletedSteps,
   validateDistribution,
+  validateOverloadConsentMessage,
+  assignmentRequiresOverloadConsent,
   validateReactiveActivationInput,
   validateUniqueInstanceDescription,
+  type OverloadAssignmentConsent,
+  type OverloadAssignmentConsentView,
+  type OverloadConsentDecision,
 } from '@ascendra/shared';
 import * as db from '../db';
 import { badRequest, forbidden, notFound } from '../errors';
@@ -40,7 +45,7 @@ import { efficiencyFromVerifiedRecords } from './integrity-query';
 import {
   assertAssigneesInOrganization,
   assertProcessInOrganization,
-  employeesInOrganization,
+  membersInOrganization,
 } from '../security/tenant';
 
 // ---------------------------------------------------------------------------
@@ -64,7 +69,7 @@ export function listProcessesWithProgress(
 }
 
 export function getTeam(organizationId: string): User[] {
-  return employeesInOrganization(organizationId);
+  return membersInOrganization(organizationId);
 }
 
 export function getTeamEfficiency(userId: string) {
@@ -136,19 +141,20 @@ export function validateProcessDistribution(processId: string, organizationId: s
   return validateDistribution(
     steps,
     assigneesByStep,
-    employeesInOrganization(organizationId),
+    membersInOrganization(organizationId),
     process.urgency ?? 0,
   );
 }
 
 /**
  * Persiste a distribuição de responsáveis por etapa de um processo.
- * `assignees` mapeia stepId → lista de ids de colaboradores.
+ * `assignees` mapeia stepId → lista de ids de pessoas da organização.
  */
 export function applyDistribution(
   processId: string,
   assignees: Record<string, string[]>,
   organizationId: string,
+  requestedBy: string,
 ) {
   const process = assertProcessInOrganization(processId, organizationId);
   const allAssigneeIds = Object.values(assignees).flat();
@@ -188,22 +194,87 @@ export function applyDistribution(
     });
   });
 
-  notifyRecipients([...added], {
-    type: 'info',
-    title: 'Você foi designado',
-    body: `Você passou a ser responsável por etapa(s) em "${process.title}".`,
+  const consentUserIds = syncOverloadConsents({
+    processId,
+    organizationId,
+    requestedBy,
+    previousByStep,
+  });
+
+  notifyRecipients(
+    [...added].filter((id) => !consentUserIds.has(id)),
+    {
+      type: 'info',
+      title: 'Você foi designado',
+      body: `Você passou a ser responsável por etapa(s) em "${process.title}".`,
+      metadata: { processId },
+      actorId: requestedBy,
+    },
+  );
+  notifyRecipients([...consentUserIds], {
+    type: 'overload',
+    title: 'Atribuição acima da capacidade',
+    body: `Você foi indicado em "${process.title}" acima da sua capacidade. Aceite ou recuse em Tarefas, com uma mensagem.`,
     metadata: { processId },
-    actorId: process.managerId,
+    actorId: requestedBy,
   });
   notifyRecipients([...removed], {
     type: 'info',
     title: 'Atribuição atualizada',
     body: `Sua responsabilidade em "${process.title}" foi alterada.`,
     metadata: { processId },
-    actorId: process.managerId,
+    actorId: requestedBy,
   });
 
   return db.findProcessWithSteps(processId);
+}
+
+function syncOverloadConsents(input: {
+  processId: string;
+  organizationId: string;
+  requestedBy: string;
+  previousByStep: Map<string, Set<string>>;
+}): Set<string> {
+  const consentUserIds = new Set<string>();
+  const steps = db.listSteps(input.processId);
+  const teamById = new Map(membersInOrganization(input.organizationId).map((member) => [member.id, member]));
+  const now = new Date().toISOString();
+
+  steps.forEach((step) => {
+    if (step.status === 'completed' || step.status === 'completed_with_caveat') return;
+    const next = new Set(getStepAssigneeIds(step));
+    const previous = input.previousByStep.get(step.id) ?? new Set<string>();
+
+    previous.forEach((userId) => {
+      if (!next.has(userId)) {
+        db.cancelPendingOverloadConsent(input.processId, step.id, userId);
+      }
+    });
+
+    next.forEach((userId) => {
+      if (previous.has(userId)) return;
+      const member = teamById.get(userId);
+      if (!member) return;
+      if (member.role === 'manager') return;
+      const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
+      if (!assignmentRequiresOverloadConsent(pct)) return;
+
+      db.upsertOverloadConsent({
+        id: `overload-${step.id}-${userId}-${Date.now().toString(36)}`,
+        organizationId: input.organizationId,
+        processId: input.processId,
+        stepId: step.id,
+        userId,
+        requestedBy: input.requestedBy,
+        projectedPercentage: pct,
+        decision: 'pending',
+        createdAt: now,
+      });
+      consentUserIds.add(userId);
+    });
+  });
+
+  return consentUserIds;
 }
 
 // ---------------------------------------------------------------------------
@@ -216,13 +287,17 @@ function isStepInActiveWorkload(step: Step): boolean {
 }
 
 export function listActiveStepsForUser(userId: string): Step[] {
+  const pendingStepIds = new Set(
+    db.listPendingOverloadConsentsForUser(userId).map((consent) => consent.stepId),
+  );
   return db.listSteps().filter(
     (step) =>
       isStepInActiveWorkload(step) &&
       isUserAssignedToStep(step, userId) &&
       step.status !== 'completed' &&
       step.status !== 'completed_with_caveat' &&
-      step.status !== 'blocked',
+      step.status !== 'blocked' &&
+      !pendingStepIds.has(step.id),
   );
 }
 
@@ -319,7 +394,7 @@ export function listAvailableTeamMembers(
   excludeUserId?: string,
   threshold = 75,
 ): User[] {
-  return employeesInOrganization(organizationId).filter((member) => {
+  return membersInOrganization(organizationId).filter((member) => {
     if (member.id === excludeUserId) return false;
     const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
     return pct < threshold;
@@ -536,6 +611,9 @@ export function saveProcessForm(
   assertAssigneesInOrganization(assigneeIds, context.organizationId);
 
   const existingSteps = isUpdate ? db.listSteps(processId) : [];
+  const previousByStep = new Map(
+    existingSteps.map((step) => [step.id, new Set(getStepAssigneeIds(step))]),
+  );
 
   const process = buildProcessFromForm(form, {
     organizationId: context.organizationId,
@@ -549,15 +627,32 @@ export function saveProcessForm(
     resolveProcessDeadline(process) ?? (form.deadline.trim() || undefined);
   const steps = buildStepsFromForm(processId, form, effectiveDeadline, existingSteps);
   const saved = isUpdate ? db.replaceProcess(process, steps) : db.insertProcess(process, steps);
+  const actorId = context.createdBy ?? context.managerId;
+  const consentUserIds = syncOverloadConsents({
+    processId: saved.id,
+    organizationId: context.organizationId,
+    requestedBy: actorId,
+    previousByStep,
+  });
 
-  notifyRecipients(assigneesOfSteps(steps), {
-    type: 'info',
-    title: isUpdate ? 'Processo atualizado' : 'Novo processo',
-    body: isUpdate
-      ? `"${saved.title}" foi atualizado.`
-      : `Você foi incluído no processo "${saved.title}".`,
+  notifyRecipients(
+    assigneesOfSteps(steps).filter((id) => !consentUserIds.has(id)),
+    {
+      type: 'info',
+      title: isUpdate ? 'Processo atualizado' : 'Novo processo',
+      body: isUpdate
+        ? `"${saved.title}" foi atualizado.`
+        : `Você foi incluído no processo "${saved.title}".`,
+      metadata: { processId: saved.id },
+      actorId,
+    },
+  );
+  notifyRecipients([...consentUserIds], {
+    type: 'overload',
+    title: 'Atribuição acima da capacidade',
+    body: `Você foi indicado em "${saved.title}" acima da sua capacidade. Aceite ou recuse em Tarefas, com uma mensagem.`,
     metadata: { processId: saved.id },
-    actorId: context.createdBy ?? context.managerId,
+    actorId,
   });
 
   return saved;
@@ -632,11 +727,27 @@ export function activateReactiveProcess(input: {
   const effectiveDeadline = resolveProcessDeadline(instance);
   const steps = cloneStepsForProcess(template.steps, instanceId, assigneeIds, effectiveDeadline);
   const saved = db.insertProcess(instance, steps);
+  const consentUserIds = syncOverloadConsents({
+    processId: saved.id,
+    organizationId: user.organizationId,
+    requestedBy: input.userId,
+    previousByStep: new Map(),
+  });
 
-  notifyRecipients([template.managerId, ...assigneeIds], {
-    type: 'info',
-    title: 'Processo reativo ativado',
-    body: `${userDisplayName(input.userId)} ativou "${saved.title}".`,
+  notifyRecipients(
+    [template.managerId, ...assigneeIds.filter((id) => !consentUserIds.has(id))],
+    {
+      type: 'info',
+      title: 'Processo reativo ativado',
+      body: `${userDisplayName(input.userId)} ativou "${saved.title}".`,
+      metadata: { processId: saved.id, templateId: template.id },
+      actorId: input.userId,
+    },
+  );
+  notifyRecipients([...consentUserIds], {
+    type: 'overload',
+    title: 'Atribuição acima da capacidade',
+    body: `Você foi indicado em "${saved.title}" acima da sua capacidade. Aceite ou recuse em Tarefas, com uma mensagem.`,
     metadata: { processId: saved.id, templateId: template.id },
     actorId: input.userId,
   });
@@ -688,6 +799,10 @@ export function completeStep(input: {
 
   if (!isUserAssignedToStep(step, input.userId)) {
     throw forbidden('Você não é responsável por esta etapa.');
+  }
+
+  if (db.findPendingOverloadConsent(input.userId, input.stepId)) {
+    throw badRequest('Aceite ou recuse esta atribuição em Tarefas, com uma mensagem, antes de concluir a etapa.');
   }
 
   const gate = canStartOrCompleteStep(
@@ -865,6 +980,53 @@ export function restoreProcess(processId: string, managerId: string, organizatio
 
 export function listDeletionConsentsForUser(userId: string) {
   return db.listDeletionConsentsForUser(userId);
+}
+
+export function listOverloadConsentsForUser(userId: string): OverloadAssignmentConsentView[] {
+  return db
+    .listPendingOverloadConsentsForUser(userId)
+    .map((consent) => toOverloadConsentView(consent));
+}
+
+function toOverloadConsentView(consent: OverloadAssignmentConsent): OverloadAssignmentConsentView {
+  const process = db.findProcessById(consent.processId);
+  const step = db.listSteps(consent.processId).find((item) => item.id === consent.stepId);
+  return {
+    ...consent,
+    processTitle: process?.title ?? 'Processo',
+    stepTitle: step?.title ?? 'Etapa',
+  };
+}
+
+export function respondOverloadConsent(
+  consentId: string,
+  userId: string,
+  decision: Extract<OverloadConsentDecision, 'accepted' | 'declined'>,
+  message: string,
+) {
+  const messageError = validateOverloadConsentMessage(message);
+  if (messageError) throw badRequest(messageError);
+
+  try {
+    const consent = db.respondOverloadConsent(consentId, userId, decision, message.trim());
+    const process = db.findProcessById(consent.processId);
+    const step = db.listSteps(consent.processId).find((item) => item.id === consent.stepId);
+    if (process) {
+      notifyRecipients([process.managerId, process.createdBy].filter(Boolean) as string[], {
+        type: 'overload',
+        title: decision === 'accepted' ? 'Atribuição aceita' : 'Atribuição recusada',
+        body:
+          decision === 'accepted'
+            ? `${userDisplayName(userId)} aceitou a etapa "${step?.title ?? consent.stepId}" em "${process.title}": ${message.trim()}`
+            : `${userDisplayName(userId)} recusou a etapa "${step?.title ?? consent.stepId}" em "${process.title}": ${message.trim()}`,
+        metadata: { processId: consent.processId, stepId: consent.stepId },
+        actorId: userId,
+      });
+    }
+    return toOverloadConsentView(consent);
+  } catch (error) {
+    throw badRequest(error instanceof Error ? error.message : 'Não foi possível registrar a resposta.');
+  }
 }
 
 export function respondDeletionConsent(

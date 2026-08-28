@@ -57,4 +57,10 @@ export {
   getMockDeletionConsentsForProcess as listDeletionConsentsForProcess,
   respondMockDeletionConsent as respondDeletionConsent,
   expireDeletionConsents,
+  listPendingOverloadConsentsForUser,
+  listOverloadConsentsForUser,
+  findPendingOverloadConsent,
+  upsertMockOverloadConsent as upsertOverloadConsent,
+  cancelPendingOverloadConsent,
+  respondMockOverloadConsent as respondOverloadConsent,
 } from '@mock';

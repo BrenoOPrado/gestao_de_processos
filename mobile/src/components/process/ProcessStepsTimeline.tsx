@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Step } from '@/types';
 import { StepLabelInfo, formatStepDependencyHint } from '@/domain/step-labels';
 import { getStepAssigneeIds, formatAssigneeNames, hasStepTimeEstimate } from '@/domain/step-assignees';
+import { isStepCurrentlyActionable } from '@/domain/step-completion';
 import { colors, categoryColors } from '@/config/theme';
 import { formatDeadline } from '@/domain/date-format';
 import { processStepsTimelineStyles as styles } from '@/config/styles';
@@ -61,10 +62,9 @@ export function ProcessStepsTimeline({
         const depHint = label ? formatStepDependencyHint(label) : null;
         const canComplete =
           !readOnly &&
-          onCompleteStep &&
+          Boolean(onCompleteStep) &&
           highlighted &&
-          step.status !== 'completed' &&
-          step.status !== 'completed_with_caveat';
+          isStepCurrentlyActionable(step, steps);
 
         return (
           <View

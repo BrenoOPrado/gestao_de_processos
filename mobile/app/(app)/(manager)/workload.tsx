@@ -24,7 +24,7 @@ export default function WorkloadScreen() {
       <View>
         <Text style={styles.title}>Motor de Sobrecarga</Text>
         <Text style={styles.subtitle}>
-          Capacidade semanal de 40h · toque no colaborador para ver processos e etapas
+          Capacidade semanal de 40h · toque na pessoa para ver processos e etapas
         </Text>
       </View>
 
@@ -32,7 +32,7 @@ export default function WorkloadScreen() {
         {[
           [colors.green, 'Disponível (<75%)'],
           [colors.gold, 'Alerta (75–94%)'],
-          [colors.red, 'Bloqueado (≥95%)'],
+          [colors.red, 'Sobrecarga (≥95%) — exige aceite'],
         ].map(([color, label]) => (
           <View key={label} style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: color as string }]} />
@@ -101,7 +101,7 @@ function WorkloadMemberCard({
               {blocked && (
                 <View style={styles.blockedBadge}>
                   <MaterialCommunityIcons name="lock-outline" size={10} color={colors.red} />
-                  <Text style={styles.blockedText}>BLOQUEADO</Text>
+                  <Text style={styles.blockedText}>SOBRECARGA</Text>
                 </View>
               )}
               {warning && !blocked && (

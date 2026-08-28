@@ -99,6 +99,15 @@ export const respondDeletionConsent = (
   processId?: string,
 ) => api.team.respondDeletionConsent(consentId, userId, decision, processId);
 
+export const listOverloadConsentsForUser = (userId: string) =>
+  api.team.overloadConsents(userId);
+
+export const respondOverloadConsent = (
+  consentId: string,
+  decision: 'accepted' | 'declined',
+  message: string,
+) => api.team.respondOverloadConsent(consentId, decision, message);
+
 // ── Construção de formulário a partir de processo existente ───────────────────
 
 export async function buildProcessFormFromExisting(

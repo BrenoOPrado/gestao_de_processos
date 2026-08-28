@@ -16,6 +16,7 @@ import {
   InheritedProblemClaim,
   ActivityFeedback,
   ProcessDeletionConsent,
+  OverloadAssignmentConsent,
 } from '@/types';
 
 /** Usuário mock com senha em texto plano (apenas desenvolvimento). */
@@ -72,6 +73,7 @@ export interface MockDatabase {
   inheritedProblems: InheritedProblemClaim[];
   activityFeedbacks: ActivityFeedback[];
   deletionConsents: ProcessDeletionConsent[];
+  overloadConsents: OverloadAssignmentConsent[];
 }
 
 export type IndividualRecordsByCategory = Record<TaskCategory, IndividualProcessRecord[]>;

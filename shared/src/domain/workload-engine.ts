@@ -40,6 +40,7 @@ export interface CapacityInput {
 
 export interface AssignmentValidation {
   allowed: boolean;
+  requiresConsent: boolean;
   projectedLoadHours: number;
   projectedPercentage: number;
   reason?: string;
@@ -192,7 +193,7 @@ export function calculateCapacityPercentage(
 }
 
 export function getCapacityStatus(percentage: number): CapacityStatus {
-  if (percentage >= OVERLOAD_BLOCK_THRESHOLD) return 'blocked';
+  if (percentage >= OVERLOAD_BLOCK_THRESHOLD) return 'overloaded';
   if (percentage >= OVERLOAD_WARNING_THRESHOLD) return 'warning';
   return 'available';
 }
@@ -206,20 +207,16 @@ export function validateAssignment(
     projectedLoadHours,
     capacity.maxCapacityHours,
   );
-
-  if (projectedPercentage >= OVERLOAD_BLOCK_THRESHOLD) {
-    return {
-      allowed: false,
-      projectedLoadHours,
-      projectedPercentage,
-      reason: `Capacidade em ${projectedPercentage}% (com urgência). Atribuição bloqueada pelo motor de sobrecarga.`,
-    };
-  }
+  const requiresConsent = projectedPercentage >= OVERLOAD_BLOCK_THRESHOLD;
 
   return {
     allowed: true,
+    requiresConsent,
     projectedLoadHours,
     projectedPercentage,
+    reason: requiresConsent
+      ? `Capacidade em ${projectedPercentage}% (com urgência). O colaborador precisa aceitar ou recusar, com uma mensagem.`
+      : undefined,
   };
 }
 

@@ -19,7 +19,7 @@ O **Ascendra** é uma aplicação multiplataforma (Expo / React Native) para ges
 - Distribuir feedback do gestor de forma justa entre responsáveis, sem nota individual obrigatória por etapa
 - Garantir rastreabilidade e auditoria das notas derivadas
 - Exportar o perfil de eficiência em PDF (dados não sensíveis, apenas do próprio colaborador)
-- Acompanhar a evolução mensal da equipe e do colaborador (Análises)
+- Acompanhar a evolução mensal da equipe e do colaborador (Dashboard)
 
 ### Contas de demonstração
 
@@ -86,7 +86,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 │   ├── app/
 │   │   ├── (auth)/          Login e registro
 │   │   └── (app)/
-│   │       ├── (manager)/   Abas: Dashboard, Carga, Processos, Equipe, Feedback, Análises, Perfil
+│   │       ├── (manager)/   Abas: Dashboard, Carga, Processos, Equipe, Feedback, Perfil
 │   │       └── (employee)/  Abas: Tarefas, Processos, Perfil
 │   └── src/
 │       ├── components/      UI (process/, layout/, ui/)
@@ -246,7 +246,7 @@ A eficiência do colaborador é **sempre segmentada por categoria**.
 
 - Uma etapa só pode ser concluída se **todas as dependências** (`dependsOn`) estiverem em `completed`
 - Etapas em `completed_with_caveat` **bloqueiam** nova conclusão até validação do gestor
-- O colaborador só pode concluir etapas **atribuídas a ele**
+- Só quem está **atribuído** à etapa pode concluí-la — colaborador ou gestor
 - Na conclusão, informa **horas reais** (`actualHours`)
 
 ### 6.5 Numeração visual das etapas
@@ -268,6 +268,7 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 ### 6.6 Múltiplos responsáveis
 
 - Uma etapa pode ter vários `assigneeIds`
+- Responsáveis podem ser **colaboradores ou gestores** da mesma organização (o gestor pode atribuir a si mesmo ou a outro gestor)
 - Horas por pessoa = `estimatedHours / quantidade de responsáveis`
 - Todos os responsáveis recebem a **mesma nota derivada** quando o feedback é aplicado
 
@@ -279,7 +280,8 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 |------------------------------|-------|----------------------------------|
 | `WEEKLY_WORK_HOURS`          | 40    | Capacidade semanal padrão        |
 | `OVERLOAD_WARNING_THRESHOLD` | 75%   | Alerta visual                    |
-| `OVERLOAD_BLOCK_THRESHOLD`   | 95%   | Bloqueio de novas atribuições    |
+| `OVERLOAD_CONSENT_THRESHOLD` | 95%   | Aceite do colaborador (com mensagem) |
+| `OVERLOAD_CONSENT_MIN_MESSAGE` | 10  | Tamanho mínimo da justificativa  |
 | `MIN_TASKS_FOR_PROFILE`      | 10    | Mínimo para perfil “disponível”  |
 | `INVITE_TTL_HOURS`           | 12    | Validade do convite por e-mail   |
 | `MIN_PASSWORD_LENGTH`        | 12    | Senha de contas novas            |
@@ -303,7 +305,11 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 
 **Validação de distribuição:**
 
-- Impede atribuição que projete colaborador acima do limite de capacidade
+- Atribuição que projete **colaborador** acima de 95% **não é bloqueada**
+- O colaborador precisa **aceitar ou recusar** em **Tarefas**, com uma mensagem (mínimo 10 caracteres)
+- Enquanto o aceite está pendente, a etapa não aparece como disponível para concluir
+- Se recusar, a pessoa sai da etapa e o gestor recebe a mensagem
+- **Gestores** assumem a carga extra sem pedido de aceite; concluem as próprias etapas em **Processos**
 
 ### 6.8 Permissões por papel
 
@@ -315,8 +321,8 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 | Ver andamento e responsáveis      | ✅     | ✅          |
 | Ver tempo estimado das etapas     | ✅     | ❌ na aba Processos; ⚙️ na aba Gestão |
 | Liberar/revogar acessos da equipe | ✅     | ❌            |
-| Concluir etapa própria            | ❌*    | ✅          |
-| Reportar impedimento              | ❌     | ✅          |
+| Concluir etapa própria            | ✅ se atribuído | ✅          |
+| Reportar impedimento              | ✅ se atribuído | ✅          |
 | Validar impedimento               | ✅     | ❌          |
 | Avaliar atividade (feedback)      | ✅     | ❌          |
 | Ver formulário interno de feedback | ✅     | ❌          |
@@ -326,11 +332,11 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 | Pedir avaliação após desconsideração | ❌  | ✅ (próprias etapas, 7 dias) |
 | Ver histórico de processos avaliados | ✅     | ✅ (próprios) |
 | Exportar PDF do próprio perfil    | ✅     | ✅            |
-| Análises da equipe                | ✅     | ❌            |
+| Gráficos de eficiência (Dashboard) | ✅     | ❌            |
 | Convidar colaborador / gestor     | ✅     | ❌            |
 | Ativar processo reativo           | ✅     | ✅ se em `activatorIds` |
 
-\*O gestor não conclui etapas operacionais pela UI de colaborador. Os acessos de processo do colaborador (criar, editar os próprios, excluir os próprios) começam desligados; o gestor liga ou desliga em **Equipe**. A API relê o usuário a cada requisição — o JWT não carrega essas flags.
+\*Gestores concluem etapas atribuídas a eles na lista de **Processos** (não há aba Tarefas). Os acessos de processo do colaborador (criar, editar os próprios, excluir os próprios) começam desligados; o gestor liga ou desliga em **Equipe**. A API relê o usuário a cada requisição — o JWT não carrega essas flags.
 
 ### 6.8b Segurança (senha, feedback, eficiência)
 
@@ -446,7 +452,7 @@ fator_ajuste = clamp(peso_médio_responsável / peso_médio_categoria, 0,75 … 
 eficiência_normalizada = eficiência × fator_ajuste
 ```
 
-Evita comparar pessoas que assumem etapas de naturezas muito diferentes. O colaborador vê a própria eficiência só como texto e cor, sem percentual: **Muito bom** (>95), **Bom** (>80), **Na média** (>60) e **Ruim** (≤60) — inclusive no PDF. O gestor vê os **percentuais** dos colaboradores em **Equipe** (e nas Análises).
+Evita comparar pessoas que assumem etapas de naturezas muito diferentes. O colaborador vê a própria eficiência só como texto e cor, sem percentual: **Muito bom** (>95), **Bom** (>80), **Na média** (>60) e **Ruim** (≤60) — inclusive no PDF. O gestor vê os **percentuais** dos colaboradores em **Equipe** e nos gráficos do **Dashboard**.
 
 #### Persistência pós-feedback
 
@@ -544,13 +550,14 @@ Perfil → Gerar PDF Portátil → profile-export.service
 
 O PDF contém apenas dados do próprio usuário: nome completo, cargo, período em atividade, eficiências em texto e cor (geral, ativa, reativa, preventiva), quantidade de processos concluídos por tipo e evolução mensal por faixa. Sem percentuais e sem avaliações internas do gestor.
 
-### 7.7 Análises (gestor)
+### 7.7 Dashboard — gráficos de eficiência (gestor)
 
 ```
-Análises → GET /analytics/monthly-efficiency + lista de processos
-        → barras da equipe no mês · linha do colaborador (filtro por categoria)
-        → histórico de processos finalizados
+Dashboard → GET /analytics/monthly-efficiency
+         → barras da equipe no mês · linha do colaborador (filtro por categoria)
 ```
+
+Processos finalizados não entram nesta tela: o histórico fica em **Processos**.
 
 ### 7.8 Exclusão de processo (gestor)
 
@@ -618,7 +625,7 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 | Tipo          | Quando |
 |---------------|--------|
 | `conflict`    | Conflito de atribuição detectado |
-| `overload`    | Sobrecarga de capacidade |
+| `overload`    | Sobrecarga de capacidade; aceite ou recusa de atribuição acima do limite |
 | `success`     | Etapa ou processo concluído |
 | `info`        | Processo criado, atualizado, designado, ativado ou restaurado |
 | `validation`  | Impedimento reportado, confirmado ou rejeitado |
@@ -639,13 +646,13 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 | `ActivityFeedbackModal`     | Avaliação: nota 0–10 em botões + atribuição de causa |
 | `ActivateReactiveModal`     | Ativação de modelo reativo |
 | `DeleteProcessModal`        | Exclusão: imediata, avaliar etapas feitas ou desconsiderar |
-| `CollaboratorWorkloadModal` | Detalhe de carga por colaborador |
+| `OverloadConsentModal`      | Aceite/recusa de atribuição em sobrecarga, com mensagem |
 
 ### 12.1 Lista de processos do gestor
 
 Tela `app/(app)/(manager)/processes.tsx`. Os filtros de categoria e frequência valem para as três áreas e para a faixa de exclusão. A lista é agrupada, de cima para baixo:
 
-1. **Em andamento** — processos ativos (não concluídos, não cancelados e que não são modelo reativo)
+1. **Em andamento** — processos ativos (não concluídos, não cancelados e que não são modelo reativo). Ao expandir um processo em que o gestor é responsável, as próprias etapas aparecem para concluir.
 2. **Aguardando ativação** — seção retrátil (fechada por padrão) com modelos reativos dormantes; ao expandir o item, o gestor edita, ativa ou exclui
 3. **Histórico** — seção retrátil (fechada por padrão) com processos `completed`; itens com selo de finalizado, data e ação **Ver etapas**
 4. **Excluídos recentemente** — faixa vermelha na base, visível por 7 dias, com **Restaurar processo** (cancela a exclusão) e **contagem regressiva em dias** (`6 dias restantes`). Se um colaborador pediu avaliação após desconsideração, o item sobe para o topo com destaque vermelho mais forte.
@@ -669,13 +676,14 @@ Exclusão imediata (nenhuma etapa concluída) some da lista do colaborador. Filt
 
 Tela `app/(app)/(employee)/manage.tsx` (reexporta a lista do gestor). Aba **Gestão**. Lista só os processos que o colaborador **criou**. O botão +, editar, distribuir e excluir aparecem conforme as flags liberadas pelo gestor em **Equipe**. Processos criados pelo gestor ou por outros colaboradores não entram nesta aba (continuam em **Processos**, somente leitura, se o colaborador atuar neles).
 
-### 12.2 Análises do gestor
+### 12.2 Dashboard — gráficos do gestor
 
-Tela `app/(app)/(manager)/analytics.tsx`:
+Tela `app/(app)/(manager)/dashboard.tsx` (gráficos em `src/components/dashboard/EfficiencyCharts.tsx`):
 
 - Eficiência da equipe no mês (barras), com nomes no formato prenome + último sobrenome
 - Evolução do colaborador (linha), com filtro por categoria (geral / ativa / reativa / preventiva)
-- Lista de processos finalizados (histórico complementar às Análises)
+
+O histórico de processos concluídos fica na lista **Processos**, não no Dashboard.
 
 ### 12.3 Perfil e PDF
 
@@ -715,8 +723,8 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | PUT  | `/processes/:id` | Atualiza processo (colaborador: só os que criou, se liberado editar) |
 | POST | `/processes/activate-reactive` | Ativa instância de modelo reativo |
 | GET  | `/processes/:id/distribution` | Análise topológica das etapas |
-| GET  | `/processes/:id/distribution/validation` | Validação de sobrecarga |
-| PUT  | `/processes/:id/distribution` | Aplica responsáveis por etapa |
+| GET  | `/processes/:id/distribution/validation` | Aviso de sobrecarga (não bloqueia) |
+| PUT  | `/processes/:id/distribution` | Aplica responsáveis por etapa; cria pedido de aceite se a carga ≥ 95% |
 | POST | `/processes/:id/delete` | Exclui (immediate / evaluate / disregard); colaborador só os que criou, se liberado |
 | POST | `/processes/:id/restore` | Restaura dentro de 7 dias |
 | GET  | `/steps/:stepId/previous` | Etapas anteriores (para reportar impedimento) |
@@ -725,7 +733,7 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 ### Equipe, carga e colaborador
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| GET | `/team` | Equipe com carga efetiva |
+| GET | `/team` | Equipe com carga efetiva (colaboradores e gestores) |
 | PATCH | `/users/:userId/permissions` | Gestor libera/revoga criar, editar e excluir processos do colaborador |
 | GET | `/team/available` | Membros abaixo do limite de capacidade |
 | GET | `/users/:userId/related-processes` | Processos em que o colaborador atua |
@@ -738,7 +746,9 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | GET | `/users/:userId/individual-records` | Registros individuais concluídos |
 | GET | `/users/:userId/deletion-consents` | Pedidos de desconsideração pendentes/respondidos |
 | POST | `/deletion-consents/:consentId/respond` | Colaborador pede avaliação ou concorda em desconsiderar. Se o processo já foi restaurado, a lista é atualizada. |
-| GET | `/analytics/monthly-efficiency` | Eficiência mensal por colaborador (geral + por categoria) para os gráficos do gestor |
+| GET | `/users/:userId/overload-consents` | Atribuições acima da capacidade aguardando aceite ou recusa |
+| POST | `/overload-consents/:consentId/respond` | Colaborador aceita ou recusa, com mensagem obrigatória |
+| GET | `/analytics/monthly-efficiency` | Eficiência mensal por colaborador (geral + por categoria) para os gráficos do Dashboard |
 
 ### Feedback e impedimentos
 | Método | Rota | Descrição |
@@ -802,7 +812,7 @@ Padrão único do projeto:
 | Eficiência mensal (API) | `backend/src/services/processes.service.ts` → `listMonthlyEfficiency` |
 | Lista do gestor       | `mobile/app/(app)/(manager)/processes.tsx` |
 | Lista do colaborador  | `mobile/app/(app)/(employee)/processes.tsx` |
-| Análises              | `mobile/app/(app)/(manager)/analytics.tsx` |
+| Gráficos do Dashboard | `mobile/src/components/dashboard/EfficiencyCharts.tsx` |
 | Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |
 | Repositório (dados)   | `backend/src/db/index.ts` + `mock/` |

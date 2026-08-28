@@ -7,15 +7,26 @@ import { CategoryTag } from '@/components/ui/CategoryTag';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
+import { OverloadConsentModal } from '@/components/process/OverloadConsentModal';
 import { colors } from '@/config/theme';
 import { employeeTasksStyles as styles } from '@/config/styles';
-import { WEEKLY_WORK_HOURS, Step, StepStatus, ProcessWithSteps, canCreateProcesses, canManageOwnProcesses } from '@/types';
+import {
+  WEEKLY_WORK_HOURS,
+  Step,
+  StepStatus,
+  ProcessWithSteps,
+  OverloadAssignmentConsentView,
+  canCreateProcesses,
+  canManageOwnProcesses,
+} from '@/types';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import {
   listActiveStepsForUser,
   getUserWorkloadByProcess,
   listRelatedProcessesForUser,
   listDemoTeam,
+  listOverloadConsentsForUser,
+  respondOverloadConsent,
 } from '@/services/processes.service';
 import { getStepAssigneeIds } from '@/domain/step-assignees';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
@@ -66,6 +77,10 @@ export default function EmployeeTasksScreen() {
     [user?.id, version],
   );
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: overloadConsents = [] } = useAsyncData(
+    () => (user ? listOverloadConsentsForUser(user.id) : Promise.resolve([])),
+    [user?.id, version],
+  );
   const teamById = Object.fromEntries(team.map((member) => [member.id, member.name]));
 
   const processById = useMemo(
@@ -85,10 +100,35 @@ export default function EmployeeTasksScreen() {
   }, [steps, processById]);
 
   const [completeStep, setCompleteStep] = useState<Step | null>(null);
+  const [consentTarget, setConsentTarget] = useState<OverloadAssignmentConsentView | null>(null);
+  const [consentDecision, setConsentDecision] = useState<'accepted' | 'declined' | null>(null);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
 
   const capacity = user
     ? calculateCapacityPercentage(user.currentLoadHours, user.maxCapacityHours)
     : 0;
+
+  const closeConsent = () => {
+    setConsentTarget(null);
+    setConsentDecision(null);
+  };
+
+  const handleOverloadRespond = async (message: string) => {
+    if (!consentTarget || !consentDecision) return;
+    setConsentBusy(true);
+    setConsentError(null);
+    try {
+      await respondOverloadConsent(consentTarget.id, consentDecision, message);
+      closeConsent();
+      syncProcesses();
+      await refreshUser();
+    } catch (caught) {
+      setConsentError(caught instanceof Error ? caught.message : 'Não foi possível registrar a resposta.');
+    } finally {
+      setConsentBusy(false);
+    }
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -146,10 +186,50 @@ export default function EmployeeTasksScreen() {
         ))}
         {capacity >= 95 && (
           <Text style={styles.blockedHint}>
-            Você atingiu o limite de carga. Novas atribuições estão bloqueadas.
+            Você está acima da capacidade. Novas atribuições só entram na sua lista depois que você
+            aceitar, com uma mensagem.
           </Text>
         )}
       </Card>
+
+      {overloadConsents.length > 0 ? (
+        <View style={styles.overloadGroup}>
+          <Text style={styles.overloadTitle}>Atribuições acima da capacidade</Text>
+          <Text style={styles.overloadHint}>
+            Aceite ou recuse cada etapa. A mensagem é obrigatória e chega ao gestor.
+          </Text>
+          {consentError ? <Text style={styles.overloadError}>{consentError}</Text> : null}
+          {overloadConsents.map((consent) => (
+            <Card key={consent.id} style={styles.overloadCard}>
+              <Text style={styles.overloadProcess}>{consent.processTitle}</Text>
+              <Text style={styles.overloadStep}>{consent.stepTitle}</Text>
+              <Text style={styles.overloadPct}>
+                Carga projetada em {consent.projectedPercentage}%
+              </Text>
+              <View style={styles.overloadActions}>
+                <Pressable
+                  onPress={() => {
+                    setConsentTarget(consent);
+                    setConsentDecision('accepted');
+                  }}
+                  style={styles.overloadAccept}
+                >
+                  <Text style={styles.overloadAcceptText}>Aceitar</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setConsentTarget(consent);
+                    setConsentDecision('declined');
+                  }}
+                  style={styles.overloadDecline}
+                >
+                  <Text style={styles.overloadDeclineText}>Recusar</Text>
+                </Pressable>
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.group}>
         <Text style={styles.groupTitle}>Disponíveis para fazer</Text>
@@ -196,6 +276,16 @@ export default function EmployeeTasksScreen() {
           }}
         />
       )}
+
+      <OverloadConsentModal
+        consent={consentTarget}
+        decision={consentDecision}
+        visible={Boolean(consentTarget && consentDecision)}
+        submitting={consentBusy}
+        error={consentError}
+        onDismiss={closeConsent}
+        onConfirm={(message) => void handleOverloadRespond(message)}
+      />
     </ScrollView>
   );
 }

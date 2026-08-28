@@ -16,9 +16,19 @@ import {
   formatStepExecutionMode,
 } from '@/domain/process-distribution';
 import { computeStepDisplayLabels, formatStepDependencyHint } from '@/domain/step-labels';
-import { formatAssigneeNames, getStepAssigneeIds, filterTeamBySearch, getTeamMemberColorIndex, getProcessCollaborators, hasStepTimeEstimate } from '@/domain/step-assignees';
+import {
+  formatAssigneeNames,
+  getStepAssigneeIds,
+  filterTeamBySearch,
+  getTeamMemberColorIndex,
+  getProcessCollaborators,
+  hasStepTimeEstimate,
+  sortAssignableMembers,
+  formatAssignableMemberName,
+} from '@/domain/step-assignees';
 import { applyDistribution } from '@/services/processes.service';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
+import { useCurrentUser } from '@/stores';
 
 interface ProcessDistributionModalProps {
   process: ProcessWithSteps;
@@ -37,10 +47,15 @@ export function ProcessDistributionModal({
   onDismiss,
   onSaved,
 }: ProcessDistributionModalProps) {
+  const currentUser = useCurrentUser();
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
   const [viewMemberId, setViewMemberId] = useState<string | null>(null);
   const [viewMemberColorIndex, setViewMemberColorIndex] = useState(0);
+  const assignableTeam = useMemo(
+    () => sortAssignableMembers(team, currentUser?.id),
+    [team, currentUser?.id],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -91,12 +106,10 @@ export function ProcessDistributionModal({
 
   const nodes = useMemo(() => analyzeProcessSteps(effectiveSteps), [effectiveSteps]);
   const stepLabels = useMemo(() => computeStepDisplayLabels(effectiveSteps), [effectiveSteps]);
-  const validation = useMemo(() => {
-    const assigneesByStep = Object.fromEntries(
-      effectiveSteps.map((step) => [step.id, getStepAssigneeIds(step)]),
-    );
-    return validateDistribution(effectiveSteps, assigneesByStep, team, process.urgency ?? 0);
-  }, [effectiveSteps, team, process.urgency]);
+  const validation = useMemo(
+    () => validateDistribution(process.steps, draft, team, process.urgency ?? 0),
+    [process.steps, draft, team, process.urgency],
+  );
 
   const grouped = useMemo(() => groupNodes(nodes), [nodes]);
 
@@ -135,15 +148,16 @@ export function ProcessDistributionModal({
         >
           <Text style={styles.sectionLabel}>Distribuir etapas</Text>
           <Text style={styles.hint}>
-            Você define livremente os responsáveis. Toque para incluir ou remover colaboradores em
-            cada etapa — paralelas, sequenciais ou várias pessoas na mesma etapa.
+            Você pode atribuir etapas a colaboradores e a gestores, inclusive a si mesmo. Se a
+            carga de um colaborador passar de 95%, essa pessoa precisa aceitar ou recusar, com
+            uma mensagem.
           </Text>
 
           <View style={styles.teamQuickAccess}>
-            <Text style={styles.teamQuickLabel}>Ver carga por colaborador neste processo</Text>
+            <Text style={styles.teamQuickLabel}>Ver carga por pessoa neste processo</Text>
             {processCollaborators.length === 0 ? (
               <Text style={styles.teamQuickEmpty}>
-                Nenhum colaborador atribuído a este processo ainda.
+                Nenhuma pessoa atribuída a este processo ainda.
               </Text>
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.teamChips}>
@@ -203,7 +217,8 @@ export function ProcessDistributionModal({
                         dependsOnLabels: [],
                       },
                     )}
-                    team={team}
+                    team={assignableTeam}
+                    currentUserId={currentUser?.id}
                     teamById={teamById}
                     selectedIds={selectedIds}
                     onToggle={(assigneeId) => toggleStepAssignee(node.step.id, assigneeId)}
@@ -251,6 +266,7 @@ function StepAssigneeRow({
   team,
   teamById,
   selectedIds,
+  currentUserId,
   onToggle,
   onViewMember,
 }: {
@@ -260,6 +276,7 @@ function StepAssigneeRow({
   team: User[];
   teamById: Record<string, string>;
   selectedIds: string[];
+  currentUserId?: string;
   onToggle: (assigneeId: string) => void;
   onViewMember: (memberId: string, colorIndex: number) => void;
 }) {
@@ -417,7 +434,7 @@ function StepAssigneeRow({
 
           {filteredTeam.length === 0 ? (
             <Text style={styles.teamSearchEmpty}>
-              Nenhum colaborador encontrado para &quot;{searchQuery.trim()}&quot;
+              Nenhuma pessoa encontrada para &quot;{searchQuery.trim()}&quot;
             </Text>
           ) : (
             <ScrollView style={styles.teamOptionsList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
@@ -435,7 +452,9 @@ function StepAssigneeRow({
                     >
                       <Avatar name={member.name} colorIndex={colorIndex} size="sm" />
                       <View style={styles.teamOptionInfo}>
-                        <Text style={styles.teamOptionName}>{member.name}</Text>
+                        <Text style={styles.teamOptionName}>
+                          {formatAssignableMemberName(member, currentUserId)}
+                        </Text>
                         {member.jobTitle ? (
                           <Text style={styles.teamOptionRole}>{member.jobTitle}</Text>
                         ) : null}

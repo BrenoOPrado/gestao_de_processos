@@ -10,6 +10,7 @@ import type {
   OrganizationInviteView,
   Process,
   ProcessDeletionConsent,
+  OverloadAssignmentConsentView,
   ProcessFormValues,
   ProcessWithSteps,
   StepCauseAttribution,
@@ -268,6 +269,17 @@ export const api = {
       request<ProcessDeletionConsent>(`/deletion-consents/${consentId}/respond`, {
         method: 'POST',
         body: { userId, decision, processId },
+      }),
+    overloadConsents: (userId: string) =>
+      request<OverloadAssignmentConsentView[]>(`/users/${userId}/overload-consents`),
+    respondOverloadConsent: (
+      consentId: string,
+      decision: 'accepted' | 'declined',
+      message: string,
+    ) =>
+      request<OverloadAssignmentConsentView>(`/overload-consents/${consentId}/respond`, {
+        method: 'POST',
+        body: { decision, message },
       }),
   },
 

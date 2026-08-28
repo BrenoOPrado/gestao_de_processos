@@ -16,7 +16,7 @@ export const MOCK_NOTIFICATIONS: AppNotification[] = [
     recipientId: 'user-manager',
     type: 'overload',
     title: 'Sobrecarga crítica — Felipe Pretto',
-    body: 'Capacidade efetiva acima de 95% (considerando urgência). Nova atribuição bloqueada.',
+    body: 'Capacidade efetiva acima de 95% (considerando urgência). Novas atribuições exigem aceite do colaborador, com mensagem.',
     read: false,
     createdAt: '2026-06-30T09:38:00Z',
     metadata: { userId: 'user-felipe' },

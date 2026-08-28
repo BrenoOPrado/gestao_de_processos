@@ -44,6 +44,24 @@ export async function teamRoutes(app: FastifyInstance) {
     return processes.listDeletionConsentsForUser(request.params.userId);
   });
 
+  app.get<{ Params: { userId: string } }>('/users/:userId/overload-consents', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.listOverloadConsentsForUser(request.params.userId);
+  });
+
+  app.post<{
+    Params: { consentId: string };
+    Body: { decision: 'accepted' | 'declined'; message?: string };
+  }>('/overload-consents/:consentId/respond', async (request) => {
+    const actor = getActor(request);
+    return processes.respondOverloadConsent(
+      request.params.consentId,
+      actor.userId,
+      request.body.decision,
+      request.body.message ?? '',
+    );
+  });
+
   app.post<{
     Params: { consentId: string };
     Body: { userId?: string; decision: 'request_evaluation' | 'agree_disregard'; processId?: string };

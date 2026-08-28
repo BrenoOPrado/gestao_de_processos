@@ -35,7 +35,7 @@ export function formatAssigneeNames(ids: string[], teamById: Record<string, stri
   return ids.map((id) => teamById[id] ?? id).join(', ');
 }
 
-/** Filtra colaboradores por qualquer parte do nome ou do cargo. */
+/** Filtra membros da equipe por qualquer parte do nome ou do cargo. */
 export function filterTeamBySearch(team: User[], query: string): User[] {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return team;
@@ -47,13 +47,29 @@ export function filterTeamBySearch(team: User[], query: string): User[] {
   });
 }
 
+/** Você primeiro, depois gestores, depois colaboradores (nome). */
+export function sortAssignableMembers(team: User[], currentUserId?: string): User[] {
+  return [...team].sort((a, b) => {
+    if (currentUserId) {
+      if (a.id === currentUserId) return -1;
+      if (b.id === currentUserId) return 1;
+    }
+    if (a.role !== b.role) return a.role === 'manager' ? -1 : 1;
+    return a.name.localeCompare(b.name, 'pt-BR');
+  });
+}
+
+export function formatAssignableMemberName(member: User, currentUserId?: string): string {
+  return currentUserId && member.id === currentUserId ? `${member.name} (você)` : member.name;
+}
+
 /** Índice estável no avatar com base na posição original da equipe. */
 export function getTeamMemberColorIndex(team: User[], memberId: string): number {
   const index = team.findIndex((member) => member.id === memberId);
   return index >= 0 ? index : 0;
 }
 
-/** Colaboradores com pelo menos uma etapa atribuída no processo. */
+/** Pessoas com pelo menos uma etapa atribuída no processo. */
 export function getProcessCollaboratorIds(steps: Step[]): string[] {
   const ids = new Set<string>();
   steps.forEach((step) => {

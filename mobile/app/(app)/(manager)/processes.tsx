@@ -14,6 +14,8 @@ import { ProcessDistributionModal } from '@/components/process/ProcessDistributi
 import { ProcessFormModal } from '@/components/process/ProcessFormModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
 import { DeleteProcessModal } from '@/components/process/DeleteProcessModal';
+import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
+import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { colors, categoryColors } from '@/config/theme';
 import { managerProcessesStyles as styles } from '@/config/styles';
 import {
@@ -23,7 +25,8 @@ import {
   buildProcessFormFromExisting,
   restoreProcess,
 } from '@/services/processes.service';
-import { countUnassignedActiveSteps } from '@/domain/step-assignees';
+import { countUnassignedActiveSteps, isUserAssignedToStep } from '@/domain/step-assignees';
+import { computeStepDisplayLabels } from '@/domain/step-labels';
 import {
   isCompletedProcess,
   isReactiveTemplate,
@@ -230,6 +233,12 @@ export default function ProcessesScreen() {
   const [expandedProcessId, setExpandedProcessId] = useState<string | null>(null);
   const [dormantOpen, setDormantOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [completeStepId, setCompleteStepId] = useState<string | null>(null);
+
+  const completeStep = useMemo(
+    () => processes.flatMap((process) => process.steps).find((step) => step.id === completeStepId) ?? null,
+    [processes, completeStepId],
+  );
 
   const toggleExpanded = (processId: string) => {
     setExpandedProcessId((current) => (current === processId ? null : processId));
@@ -361,6 +370,9 @@ export default function ProcessesScreen() {
             process={process}
             expanded={expandedProcessId === process.id}
             showEstimates={showEstimates}
+            currentUserId={user?.id}
+            teamById={teamById}
+            onCompleteStep={setCompleteStepId}
             actionsAlwaysVisible={isEmployee}
             onToggleExpand={() => toggleExpanded(process.id)}
             onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
@@ -418,6 +430,8 @@ export default function ProcessesScreen() {
                 inHistory
                 expanded={expandedProcessId === process.id}
                 showEstimates={showEstimates}
+                currentUserId={user?.id}
+                teamById={teamById}
                 actionsAlwaysVisible={isEmployee}
                 onToggleExpand={() => toggleExpanded(process.id)}
                 onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
@@ -464,6 +478,20 @@ export default function ProcessesScreen() {
           onSaved={() => {
             syncProcesses();
             setSelectedProcessId(null);
+          }}
+        />
+      )}
+
+      {user && (
+        <CompleteStepModal
+          step={completeStep}
+          userId={user.id}
+          teamById={teamById}
+          visible={Boolean(completeStepId)}
+          onDismiss={() => setCompleteStepId(null)}
+          onCompleted={() => {
+            syncProcesses();
+            setCompleteStepId(null);
           }}
         />
       )}
@@ -534,6 +562,9 @@ interface ProcessListItemProps {
   inHistory?: boolean;
   showEstimates?: boolean;
   actionsAlwaysVisible?: boolean;
+  currentUserId?: string;
+  teamById?: Record<string, string>;
+  onCompleteStep?: (stepId: string) => void;
   onToggleExpand: () => void;
   onEdit?: () => void;
   onDistribute?: () => void;
@@ -547,6 +578,9 @@ function ProcessListItem({
   inHistory = false,
   showEstimates = false,
   actionsAlwaysVisible = false,
+  currentUserId,
+  teamById = {},
+  onCompleteStep,
   onToggleExpand,
   onEdit,
   onDistribute,
@@ -556,6 +590,10 @@ function ProcessListItem({
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
   const completedOn = formatCompletedOn(process.updatedAt);
+  const myStepIds = currentUserId
+    ? process.steps.filter((step) => isUserAssignedToStep(step, currentUserId)).map((step) => step.id)
+    : [];
+  const stepLabels = computeStepDisplayLabels(process.steps);
   const actionRow = (
     <View style={styles.expandedActions}>
       {onEdit ? (
@@ -683,6 +721,25 @@ function ProcessListItem({
               </Text>
             )}
           </View>
+
+          {myStepIds.length > 0 && !dormant ? (
+            <View style={styles.ownSteps}>
+              <Text style={styles.ownStepsLabel}>
+                {inHistory
+                  ? 'Suas etapas neste processo'
+                  : 'Suas etapas — toque para concluir as que já podem ser feitas'}
+              </Text>
+              <ProcessStepsTimeline
+                steps={process.steps}
+                labels={stepLabels}
+                teamById={teamById}
+                highlightStepIds={myStepIds}
+                readOnly={inHistory || !onCompleteStep}
+                showEstimates={showEstimates}
+                onCompleteStep={onCompleteStep}
+              />
+            </View>
+          ) : null}
 
           {hasActions ? actionRow : null}
         </View>

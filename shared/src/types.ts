@@ -32,6 +32,8 @@ export type ProcessDeletionMode = 'immediate' | 'evaluate' | 'disregard';
 
 export type DeletionConsentDecision = 'pending' | 'request_evaluation' | 'agree_disregard';
 
+export type OverloadConsentDecision = 'pending' | 'accepted' | 'declined';
+
 export type DeadlineRelativeUnit = 'days' | 'months';
 
 export type NotificationType =
@@ -44,7 +46,7 @@ export type NotificationType =
   | 'deletion'
   | 'feedback';
 
-export type CapacityStatus = 'available' | 'warning' | 'blocked';
+export type CapacityStatus = 'available' | 'warning' | 'overloaded';
 
 export interface UserPermissions {
   /** Pode cadastrar novos processos na organização. */
@@ -454,9 +456,31 @@ export interface ProcessDeletionConsent {
   createdAt: string;
 }
 
+export interface OverloadAssignmentConsent {
+  id: string;
+  organizationId: string;
+  processId: string;
+  stepId: string;
+  userId: string;
+  requestedBy: string;
+  projectedPercentage: number;
+  decision: OverloadConsentDecision;
+  message?: string;
+  createdAt: string;
+  respondedAt?: string;
+}
+
+export interface OverloadAssignmentConsentView extends OverloadAssignmentConsent {
+  processTitle: string;
+  stepTitle: string;
+}
+
 export const DELETION_RESTORE_DAYS = 7;
 export const MIN_TASKS_FOR_PROFILE = 10;
 export const OVERLOAD_WARNING_THRESHOLD = 75;
-export const OVERLOAD_BLOCK_THRESHOLD = 95;
+export const OVERLOAD_CONSENT_THRESHOLD = 95;
+/** @deprecated Use OVERLOAD_CONSENT_THRESHOLD */
+export const OVERLOAD_BLOCK_THRESHOLD = OVERLOAD_CONSENT_THRESHOLD;
+export const OVERLOAD_CONSENT_MIN_MESSAGE = 10;
 export const CONFLICT_DETECTION_WINDOW_MS = 60_000;
 export const WEEKLY_WORK_HOURS = 40;

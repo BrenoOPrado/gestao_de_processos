@@ -31,7 +31,7 @@ import {
   shouldWarnLongProcess,
   validateProcessForm,
 } from '@/domain/process-form';
-import { filterTeamBySearch, getTeamMemberColorIndex } from '@/domain/step-assignees';
+import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers, formatAssignableMemberName } from '@/domain/step-assignees';
 import { DATE_FORMAT_LABEL, DATE_PLACEHOLDER } from '@/domain/date-format';
 import { saveProcessForm, getProcessById } from '@/services/processes.service';
 import { useAsyncData } from '@/hooks/useApi';
@@ -89,10 +89,14 @@ export function ProcessFormModal({
   const showActivatorPicker = form.category === 'reactive' && !editingReactiveInstance;
 
   const employees = useMemo(() => team.filter((member) => member.role === 'employee'), [team]);
+  const assignableTeam = useMemo(
+    () => sortAssignableMembers(team, managerId),
+    [team, managerId],
+  );
 
   const filteredTeam = useMemo(
-    () => filterTeamBySearch(team, assigneeSearch),
-    [team, assigneeSearch],
+    () => filterTeamBySearch(assignableTeam, assigneeSearch),
+    [assignableTeam, assigneeSearch],
   );
 
   const filteredActivators = useMemo(
@@ -205,10 +209,10 @@ export function ProcessFormModal({
   const showRelativeOption = form.category === 'reactive' || form.category === 'preventive';
   const assigneeSummary =
     form.processAssigneeIds.length === 0
-      ? 'Nenhum colaborador'
+      ? 'Nenhuma pessoa'
       : form.processAssigneeIds.length === 1
-        ? team.find((m) => m.id === form.processAssigneeIds[0])?.name ?? '1 colaborador'
-        : `${form.processAssigneeIds.length} colaboradores`;
+        ? team.find((m) => m.id === form.processAssigneeIds[0])?.name ?? '1 pessoa'
+        : `${form.processAssigneeIds.length} pessoas`;
 
   return (
     <Portal>
@@ -484,14 +488,15 @@ export function ProcessFormModal({
             {showAssignees && (
               <View style={styles.assignPanel}>
                 <Text style={styles.sectionHint}>
-                  Opcional. Com 2 ou mais pessoas, cada etapa ficará dividida entre elas.
+                  Opcional. Colaboradores e gestores, inclusive você. Com 2 ou mais pessoas, cada
+                  etapa ficará dividida entre elas.
                 </Text>
                 <Text style={styles.assigneeSummary}>{assigneeSummary}</Text>
                 <TextInput
                   mode="outlined"
                   value={assigneeSearch}
                   onChangeText={setAssigneeSearch}
-                  placeholder="Buscar colaborador..."
+                  placeholder="Buscar na equipe..."
                   dense
                   left={<TextInput.Icon icon="magnify" />}
                   style={styles.searchInput}
@@ -510,7 +515,9 @@ export function ProcessFormModal({
                         size="sm"
                       />
                       <View style={styles.teamChipInfo}>
-                        <Text style={styles.teamChipName}>{member.name}</Text>
+                        <Text style={styles.teamChipName}>
+                          {formatAssignableMemberName(member, managerId)}
+                        </Text>
                         {member.jobTitle ? (
                           <Text style={styles.teamChipRole}>{member.jobTitle}</Text>
                         ) : null}
@@ -533,7 +540,8 @@ export function ProcessFormModal({
                 key={step.key}
                 step={step}
                 index={index}
-                team={team}
+                team={assignableTeam}
+                currentUserId={managerId}
                 canRemove={form.steps.length > 1}
                 expanded={expandedStepKey === step.key}
                 onToggleExpand={() =>
@@ -569,6 +577,7 @@ function StepEditor({
   step,
   index,
   team,
+  currentUserId,
   canRemove,
   expanded,
   onToggleExpand,
@@ -579,6 +588,7 @@ function StepEditor({
   step: ProcessFormStep;
   index: number;
   team: User[];
+  currentUserId?: string;
   canRemove: boolean;
   expanded: boolean;
   onToggleExpand: () => void;
@@ -590,8 +600,8 @@ function StepEditor({
     step.assigneeIds.length === 0
       ? 'Sem responsável'
       : step.assigneeIds.length === 1
-        ? team.find((m) => m.id === step.assigneeIds[0])?.name ?? '1 colaborador'
-        : `${step.assigneeIds.length} colaboradores`;
+        ? team.find((m) => m.id === step.assigneeIds[0])?.name ?? '1 pessoa'
+        : `${step.assigneeIds.length} pessoas`;
   const hasEstimate = step.hasTimeEstimate !== false;
 
   return (
@@ -675,7 +685,9 @@ function StepEditor({
                   colorIndex={getTeamMemberColorIndex(team, member.id)}
                   size="sm"
                 />
-                <Text style={styles.teamChipName}>{member.name}</Text>
+                <Text style={styles.teamChipName}>
+                  {formatAssignableMemberName(member, currentUserId)}
+                </Text>
                 <MaterialCommunityIcons
                   name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}
                   size={18}

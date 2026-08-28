@@ -9,7 +9,7 @@ import { activateReactiveModalStyles as styles } from '@/config/styles';
 import { User, REACTIVE_INSTANCE_MIN_DESCRIPTION, ProcessWithSteps } from '@/types';
 import { validateReactiveActivationInput } from '@/domain/process-form';
 import { DATE_FORMAT_LABEL } from '@/domain/date-format';
-import { filterTeamBySearch, getTeamMemberColorIndex } from '@/domain/step-assignees';
+import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers, formatAssignableMemberName } from '@/domain/step-assignees';
 import { activateReactiveProcess } from '@/services/processes.service';
 
 interface ActivateReactiveModalProps {
@@ -53,9 +53,13 @@ export function ActivateReactiveModal({
     setAssigneeIds(preset);
   }, [visible, template]);
 
+  const assignableTeam = useMemo(
+    () => sortAssignableMembers(team, userId),
+    [team, userId],
+  );
   const filteredTeam = useMemo(
-    () => filterTeamBySearch(team, searchQuery),
-    [team, searchQuery],
+    () => filterTeamBySearch(assignableTeam, searchQuery),
+    [assignableTeam, searchQuery],
   );
 
   const relativeDeadlineHint = useMemo(() => {
@@ -151,7 +155,7 @@ export function ActivateReactiveModal({
           <Pressable onPress={() => setShowAssignees((v) => !v)} style={styles.assignToggle}>
             <MaterialCommunityIcons name="account-multiple-outline" size={18} color={colors.indigo} />
             <Text style={styles.assignToggleText}>
-              Atribuir colaboradores {assigneeIds.length > 0 ? `(${assigneeIds.length})` : ''}
+              Atribuir responsáveis {assigneeIds.length > 0 ? `(${assigneeIds.length})` : ''}
             </Text>
             <MaterialCommunityIcons
               name={showAssignees ? 'chevron-up' : 'chevron-down'}
@@ -166,7 +170,7 @@ export function ActivateReactiveModal({
                 mode="outlined"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Buscar colaborador..."
+                placeholder="Buscar na equipe..."
                 dense
                 style={styles.search}
               />
@@ -183,7 +187,9 @@ export function ActivateReactiveModal({
                       colorIndex={getTeamMemberColorIndex(team, member.id)}
                       size="sm"
                     />
-                    <Text style={styles.chipName}>{member.name}</Text>
+                    <Text style={styles.chipName}>
+                      {formatAssignableMemberName(member, userId)}
+                    </Text>
                     <MaterialCommunityIcons
                       name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}
                       size={18}

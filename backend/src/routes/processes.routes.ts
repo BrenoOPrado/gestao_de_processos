@@ -105,6 +105,7 @@ export async function processesRoutes(app: FastifyInstance) {
         request.params.id,
         request.body?.assignees ?? {},
         user.organizationId,
+        user.id,
       );
     },
   );

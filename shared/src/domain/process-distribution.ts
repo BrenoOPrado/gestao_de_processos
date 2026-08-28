@@ -1,6 +1,10 @@
 import { Step, User } from '../types';
 import { getStepAssigneeIds, getStepHoursPerAssignee } from './step-assignees';
-import { calculateCapacityPercentage, calculateWeightedStepHours } from './workload-engine';
+import {
+  calculateCapacityPercentage,
+  calculateWeightedStepHours,
+} from './workload-engine';
+import { assignmentRequiresOverloadConsent } from './overload-consent';
 
 export type StepExecutionMode = 'sequential' | 'parallel';
 
@@ -18,6 +22,7 @@ export interface StepDistributionNode {
 
 export interface DistributionIssue {
   stepId: string;
+  userId?: string;
   type: 'overload';
   message: string;
 }
@@ -121,46 +126,61 @@ export function analyzeProcessSteps(steps: Step[]): StepDistributionNode[] {
 }
 
 /**
- * Valida apenas sobrecarga — o gestor define livremente quem faz cada etapa.
+ * Valida sobrecarga após a distribuição. Não bloqueia: o colaborador aceita ou recusa.
+ * Gestores assumem a carga extra sem pedido de aceite.
  */
 export function validateDistribution(
-  steps: Step[],
+  originalSteps: Step[],
   assigneesByStep: Record<string, string[] | undefined>,
   team: User[],
   processUrgency: number,
 ): DistributionValidation {
   const issues: DistributionIssue[] = [];
   const teamById = new Map(team.map((member) => [member.id, member]));
-  const projectedLoad = new Map<string, number>();
+  const userIds = new Set<string>();
 
-  steps.forEach((step) => {
-    if (step.status === 'completed') return;
+  originalSteps.forEach((step) => {
+    getStepAssigneeIds(step).forEach((id) => userIds.add(id));
+    (assigneesByStep[step.id] ?? []).forEach((id) => userIds.add(id));
+  });
 
-    const ids = assigneesByStep[step.id] ?? getStepAssigneeIds(step);
-    if (ids.length === 0) return;
-
-    const hoursEach = getStepHoursPerAssignee({ ...step, assigneeIds: ids });
-    const weightedEach = calculateWeightedStepHours(hoursEach, processUrgency);
-
-    ids.forEach((userId) => {
-      projectedLoad.set(userId, (projectedLoad.get(userId) ?? 0) + weightedEach);
+  userIds.forEach((userId) => {
+    const member = teamById.get(userId);
+    if (!member) return;
+    if (member.role === 'manager') return;
+    const previousHours = contributionForUser(originalSteps, undefined, userId, processUrgency);
+    const nextHours = contributionForUser(originalSteps, assigneesByStep, userId, processUrgency);
+    const projected = member.currentLoadHours - previousHours + nextHours;
+    const pct = calculateCapacityPercentage(projected, member.maxCapacityHours);
+    if (!assignmentRequiresOverloadConsent(pct)) return;
+    issues.push({
+      stepId: userId,
+      userId,
+      type: 'overload',
+      message: `${member.name} ficaria com ${pct}% de capacidade. A atribuição só vale se a pessoa aceitar ou recusar, com uma mensagem.`,
     });
   });
 
-  projectedLoad.forEach((load, userId) => {
-    const member = teamById.get(userId);
-    if (!member) return;
-    const pct = calculateCapacityPercentage(load, member.maxCapacityHours);
-    if (pct >= 95) {
-      issues.push({
-        stepId: userId,
-        type: 'overload',
-        message: `${member.name} ficaria com ${pct}% de capacidade após a distribuição.`,
-      });
-    }
-  });
-
   return { valid: issues.length === 0, issues };
+}
+
+function contributionForUser(
+  steps: Step[],
+  assigneesByStep: Record<string, string[] | undefined> | undefined,
+  userId: string,
+  processUrgency: number,
+): number {
+  return Number(
+    steps
+      .filter((step) => step.status !== 'completed' && step.status !== 'completed_with_caveat')
+      .reduce((total, step) => {
+        const ids = assigneesByStep ? (assigneesByStep[step.id] ?? []) : getStepAssigneeIds(step);
+        if (!ids.includes(userId)) return total;
+        const hoursEach = getStepHoursPerAssignee({ ...step, assigneeIds: ids });
+        return total + calculateWeightedStepHours(hoursEach, processUrgency);
+      }, 0)
+      .toFixed(2),
+  );
 }
 
 export function getProcessAssigneeSummary(
@@ -175,8 +195,8 @@ export function getProcessAssigneeSummary(
   });
 
   if (unique.size === 0) return 'Não atribuído';
-  if (unique.size === 1) return teamById[[...unique][0]!] ?? '1 colaborador';
-  return `${unique.size} colaboradores`;
+  if (unique.size === 1) return teamById[[...unique][0]!] ?? '1 pessoa';
+  return `${unique.size} pessoas`;
 }
 
 export function applyAssigneesToStep(step: Step, assigneeIds: string[]): Step {

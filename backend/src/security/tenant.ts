@@ -24,6 +24,12 @@ export function employeesInOrganization(organizationId: string) {
     .map(db.toPublicUser);
 }
 
+export function membersInOrganization(organizationId: string) {
+  return db.listUsers()
+    .filter((user) => user.organizationId === organizationId)
+    .map(db.toPublicUser);
+}
+
 export function firstManagerIdInOrganization(organizationId: string): string | undefined {
   return db.listUsers().find(
     (user) => user.organizationId === organizationId && user.role === 'manager',
@@ -40,6 +46,6 @@ export function assertAssigneesInOrganization(assigneeIds: string[], organizatio
   const allowed = userIdsInOrganization(organizationId);
   const foreign = assigneeIds.filter((id) => !allowed.has(id));
   if (foreign.length > 0) {
-    throw badRequest('Só é possível atribuir colaboradores da mesma organização.');
+    throw badRequest('Só é possível atribuir pessoas da mesma organização.');
   }
 }

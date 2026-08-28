@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
-import { colors, getCapacityColor, spacing } from '@/config/theme';
+import { EfficiencyCharts } from '@/components/dashboard/EfficiencyCharts';
+import { colors, getCapacityColor } from '@/config/theme';
 import { managerDashboardStyles as styles } from '@/config/styles';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import { listDemoTeam } from '@/services/processes.service';
@@ -16,8 +17,9 @@ export default function DashboardScreen() {
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const employees = team.filter((member) => member.role === 'employee');
 
-  const capacities = team.map((member) =>
+  const capacities = employees.map((member) =>
     calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours),
   );
   const avgCap = capacities.length
@@ -30,7 +32,7 @@ export default function DashboardScreen() {
     { label: 'Carga Média', value: `${avgCap}%`, color: getCapacityColor(avgCap), icon: 'pulse' as const },
     { label: 'Sobrecarregados', value: String(overloaded), color: colors.red, icon: 'alert-outline' as const },
     { label: 'Em Alerta', value: String(warning), color: colors.gold, icon: 'lock-outline' as const },
-    { label: 'Colaboradores', value: String(team.length), color: colors.indigo, icon: 'account-group-outline' as const },
+    { label: 'Colaboradores', value: String(employees.length), color: colors.indigo, icon: 'account-group-outline' as const },
   ];
 
   return (
@@ -79,6 +81,8 @@ export default function DashboardScreen() {
           );
         })}
       </View>
+
+      <EfficiencyCharts />
     </ScrollView>
   );
 }

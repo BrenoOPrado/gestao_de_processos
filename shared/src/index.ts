@@ -12,3 +12,4 @@ export * from './domain/process-form';
 export * from './domain/feedback-engine';
 export * from './domain/permissions';
 export * from './domain/efficiency-display';
+export * from './domain/overload-consent';

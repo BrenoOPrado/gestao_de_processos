@@ -2,11 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { BarChart, LineChart } from 'react-native-chart-kit';
 import { Card } from '@/components/ui/Card';
-import { CategoryTag } from '@/components/ui/CategoryTag';
 import { colors, categoryColors, hexToRgba } from '@/config/theme';
-import { managerAnalyticsStyles as styles } from '@/config/styles';
+import { managerDashboardStyles as styles } from '@/config/styles';
 import { monthShort } from '@/domain/date-format';
-import { listMonthlyEfficiency, listProcessesWithProgress } from '@/services/processes.service';
+import { listMonthlyEfficiency } from '@/services/processes.service';
 import { useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 
@@ -20,7 +19,7 @@ const CATEGORY_OPTIONS: { key: CategoryKey; label: string; color: string }[] = [
 ];
 
 function monthChipLabel(month: string): string {
-  const [year, m] = month.split('-');
+  const [year] = month.split('-');
   return `${monthShort(month)}/${year.slice(2)}`;
 }
 
@@ -46,20 +45,25 @@ function chartCanvasWidth(slotCount: number, slotWidth: number): number {
   return Y_AXIS_GUTTER + Math.max(slotCount, 1) * slotWidth;
 }
 
-function formatProcessDate(iso?: string): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const year = date.getUTCFullYear();
-  return `${day}/${month}/${year}`;
+function buildChartConfig(accent: string) {
+  return {
+    backgroundGradientFrom: colors.white,
+    backgroundGradientTo: colors.white,
+    decimalPlaces: 0,
+    color: (opacity = 1) => hexToRgba(accent, opacity),
+    labelColor: (opacity = 1) => hexToRgba(colors.darkGray, opacity),
+    propsForBackgroundLines: { stroke: `${colors.midGray}80` },
+    propsForLabels: { fontSize: 10 },
+    barPercentage: 0.6,
+    fillShadowGradient: accent,
+    fillShadowGradientOpacity: 0.6,
+    paddingRight: Y_AXIS_GUTTER,
+  };
 }
 
-export default function AnalyticsScreen() {
+export function EfficiencyCharts() {
   const version = useProcessesStore((state) => state.version);
   const { data: monthly = [] } = useAsyncData(() => listMonthlyEfficiency(), [version]);
-  const { data: allProcesses = [] } = useAsyncData(() => listProcessesWithProgress(), [version]);
 
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -75,14 +79,6 @@ export default function AnalyticsScreen() {
         ([id, name]) => ({ id, name }),
       ),
     [monthly],
-  );
-
-  const completed = useMemo(
-    () =>
-      allProcesses
-        .filter((process) => process.status === 'completed' && !process.isReactiveTemplate)
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [allProcesses],
   );
 
   const effectiveMonth = selectedMonth ?? months[months.length - 1];
@@ -106,16 +102,10 @@ export default function AnalyticsScreen() {
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View>
-        <Text style={styles.title}>Análises</Text>
-        <Text style={styles.subtitle}>Histórico e evolução de eficiência da equipe</Text>
-      </View>
-
-      {/* ─── Eficiência da equipe (por mês) ─────────────────────────────── */}
-      <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>Eficiência da equipe</Text>
-        <Text style={styles.sectionHint}>Nota geral por colaborador no mês selecionado</Text>
+    <View style={styles.chartsBlock}>
+      <Card style={styles.chartCard}>
+        <Text style={styles.chartTitle}>Eficiência da equipe</Text>
+        <Text style={styles.chartHint}>Nota geral por colaborador no mês selecionado</Text>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
           {months.map((month) => {
@@ -186,14 +176,13 @@ export default function AnalyticsScreen() {
             </View>
           </ScrollView>
         ) : (
-          <Text style={styles.emptyText}>Sem dados para este mês.</Text>
+          <Text style={styles.chartEmpty}>Sem dados para este mês.</Text>
         )}
       </Card>
 
-      {/* ─── Evolução do colaborador ────────────────────────────────────── */}
-      <Card style={styles.card}>
-        <Text style={styles.sectionTitle}>Evolução do colaborador</Text>
-        <Text style={styles.sectionHint}>Eficiência mês a mês para acompanhar o progresso</Text>
+      <Card style={styles.chartCard}>
+        <Text style={styles.chartTitle}>Evolução do colaborador</Text>
+        <Text style={styles.chartHint}>Eficiência mês a mês para acompanhar o progresso</Text>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
           {collaborators.map((collaborator) => {
@@ -224,9 +213,7 @@ export default function AnalyticsScreen() {
                   selected && { backgroundColor: option.color, borderColor: option.color },
                 ]}
               >
-                <Text
-                  style={[styles.categoryChipText, selected && styles.categoryChipTextActive]}
-                >
+                <Text style={[styles.categoryChipText, selected && styles.categoryChipTextActive]}>
                   {option.label}
                 </Text>
               </Pressable>
@@ -264,52 +251,9 @@ export default function AnalyticsScreen() {
             />
           </ScrollView>
         ) : (
-          <Text style={styles.emptyText}>Sem dados para este colaborador.</Text>
+          <Text style={styles.chartEmpty}>Sem dados para este colaborador.</Text>
         )}
       </Card>
-
-      {/* ─── Processos finalizados (histórico) ──────────────────────────── */}
-      <View style={styles.group}>
-        <Text style={styles.sectionTitle}>Processos finalizados</Text>
-        <Text style={styles.sectionHint}>{completed.length} processo(s) no histórico</Text>
-        {completed.length === 0 ? (
-          <Card>
-            <Text style={styles.emptyText}>Nenhum processo finalizado ainda.</Text>
-          </Card>
-        ) : (
-          completed.map((process) => (
-            <Card key={process.id} style={styles.historyCard}>
-              <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>{process.title}</Text>
-                <CategoryTag category={process.category} />
-              </View>
-              <View style={styles.historyMeta}>
-                <Text style={styles.historyMetaText}>
-                  {process.steps.length} etapas
-                  {formatProcessDate(process.updatedAt) ? ` · ${formatProcessDate(process.updatedAt)}` : ''}
-                </Text>
-                <Text style={styles.historyBadge}>Finalizado</Text>
-              </View>
-            </Card>
-          ))
-        )}
-      </View>
-    </ScrollView>
+    </View>
   );
-}
-
-function buildChartConfig(accent: string) {
-  return {
-    backgroundGradientFrom: colors.white,
-    backgroundGradientTo: colors.white,
-    decimalPlaces: 0,
-    color: (opacity = 1) => hexToRgba(accent, opacity),
-    labelColor: (opacity = 1) => hexToRgba(colors.darkGray, opacity),
-    propsForBackgroundLines: { stroke: `${colors.midGray}80` },
-    propsForLabels: { fontSize: 10 },
-    barPercentage: 0.6,
-    fillShadowGradient: accent,
-    fillShadowGradientOpacity: 0.6,
-    paddingRight: Y_AXIS_GUTTER,
-  };
 }
