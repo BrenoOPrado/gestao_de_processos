@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { User, AppNotification } from '@/types';
+import { User, AppNotification, Organization } from '@/types';
 import { AuthSession, getDemoSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
 import { isFirebaseConfigured } from '@/config/firebase';
 import { api } from '@/services/api';
@@ -35,9 +35,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
     try {
-      const { user } = await api.auth.me();
+      const { user, organization } = await api.auth.me();
       set({
-        session: { firebaseUser: { uid: user.id } as never, profile: user },
+        session: { firebaseUser: { uid: user.id } as never, profile: user, organization },
         isDemoMode: !isFirebaseConfigured,
         isReady: true,
       });
@@ -107,8 +107,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const current = get().session;
     if (!current) return;
     try {
-      const { user } = await api.auth.me();
-      set({ session: { ...current, profile: user } });
+      const { user, organization } = await api.auth.me();
+      set({ session: { ...current, profile: user, organization } });
     } catch {
       // silencioso: não deve bloquear a navegação
     }
@@ -183,6 +183,10 @@ export const useAppStore = create<AppState>((set) => ({
 
 export function useCurrentUser(): User | null {
   return useAuthStore((state) => state.session?.profile ?? null);
+}
+
+export function useCurrentOrganization(): Organization | null {
+  return useAuthStore((state) => state.session?.organization ?? null);
 }
 
 export { useProcessDistributionStore } from './process-distribution.store';

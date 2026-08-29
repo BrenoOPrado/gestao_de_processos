@@ -29,6 +29,7 @@ import {
 import { applyDistribution } from '@/services/processes.service';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
 import { useCurrentUser } from '@/stores';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 
 interface ProcessDistributionModalProps {
   process: ProcessWithSteps;
@@ -48,6 +49,7 @@ export function ProcessDistributionModal({
   onSaved,
 }: ProcessDistributionModalProps) {
   const currentUser = useCurrentUser();
+  const effort = useEffortUnit();
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
   const [viewMemberId, setViewMemberId] = useState<string | null>(null);
@@ -178,7 +180,7 @@ export function ProcessDistributionModal({
                       <Text style={styles.teamChipName} numberOfLines={1}>
                         {member.name.split(' ')[0]}
                       </Text>
-                      <Text style={styles.teamChipLoad}>{member.currentLoadHours}h</Text>
+                      <Text style={styles.teamChipLoad}>{effort.format(member.currentLoadHours)}</Text>
                     </Pressable>
                   );
                 })}
@@ -283,6 +285,7 @@ function StepAssigneeRow({
   const [expanded, setExpanded] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const effort = useEffortUnit();
   const isCompleted = node.step.status === 'completed';
   const isUnassigned = !isCompleted && selectedIds.length === 0;
 
@@ -348,7 +351,7 @@ function StepAssigneeRow({
             />
           </View>
           <Text style={styles.stepMeta}>
-            {hasStepTimeEstimate(node.step) ? `${node.step.estimatedHours}h` : 'Sem estimativa'} ·{' '}
+            {hasStepTimeEstimate(node.step) ? effort.format(node.step.estimatedHours) : 'Sem estimativa'} ·{' '}
             {isCompleted ? 'concluída' : formatStepExecutionMode(node.mode)}
             {dependencyHint ? ` · ${dependencyHint}` : ''}
             {node.step.description ? ' · toque para ver como realizar' : ''}
@@ -406,8 +409,8 @@ function StepAssigneeRow({
 
           {selectedIds.length > 1 && hasStepTimeEstimate(node.step) && (
             <Text style={styles.sharedHint}>
-              {node.step.estimatedHours}h divididas entre {selectedIds.length} pessoas (
-              {(node.step.estimatedHours / selectedIds.length).toFixed(1)}h cada)
+              {effort.format(node.step.estimatedHours)} divididos entre {selectedIds.length} pessoas (
+              {effort.format(node.step.estimatedHours / selectedIds.length)} cada)
             </Text>
           )}
 
@@ -458,7 +461,9 @@ function StepAssigneeRow({
                         {member.jobTitle ? (
                           <Text style={styles.teamOptionRole}>{member.jobTitle}</Text>
                         ) : null}
-                        <Text style={styles.teamOptionLoad}>{member.currentLoadHours}h efetivas</Text>
+                        <Text style={styles.teamOptionLoad}>
+                          {effort.format(member.currentLoadHours)} efetivos
+                        </Text>
                       </View>
                       <MaterialCommunityIcons name="eye-outline" size={16} color={colors.muted} />
                     </Pressable>

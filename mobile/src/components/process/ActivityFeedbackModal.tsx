@@ -137,7 +137,7 @@ export function ActivityFeedbackModal({
           <Text style={styles.section}>Atribuição de causa por etapa</Text>
           <Text style={styles.hint}>
             Marque etapas que impactaram positiva ou negativamente. Neutras recebem a nota geral.
-            O tempo real vs estimado também ajusta a nota derivada.
+            O valor realizado vs estimado também ajusta a nota derivada.
           </Text>
 
           {process.steps.map((step) => {
@@ -190,7 +190,7 @@ export function ActivityFeedbackModal({
                     )}
                     {derived ? (
                       <Text style={styles.derived}>
-                        Nota derivada: {derived.score} · tempo {derived.timeFactor >= 0 ? '+' : ''}
+                        Nota derivada: {derived.score} · ajuste {derived.timeFactor >= 0 ? '+' : ''}
                         {derived.timeFactor}
                       </Text>
                     ) : null}

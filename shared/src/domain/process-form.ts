@@ -138,7 +138,7 @@ export function validateProcessForm(values: ProcessFormValues): string[] {
     if (step.hasTimeEstimate === false) return;
     const hours = parseEstimatedHours(step.estimatedHours);
     if (!step.estimatedHours.trim() || Number.isNaN(hours) || hours <= 0) {
-      errors.push(`${label}: informe horas estimadas válidas (maior que 0) ou marque que não há estimativa.`);
+      errors.push(`${label}: informe uma estimativa válida (maior que 0) ou marque que não há estimativa.`);
     }
   });
 

@@ -143,10 +143,11 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 
 #### Organização e usuários
 
-- **Organization** — empresa/tenant. Várias organizações usam o mesmo app e a mesma API, sem ver dados umas das outras.
-- **User** — `manager` ou `employee`; possui `organizationId`, `maxCapacityHours` (padrão: 40h/semana) e `currentLoadHours` calculada. O e-mail é único no sistema (uma pessoa, uma organização). Colaboradores têm `permissions` (`createProcesses`, `editOwnProcesses`, `deleteOwnProcesses`), todas **desligadas** por padrão; o gestor liga ou desliga em **Equipe**. Gestores ignoram essas flags e têm acesso completo.
+- **Organization** — empresa/tenant. Várias organizações usam o mesmo app e a mesma API, sem ver dados umas das outras. Campos: `createdBy` (gestor fundador) e `effortUnitLabel` (texto ao lado dos números de esforço, padrão `h`).
+- **User** — `manager` ou `employee`; possui `organizationId`, `maxCapacityHours` (padrão: 40 unidades/semana) e `currentLoadHours` calculada. O e-mail é único no sistema (uma pessoa, uma organização). Colaboradores têm `permissions` (`createProcesses`, `editOwnProcesses`, `deleteOwnProcesses`), todas **desligadas** por padrão; o gestor liga ou desliga em **Equipe**. Gestores ignoram essas flags e têm acesso completo.
 - Papéis definem rotas e permissões na UI
 - **Cadastro:** o primeiro gestor cria a organização. Colaboradores e outros gestores entram só por **convite** (e-mail + link).
+- **Unidade de esforço:** as etapas usam **números** (`estimatedHours` / `actualHours` no modelo). O gestor que criou a organização define, em **Perfil**, o texto que aparece ao lado (`h`, `min`, `cliques`, `atendimentos`, etc.). Só ele pode editar.
 - **Convite:** token aleatório (32 bytes), guardado só como **SHA-256**; vale **12 horas**; **uso único**. Se expirar, for usado ou vazar, o gestor envia outro (o anterior é revogado).
 
 #### Processo (`Process`)
@@ -176,9 +177,9 @@ Unidade executável dentro de um processo:
 
 | Campo            | Descrição |
 |------------------|-----------|
-| `estimatedHours` | Tempo estimado — **peso da etapa** no feedback |
+| `estimatedHours` | Estimativa numérica — **peso da etapa** no feedback |
 | `hasTimeEstimate`| `false` = sem estimativa (não entra em urgência, carga nem avaliação). Padrão: `true` |
-| `actualHours`    | Tempo real informado na conclusão |
+| `actualHours`    | Quantidade realizada informada na conclusão |
 | `dependsOn`      | IDs das etapas predecessoras (grafo DAG) |
 | `assigneeId` / `assigneeIds` | Um ou mais responsáveis |
 | `status`         | Ver seção 6.3 |
@@ -247,7 +248,7 @@ A eficiência do colaborador é **sempre segmentada por categoria**.
 - Uma etapa só pode ser concluída se **todas as dependências** (`dependsOn`) estiverem em `completed`
 - Etapas em `completed_with_caveat` **bloqueiam** nova conclusão até validação do gestor
 - Só quem está **atribuído** à etapa pode concluí-la — colaborador ou gestor
-- Na conclusão, informa **horas reais** (`actualHours`)
+- Na conclusão, informa a **quantidade realizada** (`actualHours`), na unidade da organização
 
 ### 6.5 Numeração visual das etapas
 
@@ -269,7 +270,7 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 
 - Uma etapa pode ter vários `assigneeIds`
 - Responsáveis podem ser **colaboradores ou gestores** da mesma organização (o gestor pode atribuir a si mesmo ou a outro gestor)
-- Horas por pessoa = `estimatedHours / quantidade de responsáveis`
+- Esforço por pessoa = `estimatedHours / quantidade de responsáveis`
 - Todos os responsáveis recebem a **mesma nota derivada** quando o feedback é aplicado
 
 ### 6.7 Carga de trabalho e capacidade
@@ -295,13 +296,13 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 - `horas_disponíveis` assume 40h/semana entre hoje e o prazo
 - Sem prazo definido → urgência = 0
 - Processos dormantes, cancelados ou concluídos → fora da carga
-- Etapas com `hasTimeEstimate: false` **não entram** nas horas restantes, na carga do colaborador nem no peso da etapa. O restante do processo permanece inalterado.
-- O **tempo estimado** (`estimatedHours` da etapa e total do processo) é visível **somente ao gestor**. O colaborador vê prazo, urgência, responsáveis e o tempo real que ele mesmo informa na conclusão. Os endpoints da visão do colaborador omitem as estimativas.
+- Etapas com `hasTimeEstimate: false` **não entram** no esforço restante, na carga nem no peso da etapa. O restante do processo permanece inalterado.
+- A **estimativa** (`estimatedHours` da etapa e total do processo) é visível **somente ao gestor**. O colaborador vê prazo, urgência, responsáveis e o valor que ele mesmo informa na conclusão. Os endpoints da visão do colaborador omitem as estimativas. O texto ao lado do número (`effortUnitLabel`) é o mesmo para todos.
 
 **Carga efetiva do colaborador:**
 
-- Soma das horas das etapas ativas atribuídas, **ponderadas pela urgência** do processo
-- Etapas compartilhadas dividem horas entre responsáveis
+- Soma do esforço das etapas ativas atribuídas, **ponderado pela urgência** do processo
+- Etapas compartilhadas dividem o número entre responsáveis
 
 **Validação de distribuição:**
 
@@ -639,10 +640,10 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 
 | Componente                  | Uso |
 |-----------------------------|-----|
-| `ProcessFormModal`          | Criar/editar processo e etapas (checkbox “Não tenho estimativa de tempo”) |
+| `ProcessFormModal`          | Criar/editar processo e etapas (checkbox “Não tenho estimativa”) |
 | `ProcessDistributionModal`  | Atribuir responsáveis com análise de carga |
 | `ProcessStepsTimeline`      | Timeline com numeração e status (`showEstimates` só para o gestor) |
-| `CompleteStepModal`         | Conclusão com horas reais e impedimento (sem revelar a estimativa) |
+| `CompleteStepModal`         | Conclusão com quantidade realizada e impedimento (sem revelar a estimativa) |
 | `ActivityFeedbackModal`     | Avaliação: nota 0–10 em botões + atribuição de causa |
 | `ActivateReactiveModal`     | Ativação de modelo reativo |
 | `DeleteProcessModal`        | Exclusão: imediata, avaliar etapas feitas ou desconsiderar |
@@ -689,6 +690,8 @@ O histórico de processos concluídos fica na lista **Processos**, não no Dashb
 
 Tela `app/(app)/(manager)/profile.tsx` (reexportada pelo colaborador). O botão **Gerar PDF Portátil** chama `profile-export.service.ts`. Conteúdo do documento: símbolo Ascendra, nome, cargo, período em atividade, quatro faixas de eficiência (texto e cor, sem percentual), contagem de processos por tipo e evolução mensal.
 
+O gestor que criou a organização edita em **Perfil** o texto da unidade de esforço (`effortUnitLabel`). Os demais veem o valor atual, sem editar.
+
 A seção **Histórico** agrupa os processos avaliados em Ativa, Reativa e Preventiva (retrátil). Cada item exibe o nome do processo, `etapas em que atuou / total de etapas`, a nota derivada e o motivo do feedback.
 
 ---
@@ -703,13 +706,15 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| POST | `/auth/login` | Login por e-mail/senha → `{ user, token }` (público) |
-| POST | `/auth/demo` | Sessão demo por papel → `{ user, token }` (público) |
+| POST | `/auth/login` | Login por e-mail/senha → `{ user, token, organization }` (público) |
+| POST | `/auth/demo` | Sessão demo por papel → `{ user, token, organization }` (público) |
 | POST | `/auth/register/organization` | Cria organização + primeiro gestor (público) |
 | GET  | `/invites/:id/preview` | Prévia do convite (`?token=`) (público) |
 | POST | `/auth/register/invite` | Aceita convite e cria a conta (público) |
-| GET  | `/auth/me` | Perfil da sessão atual |
+| GET  | `/auth/me` | Perfil e organização da sessão atual |
 | GET  | `/auth/users/:id` | Perfil público (próprio ou gestor da mesma org) |
+| GET  | `/organization` | Organização da sessão (unidade de esforço) |
+| PATCH | `/organization` | Gestor fundador altera `effortUnitLabel` |
 | GET  | `/organizations/invites` | Lista convites da organização (gestor) |
 | POST | `/organizations/invites` | Envia convite por e-mail (12 h, uso único); devolve `acceptUrl` uma vez |
 | POST | `/organizations/invites/:id/resend` | Revoga o anterior, emite outro link e reenvia o e-mail |
@@ -728,7 +733,7 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | POST | `/processes/:id/delete` | Exclui (immediate / evaluate / disregard); colaborador só os que criou, se liberado |
 | POST | `/processes/:id/restore` | Restaura dentro de 7 dias |
 | GET  | `/steps/:stepId/previous` | Etapas anteriores (para reportar impedimento) |
-| POST | `/steps/:stepId/complete` | Conclui etapa (horas reais + impedimento opcional) |
+| POST | `/steps/:stepId/complete` | Conclui etapa (quantidade realizada + impedimento opcional) |
 
 ### Equipe, carga e colaborador
 | Método | Rota | Descrição |

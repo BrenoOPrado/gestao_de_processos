@@ -12,7 +12,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { getFirebaseAuth, getFirestoreDb, COLLECTIONS, isFirebaseConfigured } from '@/config/firebase';
-import { User, UserRole, WEEKLY_WORK_HOURS } from '@/types';
+import { User, UserRole, WEEKLY_WORK_HOURS, Organization } from '@/types';
 import { api } from '@/services/api';
 import { persistAuthToken } from '@/services/session-token';
 
@@ -44,29 +44,30 @@ export interface RegisterInput {
 export interface AuthSession {
   firebaseUser: FirebaseUser;
   profile: User;
+  organization?: Organization;
 }
 
 /** Constrói uma sessão a partir de um perfil retornado pela API (modo demo/local). */
-function sessionFromProfile(profile: User): AuthSession {
-  return { firebaseUser: { uid: profile.id } as FirebaseUser, profile };
+function sessionFromProfile(profile: User, organization?: Organization): AuthSession {
+  return { firebaseUser: { uid: profile.id } as FirebaseUser, profile, organization };
 }
 
 export async function createOrganizationAccount(input: CreateOrganizationInput): Promise<AuthSession> {
   if (isFirebaseConfigured) {
     throw new Error('Cadastro de organização no Firebase ainda não está disponível.');
   }
-  const { user, token } = await api.auth.createOrganization(input);
+  const { user, token, organization } = await api.auth.createOrganization(input);
   await persistAuthToken(token);
-  return sessionFromProfile(user);
+  return sessionFromProfile(user, organization);
 }
 
 export async function acceptInvite(input: AcceptInviteInput): Promise<AuthSession> {
   if (isFirebaseConfigured) {
     throw new Error('Aceite de convite no Firebase ainda não está disponível.');
   }
-  const { user, token } = await api.auth.acceptInvite(input);
+  const { user, token, organization } = await api.auth.acceptInvite(input);
   await persistAuthToken(token);
-  return sessionFromProfile(user);
+  return sessionFromProfile(user, organization);
 }
 
 export async function registerUser(input: RegisterInput): Promise<AuthSession> {
@@ -102,9 +103,9 @@ export async function registerUser(input: RegisterInput): Promise<AuthSession> {
 
 export async function loginUser(email: string, password: string): Promise<AuthSession> {
   if (!isFirebaseConfigured) {
-    const { user, token } = await api.auth.login(email, password);
+    const { user, token, organization } = await api.auth.login(email, password);
     await persistAuthToken(token);
-    return sessionFromProfile(user);
+    return sessionFromProfile(user, organization);
   }
 
   const auth = getFirebaseAuth();
@@ -157,7 +158,7 @@ export function subscribeToAuth(callback: (session: AuthSession | null) => void)
 }
 
 export async function getDemoSession(role: UserRole = 'manager'): Promise<AuthSession> {
-  const { user, token } = await api.auth.demo(role === 'manager' ? 'manager' : 'employee');
+  const { user, token, organization } = await api.auth.demo(role === 'manager' ? 'manager' : 'employee');
   await persistAuthToken(token);
-  return sessionFromProfile(user);
+  return sessionFromProfile(user, organization);
 }

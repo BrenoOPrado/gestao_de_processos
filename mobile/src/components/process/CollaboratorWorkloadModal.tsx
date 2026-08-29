@@ -16,6 +16,7 @@ import {
 } from '@/services/processes.service';
 import { useProcessDistributionStore } from '@/stores/process-distribution.store';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 
 interface CollaboratorWorkloadModalProps {
   userId: string | null;
@@ -30,6 +31,7 @@ export function CollaboratorWorkloadModal({
   visible,
   onDismiss,
 }: CollaboratorWorkloadModalProps) {
+  const effort = useEffortUnit();
   const requestOpenProcess = useProcessDistributionStore((state) => state.requestOpenProcess);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [userId]);
 
@@ -84,7 +86,7 @@ export function CollaboratorWorkloadModal({
 
         <CapacityBar percentage={capacityPct} />
         <Text style={styles.loadSummary}>
-          {member.currentLoadHours}h efetivas / {member.maxCapacityHours}h semanais ·{' '}
+          {effort.format(member.currentLoadHours)} efetivos / {effort.weeklyCapacity(member.maxCapacityHours)} semanais ·{' '}
           {workloadByProcess.length} processo{workloadByProcess.length === 1 ? '' : 's'}
         </Text>
 
@@ -110,7 +112,7 @@ export function CollaboratorWorkloadModal({
                   </View>
                   <View style={styles.processMetaRow}>
                     <Text style={styles.processHours}>
-                      {process.totalWeightedHours}h efetivas
+                      {effort.format(process.totalWeightedHours)} efetivos
                     </Text>
                     <Text style={styles.processMeta}>
                       Urgência {Math.round(process.urgency)}%
@@ -125,11 +127,11 @@ export function CollaboratorWorkloadModal({
                         {step.title}
                       </Text>
                       <Text style={styles.stepMeta}>
-                        {step.hoursShare}h sua parte
+                        {effort.format(step.hoursShare)} sua parte
                         {step.assigneeCount > 1
                           ? ` · ${step.assigneeCount} colaboradores`
                           : ''}{' '}
-                        · {step.weightedHours}h efetivas
+                        · {effort.format(step.weightedHours)} efetivos
                       </Text>
                     </View>
                     <Text style={styles.stepStatus}>{formatStepStatus(step.status)}</Text>

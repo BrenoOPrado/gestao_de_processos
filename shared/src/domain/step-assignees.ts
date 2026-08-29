@@ -1,4 +1,5 @@
 import { Step, User } from '../types';
+import { formatEffortValue } from './effort-unit';
 
 /** Retorna todos os responsáveis da etapa (suporta múltiplos). */
 export function getStepAssigneeIds(step: Step): string[] {
@@ -12,12 +13,12 @@ export function isUserAssignedToStep(step: Step, userId: string): boolean {
   return getStepAssigneeIds(step).includes(userId);
 }
 
-/** Indica se a etapa tem horas estimadas (ausente = sim, para dados antigos). */
+/** Indica se a etapa tem estimativa numérica (ausente = sim, para dados antigos). */
 export function hasStepTimeEstimate(step: { hasTimeEstimate?: boolean }): boolean {
   return step.hasTimeEstimate !== false;
 }
 
-/** Horas atribuídas a cada colaborador quando há divisão na mesma etapa. */
+/** Esforço atribuído a cada pessoa quando há divisão na mesma etapa. */
 export function getStepHoursPerAssignee(step: Step): number {
   if (!hasStepTimeEstimate(step) || step.estimatedHours <= 0) return 0;
   const count = getStepAssigneeIds(step).length;
@@ -25,9 +26,9 @@ export function getStepHoursPerAssignee(step: Step): number {
   return Number((step.estimatedHours / count).toFixed(2));
 }
 
-export function formatStepHoursLabel(step: Step): string {
-  if (!hasStepTimeEstimate(step)) return 'Sem estimativa de tempo';
-  return `${step.estimatedHours}h estimadas`;
+export function formatStepHoursLabel(step: Step, unitLabel?: string | null): string {
+  if (!hasStepTimeEstimate(step)) return 'Sem estimativa';
+  return `${formatEffortValue(step.estimatedHours, unitLabel)} estimados`;
 }
 
 export function formatAssigneeNames(ids: string[], teamById: Record<string, string>): string {

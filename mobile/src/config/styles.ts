@@ -1515,6 +1515,12 @@ export const profileScreenStyles = StyleSheet.create({
     alignItems: 'center',
   },
   securityText: { flex: 1, fontSize: 10, color: colors.green, lineHeight: 14 },
+  effortCard: { gap: 10 },
+  effortTitle: { fontSize: 14, fontWeight: '700', color: colors.nearBlack },
+  effortHint: { fontSize: 12, color: colors.darkGray, lineHeight: 18 },
+  effortError: { fontSize: 11, color: colors.red },
+  effortReadonly: { fontSize: 13, color: colors.darkGray, lineHeight: 20 },
+  effortReadonlyValue: { fontWeight: '700', color: colors.nearBlack },
 });
 
 // ─── Screen: app/(app)/(manager)/feedback ───

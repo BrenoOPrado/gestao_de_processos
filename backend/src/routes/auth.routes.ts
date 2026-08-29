@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { UserRole } from '@ascendra/shared';
 import * as auth from '../services/auth.service';
 import * as invites from '../services/invites.service';
+import * as organizations from '../services/organizations.service';
 import { getActor, requireManager, requireSelfOrManager } from '../security/auth-guard';
 
 export async function authRoutes(app: FastifyInstance) {
@@ -64,7 +65,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.get('/auth/me', async (request) => {
-    return { user: auth.getSessionUser(getActor(request)) };
+    return auth.getSession(getActor(request));
   });
 
   app.get<{ Params: { id: string } }>('/auth/users/:id', async (request) => {
@@ -74,6 +75,17 @@ export async function authRoutes(app: FastifyInstance) {
 }
 
 export async function organizationRoutes(app: FastifyInstance) {
+  app.get('/organization', async (request) => {
+    const actor = getActor(request);
+    return organizations.getOrganization(actor.organizationId);
+  });
+
+  app.patch<{ Body: { effortUnitLabel?: string } }>('/organization', async (request) => {
+    const actor = getActor(request);
+    const user = auth.getUser(actor.userId);
+    return organizations.updateEffortUnitLabel(user, request.body?.effortUnitLabel ?? '');
+  });
+
   app.get('/organizations/invites', async (request) => {
     const actor = requireManager(request);
     return invites.listInvites(actor.organizationId);

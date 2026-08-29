@@ -35,6 +35,7 @@ import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers, for
 import { DATE_FORMAT_LABEL, DATE_PLACEHOLDER } from '@/domain/date-format';
 import { saveProcessForm, getProcessById } from '@/services/processes.service';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 
 interface ProcessFormModalProps {
   visible: boolean;
@@ -596,6 +597,7 @@ function StepEditor({
   onRemove: () => void;
   onToggleAssignee: (memberId: string) => void;
 }) {
+  const effort = useEffortUnit();
   const assigneeLabel =
     step.assigneeIds.length === 0
       ? 'Sem responsável'
@@ -644,11 +646,11 @@ function StepEditor({
           size={20}
           color={hasEstimate ? colors.muted : colors.indigo}
         />
-        <Text style={styles.relativeLabel}>Não tenho estimativa de tempo para esta etapa</Text>
+        <Text style={styles.relativeLabel}>Não tenho estimativa para esta etapa</Text>
       </Pressable>
       {hasEstimate ? (
         <TextInput
-          label="Horas estimadas *"
+          label={`Estimativa (${effort.label}) *`}
           value={step.estimatedHours}
           onChangeText={(estimatedHours) => onChange({ estimatedHours })}
           mode="outlined"

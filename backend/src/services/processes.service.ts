@@ -814,7 +814,7 @@ export function completeStep(input: {
   }
 
   if (input.actualHours <= 0) {
-    throw badRequest('Informe o tempo real gasto (maior que 0).');
+    throw badRequest('Informe a quantidade realizada (maior que 0).');
   }
 
   const now = new Date().toISOString();

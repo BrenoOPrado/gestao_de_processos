@@ -883,6 +883,13 @@ export function insertMockOrganization(organization: Organization): Organization
   return organization;
 }
 
+export function replaceMockOrganization(organization: Organization): Organization {
+  const index = MOCK_DATABASE.organizations.findIndex((item) => item.id === organization.id);
+  if (index === -1) throw new Error('Organização não encontrada.');
+  MOCK_DATABASE.organizations[index] = organization;
+  return organization;
+}
+
 export function insertMockUser(user: MockUser): MockUser {
   MOCK_DATABASE.users.push(user);
   return user;

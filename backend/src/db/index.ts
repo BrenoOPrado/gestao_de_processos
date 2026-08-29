@@ -13,6 +13,7 @@ export {
   getMockOrganizationById as findOrganizationById,
   getMockOrganizations as listOrganizations,
   insertMockOrganization as insertOrganization,
+  replaceMockOrganization as replaceOrganization,
   insertMockUser as insertUser,
   replaceMockUser as replaceUser,
   getMockInvitesByOrganization as listInvitesByOrganization,

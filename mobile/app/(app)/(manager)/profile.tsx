@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Alert, Pressable } from 'react-native';
-import { Button } from 'react-native-paper';
+import { Button, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
@@ -9,8 +9,9 @@ import { profileScreenStyles as styles } from '@/config/styles';
 import { exportEfficiencyProfilePdf } from '@/services/profile-export.service';
 import { listUserFeedbackAudit } from '@/services/feedback.service';
 import { getTeamEfficiency, listProcessesWithProgress, listRelatedProcessesForUser } from '@/services/processes.service';
-import { useAuthStore, useCurrentUser, useProcessesStore } from '@/stores';
+import { useAuthStore, useCurrentUser, useCurrentOrganization, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { api } from '@/services/api';
 import {
   CATEGORY_LABELS,
   EfficiencyProfile,
@@ -19,7 +20,9 @@ import {
   ProcessWithSteps,
   TaskCategory,
   averageCategoryEfficiency,
+  canEditOrganizationEffortUnit,
   getEfficiencyPresentation,
+  normalizeEffortUnitLabel,
 } from '@/types';
 
 const IMPACT_LABELS = {
@@ -110,7 +113,9 @@ function buildProcessHistory(
 
 export default function ProfileScreen() {
   const user = useCurrentUser();
+  const organization = useCurrentOrganization();
   const logout = useAuthStore((s) => s.logout);
+  const refreshUser = useAuthStore((s) => s.refreshUser);
   const version = useProcessesStore((state) => state.version);
   const [exporting, setExporting] = useState(false);
   const [openHistory, setOpenHistory] = useState<Record<TaskCategory, boolean>>({
@@ -206,6 +211,14 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
+      {organization ? (
+        <EffortUnitSettings
+          canEdit={canEditOrganizationEffortUnit(user, organization)}
+          currentLabel={normalizeEffortUnitLabel(organization.effortUnitLabel)}
+          onSaved={refreshUser}
+        />
+      ) : null}
+
       <Card style={[styles.scoreCard, { borderColor: `${avgBand.color}55` }]}>
         <Text style={styles.scoreLabel}>EFICIÊNCIA GLOBAL</Text>
         <Text style={[styles.scoreValue, { color: avgBand.color }]}>{avgBand.label}</Text>
@@ -298,5 +311,68 @@ export default function ProfileScreen() {
         Sair da conta
       </Button>
     </ScrollView>
+  );
+}
+
+function EffortUnitSettings({
+  canEdit,
+  currentLabel,
+  onSaved,
+}: {
+  canEdit: boolean;
+  currentLabel: string;
+  onSaved: () => Promise<void>;
+}) {
+  const [label, setLabel] = useState(currentLabel);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLabel(currentLabel);
+  }, [currentLabel]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api.organizations.update({ effortUnitLabel: label });
+      await onSaved();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Não foi possível salvar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card style={styles.effortCard}>
+      <Text style={styles.effortTitle}>Unidade de esforço</Text>
+      <Text style={styles.effortHint}>
+        Os números das etapas (estimativa, realizado e carga) usam este texto ao lado. Exemplos: h,
+        min, cliques, atendimentos.
+      </Text>
+      {canEdit ? (
+        <>
+          <TextInput
+            label="Como chamar o número"
+            value={label}
+            onChangeText={setLabel}
+            mode="outlined"
+            dense
+            maxLength={24}
+            placeholder="h, min, cliques..."
+          />
+          {error ? <Text style={styles.effortError}>{error}</Text> : null}
+          <Button mode="contained" onPress={handleSave} loading={saving} disabled={saving}>
+            Confirmar
+          </Button>
+        </>
+      ) : (
+        <Text style={styles.effortReadonly}>
+          Esta organização mede em <Text style={styles.effortReadonlyValue}>{currentLabel}</Text>.
+          Só o gestor que criou a organização pode alterar.
+        </Text>
+      )}
+    </Card>
   );
 }

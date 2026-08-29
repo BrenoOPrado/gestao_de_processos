@@ -2,10 +2,10 @@ import {
   INVITE_TTL_MS,
   MIN_PASSWORD_LENGTH,
   EMPTY_USER_PERMISSIONS,
+  DEFAULT_EFFORT_UNIT_LABEL,
   OrganizationInvite,
   OrganizationInvitePreview,
   OrganizationInviteView,
-  User,
   UserRole,
   WEEKLY_WORK_HOURS,
   resolveInviteStatus,
@@ -15,13 +15,8 @@ import { config } from '../config';
 import * as db from '../db';
 import { badRequest, notFound } from '../errors';
 import { hashPassword } from '../security/passwords';
-import { issueToken } from '../security/tokens';
 import { sendInviteEmail } from '../mail';
-
-export interface AuthResult {
-  user: User;
-  token: string;
-}
+import { toAuthResult, AuthResult } from './auth.service';
 
 const INVITE_UNUSABLE =
   'Este convite já foi usado ou expirou. Peça ao gestor que envie novamente.';
@@ -252,15 +247,7 @@ export async function acceptInvite(input: {
 
   db.replaceInvite({ ...invite, usedAt: now });
 
-  const publicUser = db.toPublicUser(user);
-  return {
-    user: publicUser,
-    token: issueToken({
-      userId: publicUser.id,
-      role: publicUser.role,
-      organizationId: publicUser.organizationId,
-    }),
-  };
+  return toAuthResult(db.toPublicUser(user));
 }
 
 export async function createOrganizationAccount(input: {
@@ -291,19 +278,23 @@ export async function createOrganizationAccount(input: {
   }
 
   const now = new Date().toISOString();
-  const organization = db.insertOrganization({
-    id: newId('org'),
+  const userId = newId('user');
+  const organizationId = newId('org');
+  db.insertOrganization({
+    id: organizationId,
     name: organizationName,
     createdAt: now,
+    createdBy: userId,
+    effortUnitLabel: DEFAULT_EFFORT_UNIT_LABEL,
   });
 
   const user = db.insertUser({
-    id: newId('user'),
+    id: userId,
     email,
     password: await hashPassword(input.password),
     name,
     role: 'manager',
-    organizationId: organization.id,
+    organizationId,
     jobTitle: input.jobTitle?.trim() || 'Gestor',
     maxCapacityHours: WEEKLY_WORK_HOURS,
     currentLoadHours: 0,
@@ -311,13 +302,5 @@ export async function createOrganizationAccount(input: {
     updatedAt: now,
   });
 
-  const publicUser = db.toPublicUser(user);
-  return {
-    user: publicUser,
-    token: issueToken({
-      userId: publicUser.id,
-      role: publicUser.role,
-      organizationId: publicUser.organizationId,
-    }),
-  };
+  return toAuthResult(db.toPublicUser(user));
 }

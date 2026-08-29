@@ -144,7 +144,7 @@ export interface Step {
   completedAt?: string;
   completedBy?: string;
   /**
-   * Quando `false`, a etapa não tem horas estimadas: não entra na urgência
+   * Quando `false`, a etapa não tem estimativa numérica: não entra na urgência
    * do processo, na carga e na avaliação de eficiência. Padrão: `true`.
    */
   hasTimeEstimate?: boolean;
@@ -344,6 +344,13 @@ export interface Organization {
   id: string;
   name: string;
   createdAt: string;
+  /** Gestor que criou a organização — só ele edita a unidade de esforço. */
+  createdBy?: string;
+  /**
+   * Texto exibido ao lado dos números de esforço (estimativa, realizado, carga).
+   * Exemplos: `h`, `min`, `cliques`, `atendimentos`. Padrão: `h`.
+   */
+  effortUnitLabel?: string;
 }
 
 export const INVITE_TTL_HOURS = 12;
@@ -483,4 +490,5 @@ export const OVERLOAD_CONSENT_THRESHOLD = 95;
 export const OVERLOAD_BLOCK_THRESHOLD = OVERLOAD_CONSENT_THRESHOLD;
 export const OVERLOAD_CONSENT_MIN_MESSAGE = 10;
 export const CONFLICT_DETECTION_WINDOW_MS = 60_000;
+/** Capacidade semanal padrão, na unidade de esforço da organização. */
 export const WEEKLY_WORK_HOURS = 40;

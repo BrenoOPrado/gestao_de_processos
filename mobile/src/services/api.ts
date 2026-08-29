@@ -6,6 +6,7 @@ import type {
   IndividualProcessRecord,
   InheritedProblemClaim,
   MonthlyEfficiencyEntry,
+  Organization,
   OrganizationInvitePreview,
   OrganizationInviteView,
   Process,
@@ -99,6 +100,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 export interface AuthResult {
   user: User;
   token: string;
+  organization: Organization;
 }
 
 export interface UserWorkloadSummary {
@@ -158,7 +160,7 @@ export const api = {
       request<AuthResult>('/auth/login', { method: 'POST', body: { email, password } }),
     demo: (role: 'manager' | 'employee' = 'manager') =>
       request<AuthResult>('/auth/demo', { method: 'POST', body: { role } }),
-    me: () => request<{ user: User }>('/auth/me'),
+    me: () => request<{ user: User; organization: Organization }>('/auth/me'),
     getUser: (id: string) => request<{ user: User }>(`/auth/users/${id}`),
     createOrganization: (input: {
       organizationName: string;
@@ -175,6 +177,9 @@ export const api = {
   },
 
   organizations: {
+    get: () => request<Organization>('/organization'),
+    update: (input: { effortUnitLabel: string }) =>
+      request<Organization>('/organization', { method: 'PATCH', body: input }),
     listInvites: () => request<OrganizationInviteView[]>('/organizations/invites'),
     createInvite: (email: string, role: UserRole) =>
       request<OrganizationInviteView>('/organizations/invites', {

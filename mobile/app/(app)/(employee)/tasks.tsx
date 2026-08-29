@@ -11,7 +11,6 @@ import { OverloadConsentModal } from '@/components/process/OverloadConsentModal'
 import { colors } from '@/config/theme';
 import { employeeTasksStyles as styles } from '@/config/styles';
 import {
-  WEEKLY_WORK_HOURS,
   Step,
   StepStatus,
   ProcessWithSteps,
@@ -37,6 +36,7 @@ import {
 import { formatDeadline } from '@/domain/date-format';
 import { useCurrentUser, useProcessesStore, useAuthStore, useProcessDistributionStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 
 const STATUS_LABEL: Record<StepStatus, string> = {
   pending: 'Pendente',
@@ -56,6 +56,7 @@ export default function EmployeeTasksScreen() {
   const requestCreateProcess = useProcessDistributionStore((state) => state.requestCreateProcess);
   const allowCreate = user ? canCreateProcesses(user) : false;
   const canManage = user ? canManageOwnProcesses(user) : false;
+  const effort = useEffortUnit();
 
   useFocusEffect(
     useCallback(() => {
@@ -170,7 +171,7 @@ export default function EmployeeTasksScreen() {
       ) : null}
 
       <Card>
-        <Text style={styles.capacityLabel}>Sua capacidade semanal ({WEEKLY_WORK_HOURS}h)</Text>
+        <Text style={styles.capacityLabel}>Sua capacidade semanal ({effort.weeklyCapacity()})</Text>
         <CapacityBar percentage={capacity} />
         <Text style={styles.loadSummary}>
           {capacity}% da capacidade · {processLoads.length} processo

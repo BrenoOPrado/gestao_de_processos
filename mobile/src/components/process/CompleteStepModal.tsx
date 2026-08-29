@@ -5,6 +5,7 @@ import { Step } from '@/types';
 import { completeStep, getPreviousStepsForReport } from '@/services/processes.service';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 import { colors } from '@/config/theme';
 import { completeStepModalStyles as styles } from '@/config/styles';
 
@@ -25,6 +26,7 @@ export function CompleteStepModal({
   onDismiss,
   onCompleted,
 }: CompleteStepModalProps) {
+  const effort = useEffortUnit();
   const [actualHours, setActualHours] = useState('');
   const [reportProblem, setReportProblem] = useState(false);
   const [attributedStepId, setAttributedStepId] = useState('');
@@ -89,14 +91,14 @@ export function CompleteStepModal({
           ))}
 
           <TextInput
-            label="Tempo real gasto (horas) *"
+            label={`Realizado (${effort.label}) *`}
             value={actualHours}
             onChangeText={setActualHours}
             mode="outlined"
             dense
             keyboardType="decimal-pad"
           />
-          <Text style={styles.hint}>Informe o tempo realmente gasto nesta etapa.</Text>
+          <Text style={styles.hint}>Informe o número realmente gasto nesta etapa.</Text>
 
           {previousSteps.length > 0 && (
             <Pressable

@@ -41,6 +41,7 @@ import { listProcessesPendingFeedback } from '@/services/feedback.service';
 import { useDeletionCountdown } from '@/hooks/useDeletionCountdown';
 import { useCurrentUser, useProcessDistributionStore, useProcessesStore, useAuthStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 import {
   PROCESS_SCHEDULE_FILTERS,
   ProcessCategoryFilter,
@@ -587,6 +588,7 @@ function ProcessListItem({
   onActivate,
   onDelete,
 }: ProcessListItemProps) {
+  const effort = useEffortUnit();
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
   const completedOn = formatCompletedOn(process.updatedAt);
@@ -705,7 +707,7 @@ function ProcessListItem({
           <View style={styles.meta}>
             {showEstimates ? (
               <Text style={styles.metaText}>
-                <MaterialCommunityIcons name="clock-outline" size={10} /> {process.hours}h est.
+                <MaterialCommunityIcons name="clock-outline" size={10} /> {effort.formatEstimate(process.hours)}
               </Text>
             ) : null}
             <Text style={styles.metaText}>

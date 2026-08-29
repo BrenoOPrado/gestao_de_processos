@@ -8,6 +8,7 @@ import { isStepCurrentlyActionable } from '@/domain/step-completion';
 import { colors, categoryColors } from '@/config/theme';
 import { formatDeadline } from '@/domain/date-format';
 import { processStepsTimelineStyles as styles } from '@/config/styles';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 
 interface ProcessStepsTimelineProps {
   steps: Step[];
@@ -47,6 +48,7 @@ export function ProcessStepsTimeline({
   readOnly = true,
   showEstimates = true,
 }: ProcessStepsTimelineProps) {
+  const effort = useEffortUnit();
   const sorted = [...steps].sort((a, b) => {
     const la = labels.get(a.id)?.shortLabel ?? '';
     const lb = labels.get(b.id)?.shortLabel ?? '';
@@ -95,12 +97,12 @@ export function ProcessStepsTimeline({
                 <Text style={styles.meta}>
                   <MaterialCommunityIcons name="clock-outline" size={11} />{' '}
                   {hasStepTimeEstimate(step)
-                    ? `${step.estimatedHours}h est.${step.actualHours ? ` · ${step.actualHours}h real` : ''}`
+                    ? `${effort.formatEstimate(step.estimatedHours)}${step.actualHours ? ` · ${effort.formatActual(step.actualHours)}` : ''}`
                     : 'Sem estimativa'}
                 </Text>
               ) : step.actualHours ? (
                 <Text style={styles.meta}>
-                  <MaterialCommunityIcons name="clock-outline" size={11} /> {step.actualHours}h real
+                  <MaterialCommunityIcons name="clock-outline" size={11} /> {effort.formatActual(step.actualHours)}
                 </Text>
               ) : null}
             </View>

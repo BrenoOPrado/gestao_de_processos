@@ -11,10 +11,12 @@ import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import { listDemoTeam, getUserWorkloadByProcess } from '@/services/processes.service';
 import { useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 import type { User } from '@/types';
 
 export default function WorkloadScreen() {
   const version = useProcessesStore((state) => state.version);
+  const effort = useEffortUnit();
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
@@ -24,7 +26,7 @@ export default function WorkloadScreen() {
       <View>
         <Text style={styles.title}>Motor de Sobrecarga</Text>
         <Text style={styles.subtitle}>
-          Capacidade semanal de 40h · toque na pessoa para ver processos e etapas
+          Capacidade semanal de {effort.weeklyCapacity()} · toque na pessoa para ver processos e etapas
         </Text>
       </View>
 
@@ -75,6 +77,7 @@ function WorkloadMemberCard({
   version: number;
   onPress: () => void;
 }) {
+  const effort = useEffortUnit();
   const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
   const blocked = pct >= 95;
   const warning = pct >= 75 && pct < 95;
@@ -118,7 +121,7 @@ function WorkloadMemberCard({
 
         <CapacityBar percentage={pct} />
         <Text style={styles.loadSummary}>
-          {member.currentLoadHours}h efetivas / 40h semanais · {processLoads.length} processo
+          {effort.format(member.currentLoadHours)} efetivos / {effort.weeklyCapacity(member.maxCapacityHours)} semanais · {processLoads.length} processo
           {processLoads.length === 1 ? '' : 's'} · {totalSteps} etapa{totalSteps === 1 ? '' : 's'}
         </Text>
         {processLoads.length > 0 && (
@@ -129,7 +132,7 @@ function WorkloadMemberCard({
                   {load.processTitle}
                 </Text>
                 <Text style={styles.processLoadHours}>
-                  {load.stepCount} etapa{load.stepCount === 1 ? '' : 's'} · {load.weightedHours}h
+                  {load.stepCount} etapa{load.stepCount === 1 ? '' : 's'} · {effort.format(load.weightedHours)}
                 </Text>
               </View>
             ))}

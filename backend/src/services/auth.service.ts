@@ -1,4 +1,4 @@
-import { User, UserPermissions } from '@ascendra/shared';
+import { User, UserPermissions, Organization } from '@ascendra/shared';
 import * as db from '../db';
 import { badRequest, notFound, unauthorized } from '../errors';
 import { hashPassword, isHashedPassword, verifyPassword } from '../security/passwords';
@@ -6,10 +6,12 @@ import { assertLoginAllowed, clearLoginFailures, registerLoginFailure } from '..
 import { AuthActor, issueToken } from '../security/tokens';
 import { normalizeEmployeePermissions } from '../security/access';
 import { notifyRecipients } from './notifications.service';
+import * as organizations from './organizations.service';
 
 export interface AuthResult {
   user: User;
   token: string;
+  organization: Organization;
 }
 
 function tokenForUser(user: { id: string; role: User['role']; organizationId: string }): string {
@@ -18,6 +20,14 @@ function tokenForUser(user: { id: string; role: User['role']; organizationId: st
     role: user.role,
     organizationId: user.organizationId,
   });
+}
+
+export function toAuthResult(user: User): AuthResult {
+  return {
+    user,
+    token: tokenForUser(user),
+    organization: organizations.getOrganization(user.organizationId),
+  };
 }
 
 export async function authenticate(email: string, password: string): Promise<AuthResult> {
@@ -45,8 +55,7 @@ export async function authenticate(email: string, password: string): Promise<Aut
   }
 
   clearLoginFailures(normalized);
-  const user = db.toPublicUser(stored);
-  return { user, token: tokenForUser(user) };
+  return toAuthResult(db.toPublicUser(stored));
 }
 
 export function demoSession(role: 'manager' | 'employee' = 'manager'): AuthResult {
@@ -56,7 +65,7 @@ export function demoSession(role: 'manager' | 'employee' = 'manager'): AuthResul
     throw notFound('Usuário de demonstração não encontrado.');
   }
   const publicUser = db.toPublicUser(user);
-  return { user: publicUser, token: tokenForUser(publicUser) };
+  return toAuthResult(publicUser);
 }
 
 export function getUser(id: string): User {
@@ -67,8 +76,12 @@ export function getUser(id: string): User {
   return db.toPublicUser(user);
 }
 
-export function getSessionUser(actor: AuthActor): User {
-  return getUser(actor.userId);
+export function getSession(actor: AuthActor): { user: User; organization: Organization } {
+  const user = getUser(actor.userId);
+  return {
+    user,
+    organization: organizations.getOrganization(user.organizationId),
+  };
 }
 
 export function updateEmployeePermissions(
