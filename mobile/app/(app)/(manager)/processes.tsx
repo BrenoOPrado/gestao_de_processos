@@ -729,7 +729,7 @@ function ProcessListItem({
               <Text style={styles.ownStepsLabel}>
                 {inHistory
                   ? 'Suas etapas neste processo'
-                  : 'Suas etapas — toque para concluir as que já podem ser feitas'}
+                  : 'Suas etapas — conclua as que já podem ser feitas'}
               </Text>
               <ProcessStepsTimeline
                 steps={process.steps}

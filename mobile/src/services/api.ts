@@ -9,6 +9,13 @@ import type {
   Organization,
   OrganizationInvitePreview,
   OrganizationInviteView,
+  ManagementReviewAnswer,
+  ManagementReviewManagerView,
+  ManagementReviewPending,
+  ManagementReviewTeamEfficiency,
+  ManagementReviewTopic,
+  ManagementReviewSettings,
+  ManagementReviewFrequency,
   Process,
   ProcessDeletionConsent,
   OverloadAssignmentConsentView,
@@ -331,6 +338,37 @@ export const api = {
   analytics: {
     monthlyEfficiency: () =>
       request<MonthlyEfficiencyEntry[]>('/analytics/monthly-efficiency'),
+  },
+
+  managementReviews: {
+    dashboard: () => request<ManagementReviewManagerView>('/management-reviews'),
+    pending: () => request<ManagementReviewPending[]>('/management-reviews/pending'),
+    teamEfficiency: () =>
+      request<ManagementReviewTeamEfficiency[]>('/management-reviews/team-efficiency'),
+    updateSettings: (frequency: ManagementReviewFrequency) =>
+      request<ManagementReviewSettings>('/management-reviews/settings', {
+        method: 'PATCH',
+        body: { frequency },
+      }),
+    addTopic: (prompt: string) =>
+      request<ManagementReviewTopic>('/management-reviews/topics', {
+        method: 'POST',
+        body: { prompt },
+      }),
+    updateTopic: (id: string, prompt: string) =>
+      request<ManagementReviewTopic>(`/management-reviews/topics/${id}`, {
+        method: 'PATCH',
+        body: { prompt },
+      }),
+    removeTopic: (id: string) =>
+      request<{ ok: true }>(`/management-reviews/topics/${id}`, { method: 'DELETE' }),
+    request: () =>
+      request<ManagementReviewManagerView>('/management-reviews/request', { method: 'POST' }),
+    respond: (cycleId: string, answers: ManagementReviewAnswer[]) =>
+      request<{ submitted: true }>(`/management-reviews/${cycleId}/respond`, {
+        method: 'POST',
+        body: { answers },
+      }),
   },
 };
 

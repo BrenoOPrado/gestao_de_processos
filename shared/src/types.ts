@@ -44,7 +44,8 @@ export type NotificationType =
   | 'validation'
   | 'step_issue'
   | 'deletion'
-  | 'feedback';
+  | 'feedback'
+  | 'management_review';
 
 export type CapacityStatus = 'available' | 'warning' | 'overloaded';
 
@@ -270,6 +271,125 @@ export interface ManagerEvaluation {
   criteria: EvaluationCriterion[];
   averageScore: number;
   createdAt: string;
+}
+
+/** Frequência da avaliação coletiva da gestão. `manual` só dispara pelo botão do gestor. */
+export type ManagementReviewFrequency =
+  | 'manual'
+  | 'weekly'
+  | 'monthly'
+  | 'quarterly'
+  | 'semiannual'
+  | 'annual';
+
+export type ManagementReviewCycleStatus = 'open' | 'closed';
+export type ManagementReviewCycleTrigger = 'manual' | 'scheduled';
+
+export interface ManagementReviewTopic {
+  id: string;
+  managerId: string;
+  organizationId: string;
+  prompt: string;
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ManagementReviewSettings {
+  managerId: string;
+  organizationId: string;
+  frequency: ManagementReviewFrequency;
+  updatedAt: string;
+}
+
+export interface ManagementReviewTopicSnapshot {
+  id: string;
+  prompt: string;
+  isDefault: boolean;
+}
+
+export interface ManagementReviewCycle {
+  id: string;
+  managerId: string;
+  organizationId: string;
+  status: ManagementReviewCycleStatus;
+  trigger: ManagementReviewCycleTrigger;
+  openedAt: string;
+  closedAt?: string;
+  topicSnapshots: ManagementReviewTopicSnapshot[];
+}
+
+export interface ManagementReviewAnswer {
+  topicId: string;
+  score: number;
+  justification: string;
+}
+
+export interface ManagementReviewResponse {
+  id: string;
+  cycleId: string;
+  organizationId: string;
+  /** Só no servidor: impede resposta duplicada. Nunca vai para o gestor. */
+  respondentId: string;
+  answers: ManagementReviewAnswer[];
+  submittedAt: string;
+}
+
+export interface ManagementReviewAnonymousTopicResult {
+  topicId: string;
+  prompt: string;
+  averageScore: number | null;
+  responseCount: number;
+  /** Embaralhado e sem autor. Vazio enquanto houver menos de 2 respostas. */
+  justifications: string[];
+  justificationsHidden: boolean;
+}
+
+export interface ManagementReviewOpenCycleView {
+  id: string;
+  openedAt: string;
+  trigger: ManagementReviewCycleTrigger;
+  expectedCount: number;
+  responseCount: number;
+  topics: ManagementReviewAnonymousTopicResult[];
+}
+
+export interface ManagementReviewHistoryItem {
+  cycleId: string;
+  openedAt: string;
+  closedAt: string;
+  responseCount: number;
+  averageScore: number;
+  topics: ManagementReviewAnonymousTopicResult[];
+}
+
+export interface ManagementReviewManagerView {
+  settings: ManagementReviewSettings;
+  topics: ManagementReviewTopic[];
+  efficiency: number;
+  responseCount: number;
+  openCycle: ManagementReviewOpenCycleView | null;
+  history: ManagementReviewHistoryItem[];
+}
+
+export interface ManagementReviewPendingTopic {
+  id: string;
+  prompt: string;
+}
+
+export interface ManagementReviewPending {
+  cycleId: string;
+  managerId: string;
+  managerName: string;
+  openedAt: string;
+  topics: ManagementReviewPendingTopic[];
+}
+
+export interface ManagementReviewTeamEfficiency {
+  managerId: string;
+  efficiency: number;
+  responseCount: number;
 }
 
 export interface EvaluationCriterion {

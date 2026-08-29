@@ -17,6 +17,10 @@ import {
   ActivityFeedback,
   ProcessDeletionConsent,
   OverloadAssignmentConsent,
+  ManagementReviewTopic,
+  ManagementReviewSettings,
+  ManagementReviewCycle,
+  ManagementReviewResponse,
 } from '@/types';
 
 /** Usuário mock com senha em texto plano (apenas desenvolvimento). */
@@ -74,6 +78,10 @@ export interface MockDatabase {
   activityFeedbacks: ActivityFeedback[];
   deletionConsents: ProcessDeletionConsent[];
   overloadConsents: OverloadAssignmentConsent[];
+  managementReviewTopics: ManagementReviewTopic[];
+  managementReviewSettings: ManagementReviewSettings[];
+  managementReviewCycles: ManagementReviewCycle[];
+  managementReviewResponses: ManagementReviewResponse[];
 }
 
 export type IndividualRecordsByCategory = Record<TaskCategory, IndividualProcessRecord[]>;

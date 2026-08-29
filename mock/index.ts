@@ -1,4 +1,4 @@
-import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, EMPTY_USER_PERMISSIONS } from '@/types';
+import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, EMPTY_USER_PERMISSIONS, ManagementReviewTopic, ManagementReviewSettings, ManagementReviewCycle, ManagementReviewResponse } from '@/types';
 import {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
@@ -29,6 +29,12 @@ import { MOCK_CONFLICT_NOTIFICATIONS } from './data/conflict-notifications.mock'
 import { MOCK_NOTIFICATIONS } from './data/notifications.mock';
 import { MOCK_INHERITED_PROBLEMS } from './data/inherited-problems.mock';
 import { MOCK_ACTIVITY_FEEDBACKS } from './data/activity-feedbacks.mock';
+import {
+  MOCK_MANAGEMENT_REVIEW_CYCLES,
+  MOCK_MANAGEMENT_REVIEW_RESPONSES,
+  MOCK_MANAGEMENT_REVIEW_SETTINGS,
+  MOCK_MANAGEMENT_REVIEW_TOPICS,
+} from './data/management-reviews.mock';
 import { resolveProcessDeadline, isProcessInWorkload } from '@/domain/process-instance';
 import { getStepAssigneeIds } from '@/domain/step-assignees';
 import {
@@ -40,6 +46,7 @@ import {
 import {
   computeNormalizedEfficiency,
   computeWeightedEfficiency,
+  canReceiveActivityEvaluation,
 } from '@/domain/feedback-engine';
 
 export interface UserProcessLoad {
@@ -119,6 +126,10 @@ export const MOCK_DATABASE: MockDatabase = {
   activityFeedbacks: [...MOCK_ACTIVITY_FEEDBACKS],
   deletionConsents: [],
   overloadConsents: [],
+  managementReviewTopics: [...MOCK_MANAGEMENT_REVIEW_TOPICS],
+  managementReviewSettings: [...MOCK_MANAGEMENT_REVIEW_SETTINGS],
+  managementReviewCycles: [...MOCK_MANAGEMENT_REVIEW_CYCLES],
+  managementReviewResponses: [...MOCK_MANAGEMENT_REVIEW_RESPONSES],
 };
 
 // ─── Consultas (simulam repositório / API) ───────────────────────────────────
@@ -584,6 +595,8 @@ function applyActivityFeedbackToMetrics(feedback: ActivityFeedback): void {
     if (!step) return;
 
     derived.assigneeIds.forEach((userId) => {
+      const assignee = MOCK_DATABASE.users.find((user) => user.id === userId);
+      if (!assignee || !canReceiveActivityEvaluation(assignee)) return;
       if (derived.weightHours <= 0) return;
       const recordId = `rec-fb-${feedback.id}-${derived.stepId}-${userId}`;
       if (MOCK_DATABASE.individualRecords.some((record) => record.id === recordId)) return;
@@ -716,6 +729,8 @@ export function deleteMockProcess(
     markProcessRecordsDisregarded(processId, true);
     const steps = MOCK_DATABASE.steps.filter((step) => step.processId === processId);
     uniqueAssigneesOfCompletedSteps(steps).forEach((userId) => {
+      const assignee = MOCK_DATABASE.users.find((user) => user.id === userId);
+      if (!assignee || !canReceiveActivityEvaluation(assignee)) return;
       MOCK_DATABASE.deletionConsents.push({
         id: `consent-${processId}-${userId}-${now.getTime()}`,
         processId,
@@ -920,6 +935,110 @@ export function replaceMockInvite(invite: OrganizationInvite): OrganizationInvit
   if (index === -1) throw new Error('Convite não encontrado.');
   MOCK_DATABASE.invites[index] = invite;
   return invite;
+}
+
+export function listManagementReviewTopics(managerId: string): ManagementReviewTopic[] {
+  return MOCK_DATABASE.managementReviewTopics
+    .filter((topic) => topic.managerId === managerId)
+    .sort((a, b) => {
+      if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
+      return a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt);
+    });
+}
+
+export function insertManagementReviewTopic(topic: ManagementReviewTopic): ManagementReviewTopic {
+  MOCK_DATABASE.managementReviewTopics.push(topic);
+  return topic;
+}
+
+export function replaceManagementReviewTopic(topic: ManagementReviewTopic): ManagementReviewTopic {
+  const index = MOCK_DATABASE.managementReviewTopics.findIndex((item) => item.id === topic.id);
+  if (index === -1) throw new Error('Tópico não encontrado.');
+  MOCK_DATABASE.managementReviewTopics[index] = topic;
+  return topic;
+}
+
+export function removeManagementReviewTopic(id: string): void {
+  MOCK_DATABASE.managementReviewTopics = MOCK_DATABASE.managementReviewTopics.filter(
+    (topic) => topic.id !== id,
+  );
+}
+
+export function findManagementReviewSettings(managerId: string): ManagementReviewSettings | undefined {
+  return MOCK_DATABASE.managementReviewSettings.find((item) => item.managerId === managerId);
+}
+
+export function upsertManagementReviewSettings(
+  settings: ManagementReviewSettings,
+): ManagementReviewSettings {
+  const index = MOCK_DATABASE.managementReviewSettings.findIndex(
+    (item) => item.managerId === settings.managerId,
+  );
+  if (index === -1) {
+    MOCK_DATABASE.managementReviewSettings.push(settings);
+    return settings;
+  }
+  MOCK_DATABASE.managementReviewSettings[index] = settings;
+  return settings;
+}
+
+export function listManagementReviewCycles(managerId: string): ManagementReviewCycle[] {
+  return MOCK_DATABASE.managementReviewCycles
+    .filter((cycle) => cycle.managerId === managerId)
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt));
+}
+
+export function listManagementReviewCyclesByOrganization(
+  organizationId: string,
+): ManagementReviewCycle[] {
+  return MOCK_DATABASE.managementReviewCycles.filter(
+    (cycle) => cycle.organizationId === organizationId,
+  );
+}
+
+export function findManagementReviewCycle(id: string): ManagementReviewCycle | undefined {
+  return MOCK_DATABASE.managementReviewCycles.find((cycle) => cycle.id === id);
+}
+
+export function insertManagementReviewCycle(cycle: ManagementReviewCycle): ManagementReviewCycle {
+  MOCK_DATABASE.managementReviewCycles.push(cycle);
+  return cycle;
+}
+
+export function replaceManagementReviewCycle(cycle: ManagementReviewCycle): ManagementReviewCycle {
+  const index = MOCK_DATABASE.managementReviewCycles.findIndex((item) => item.id === cycle.id);
+  if (index === -1) throw new Error('Ciclo de avaliação não encontrado.');
+  MOCK_DATABASE.managementReviewCycles[index] = cycle;
+  return cycle;
+}
+
+export function listManagementReviewResponses(cycleId: string): ManagementReviewResponse[] {
+  return MOCK_DATABASE.managementReviewResponses.filter((item) => item.cycleId === cycleId);
+}
+
+export function listManagementReviewResponsesForManager(managerId: string): ManagementReviewResponse[] {
+  const cycleIds = new Set(
+    MOCK_DATABASE.managementReviewCycles
+      .filter((cycle) => cycle.managerId === managerId)
+      .map((cycle) => cycle.id),
+  );
+  return MOCK_DATABASE.managementReviewResponses.filter((item) => cycleIds.has(item.cycleId));
+}
+
+export function findManagementReviewResponse(
+  cycleId: string,
+  respondentId: string,
+): ManagementReviewResponse | undefined {
+  return MOCK_DATABASE.managementReviewResponses.find(
+    (item) => item.cycleId === cycleId && item.respondentId === respondentId,
+  );
+}
+
+export function insertManagementReviewResponse(
+  response: ManagementReviewResponse,
+): ManagementReviewResponse {
+  MOCK_DATABASE.managementReviewResponses.push(response);
+  return response;
 }
 
 export {

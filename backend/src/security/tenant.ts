@@ -1,5 +1,15 @@
+import { canReceiveActivityEvaluation } from '@ascendra/shared';
 import * as db from '../db';
 import { badRequest, notFound } from '../errors';
+
+export function isEvaluableUserId(userId: string): boolean {
+  const user = db.findUserById(userId);
+  return Boolean(user && canReceiveActivityEvaluation(user));
+}
+
+export function evaluableUserIds(userIds: string[]): string[] {
+  return userIds.filter(isEvaluableUserId);
+}
 
 /** Recurso de outra organização (ou inexistente) responde 404 para não vazar existência. */
 export function assertUserInOrganization(userId: string, organizationId: string) {

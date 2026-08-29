@@ -111,8 +111,9 @@ export function ProcessStepsTimeline({
             ) : null}
 
             {canComplete ? (
-              <Pressable onPress={() => onCompleteStep?.(step.id)}>
-                <Text style={styles.completeHint}>Toque para concluir esta etapa</Text>
+              <Pressable onPress={() => onCompleteStep?.(step.id)} style={styles.completeButton}>
+                <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.white} />
+                <Text style={styles.completeButtonText}>Concluir etapa</Text>
               </Pressable>
             ) : null}
           </View>

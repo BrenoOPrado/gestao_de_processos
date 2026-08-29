@@ -8,13 +8,15 @@ import { CapacityBar } from '@/components/ui/CapacityBar';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
 import { OverloadConsentModal } from '@/components/process/OverloadConsentModal';
+import { ManagementReviewModal } from '@/components/process/ManagementReviewModal';
 import { colors } from '@/config/theme';
-import { employeeTasksStyles as styles } from '@/config/styles';
+import { employeeTasksStyles as styles, managementReviewStyles as reviewStyles } from '@/config/styles';
 import {
   Step,
   StepStatus,
   ProcessWithSteps,
   OverloadAssignmentConsentView,
+  ManagementReviewPending,
   canCreateProcesses,
   canManageOwnProcesses,
 } from '@/types';
@@ -27,6 +29,7 @@ import {
   listOverloadConsentsForUser,
   respondOverloadConsent,
 } from '@/services/processes.service';
+import { listPendingManagementReviews } from '@/services/management-review.service';
 import { getStepAssigneeIds } from '@/domain/step-assignees';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
 import {
@@ -82,6 +85,10 @@ export default function EmployeeTasksScreen() {
     () => (user ? listOverloadConsentsForUser(user.id) : Promise.resolve([])),
     [user?.id, version],
   );
+  const { data: pendingReviews = [] } = useAsyncData(
+    () => listPendingManagementReviews(),
+    [user?.id, version],
+  );
   const teamById = Object.fromEntries(team.map((member) => [member.id, member.name]));
 
   const processById = useMemo(
@@ -105,6 +112,7 @@ export default function EmployeeTasksScreen() {
   const [consentDecision, setConsentDecision] = useState<'accepted' | 'declined' | null>(null);
   const [consentBusy, setConsentBusy] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<ManagementReviewPending | null>(null);
 
   const capacity = user
     ? calculateCapacityPercentage(user.currentLoadHours, user.maxCapacityHours)
@@ -140,6 +148,20 @@ export default function EmployeeTasksScreen() {
           aguardando
         </Text>
       </View>
+
+      {pendingReviews.map((review) => (
+        <Card key={review.cycleId} style={reviewStyles.banner}>
+          <Text style={reviewStyles.bannerTitle}>Avaliação da gestão</Text>
+          <Text style={reviewStyles.bannerHint}>
+            {review.topics[0]?.prompt ?? `Como avalia a gestão de '${review.managerName}'?`} Sua
+            resposta é anônima.
+          </Text>
+          <Pressable onPress={() => setReviewTarget(review)} style={reviewStyles.bannerButton}>
+            <MaterialCommunityIcons name="star-outline" size={16} color={colors.white} />
+            <Text style={reviewStyles.bannerButtonText}>Responder avaliação</Text>
+          </Pressable>
+        </Card>
+      ))}
 
       {canManage ? (
         <GrantedAccessCard
@@ -286,6 +308,16 @@ export default function EmployeeTasksScreen() {
         error={consentError}
         onDismiss={closeConsent}
         onConfirm={(message) => void handleOverloadRespond(message)}
+      />
+
+      <ManagementReviewModal
+        review={reviewTarget}
+        visible={Boolean(reviewTarget)}
+        onDismiss={() => setReviewTarget(null)}
+        onSubmitted={() => {
+          setReviewTarget(null);
+          syncProcesses();
+        }}
       />
     </ScrollView>
   );

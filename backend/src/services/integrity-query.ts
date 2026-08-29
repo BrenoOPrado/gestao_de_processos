@@ -1,4 +1,4 @@
-import { IndividualProcessRecord, TaskCategory, computeNormalizedEfficiency, computeWeightedEfficiency } from '@ascendra/shared';
+import { IndividualProcessRecord, TaskCategory, canReceiveActivityEvaluation, computeNormalizedEfficiency, computeWeightedEfficiency } from '@ascendra/shared';
 import * as db from '../db';
 import { verifyRecordIntegrity } from '../security/integrity';
 
@@ -13,6 +13,9 @@ export function listVerifiedRecordsForUser(userId: string): IndividualProcessRec
 
 export function efficiencyFromVerifiedRecords(userId: string): Record<TaskCategory, number> {
   const user = db.findUserById(userId);
+  if (user && !canReceiveActivityEvaluation(user)) {
+    return { active: 0, reactive: 0, preventive: 0 };
+  }
   const orgId = user?.organizationId;
   const all = listVerifiedRecords().filter((record) => {
     const owner = db.findUserById(record.userId);

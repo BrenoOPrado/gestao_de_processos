@@ -3,6 +3,7 @@ import {
   StepCauseAttribution,
   StepImpactCause,
   buildActivityFeedback,
+  canReceiveActivityEvaluation,
   getStepAssigneeIds,
   stepsToFeedbackInput,
   stepsEligibleForDeletionEvaluation,
@@ -13,7 +14,7 @@ import { notifyRecipients } from './notifications.service';
 import { publicRecord, sealFeedback, sealRecordComment, unsealFeedback } from '../security/feedback-crypto';
 import { signRecord } from '../security/integrity';
 import { listVerifiedRecordsForUser } from './integrity-query';
-import { assertProcessInOrganization } from '../security/tenant';
+import { assertProcessInOrganization, evaluableUserIds } from '../security/tenant';
 
 export function listPendingInheritedProblems(organizationId: string) {
   return db.listPendingInheritedProblems().filter((claim) => {
@@ -111,7 +112,10 @@ export function submitActivityFeedback(input: {
     managerId: input.managerId,
     category: processData.category,
     overallScore: input.overallScore,
-    steps: stepsToFeedbackInput(evaluableSteps),
+    steps: stepsToFeedbackInput(evaluableSteps).map((step) => ({
+      ...step,
+      assigneeIds: evaluableUserIds(step.assigneeIds),
+    })),
     attributions,
     optionalNotes: input.optionalNotes,
     confirmedInheritedProblems: confirmedProblems,
@@ -126,9 +130,9 @@ export function submitActivityFeedback(input: {
       signRecord(record);
     });
 
-  const evaluatedIds = [
+  const evaluatedIds = evaluableUserIds([
     ...new Set(feedback.derivedStepScores.flatMap((derived) => derived.assigneeIds)),
-  ];
+  ]);
   notifyRecipients(evaluatedIds, {
     type: 'feedback',
     title: 'Avaliação registrada',
@@ -171,6 +175,8 @@ export function getFeedbackContextForProcess(processId: string, organizationId: 
 }
 
 export function listUserFeedbackAudit(userId: string) {
+  const user = db.findUserById(userId);
+  if (user && !canReceiveActivityEvaluation(user)) return [];
   return listVerifiedRecordsForUser(userId)
     .filter((record) => record.feedbackId)
     .sort((a, b) => b.completedAt.localeCompare(a.completedAt))

@@ -76,6 +76,7 @@ Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via 
 - **Estimativa só para o gestor**: o colaborador não vê a estimativa de cada etapa nem o total do processo; informa só o valor realizado na conclusão, na unidade definida pela organização
 - **Unidade de esforço**: números genéricos; o gestor que criou a organização escolhe o texto ao lado (`h`, `min`, `cliques`, `atendimentos`…)
 - **Perfil de eficiência**: ponderado por categoria, mínimo 10 etapas avaliadas
+- **Avaliação coletiva da gestão**: colaboradores dão nota e justificativa por tópico (anônimo para o gestor); o tópico padrão é `Como avalia a gestão de '{nome}'?`; disparo manual ou por frequência; as notas viram eficiência em gestão
 - **Exportação PDF**: pelo próprio usuário — símbolo Ascendra, eficiências em texto e cor (sem percentual), processos realizados, período em atividade e evolução mensal; sem avaliações internas do gestor
 - **Lista de processos**: em andamento, modelos reativos aguardando ativação (retrátil), histórico de concluídos (retrátil) e exclusão com restauração em 7 dias — o colaborador vê só o que o envolve, os reativos que pode ativar e os cancelados em que atuou
 - **Dashboard**: KPIs de carga, gráficos de eficiência da equipe e do colaborador, e status da equipe

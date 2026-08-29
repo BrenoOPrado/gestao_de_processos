@@ -8,8 +8,14 @@ import {
   StepCauseAttribution,
   StepImpactCause,
   TaskCategory,
+  UserRole,
 } from '../types';
 import { hasStepTimeEstimate } from './step-assignees';
+
+/** Só colaborador entra na avaliação de eficiência. Gestor não avalia a si nem a outro gestor. */
+export function canReceiveActivityEvaluation(user: { role: UserRole }): boolean {
+  return user.role === 'employee';
+}
 
 export interface FeedbackStepInput {
   stepId: string;

@@ -131,6 +131,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 | `step-assignees.ts`     | Múltiplos responsáveis por etapa                      |
 | `workload-engine.ts`    | Urgência, peso, carga e capacidade                    |
 | `feedback-engine.ts`    | Distribuição de notas e eficiência                    |
+| `management-review.ts`  | Avaliação coletiva anônima da gestão                  |
 | `date-format.ts`        | Formato único **DD-MM-AAAA**                          |
 | `permissions.ts`        | Acessos do colaborador (criar/editar/excluir os próprios processos) |
 | `efficiency-display.ts` | Faixas de eficiência na UI/PDF (texto e cor, sem percentual) |
@@ -328,11 +329,14 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 | Avaliar atividade (feedback)      | ✅     | ❌          |
 | Ver formulário interno de feedback | ✅     | ❌          |
 | Ver eficiência da equipe          | ✅     | ❌          |
-| Ver a própria eficiência          | ✅     | ✅          |
+| Ver a própria eficiência          | ❌ (atividade) | ✅          |
+| Ver eficiência em gestão          | ✅ (agregado anônimo) | ❌     |
+| Avaliar gestão (coletiva)         | ❌     | ✅          |
+| Configurar avaliação coletiva     | ✅     | ❌          |
 | Excluir / restaurar processo      | ✅     | ⚙️ se o gestor liberar (só os que criou) |
 | Pedir avaliação após desconsideração | ❌  | ✅ (próprias etapas, 7 dias) |
 | Ver histórico de processos avaliados | ✅     | ✅ (próprios) |
-| Exportar PDF do próprio perfil    | ✅     | ✅            |
+| Exportar PDF do próprio perfil    | ❌     | ✅            |
 | Gráficos de eficiência (Dashboard) | ✅     | ❌            |
 | Convidar colaborador / gestor     | ✅     | ❌            |
 | Ativar processo reativo           | ✅     | ✅ se em `activatorIds` |
@@ -379,6 +383,8 @@ Chaves: `AUTH_SECRET` e `DATA_SECRET` (ver `backend/.env.example`).
 - Nota geral (0–10) + atribuição de causa por etapa
 - Comentário: **obrigatório** apenas para etapas marcadas como impacto **negativo**
 - Comentário extra por etapa além da atribuição: **opcional** (`optionalNotes` global)
+- **Gestores não recebem nota de atividade:** o feedback de processo gera nota só para colaboradores. Um gestor não avalia a si mesmo nem a outro gestor, mesmo quando é responsável da etapa. Gestores também não pedem avaliação após desconsideração.
+- **Gestores recebem avaliação coletiva de gestão:** colaboradores pontuam tópicos configuráveis (nota + justificativa). As respostas são anônimas para o gestor e alimentam a **eficiência em gestão**.
 
 #### Atribuição de causa
 
@@ -460,9 +466,23 @@ Evita comparar pessoas que assumem etapas de naturezas muito diferentes. O colab
 Ao registrar `ActivityFeedback`, o sistema:
 
 1. Grava feedback com `derivedStepScores` e motivos
-2. Cria `IndividualProcessRecord` por responsável/etapa (com campos de auditoria)
+2. Cria `IndividualProcessRecord` por **colaborador** responsável/etapa (gestores ficam de fora)
 3. Atualiza `taskPerformances` e `monthlyHistory`
 4. Recalcula eficiência por categoria no perfil
+
+### 6.10b Avaliação coletiva da gestão
+
+Colaboradores avaliam o gestor. Isso é independente do feedback de processo: gestor **não** entra na eficiência de atividade, mas **tem** eficiência em gestão.
+
+**Tópicos.** O gestor configura os tópicos em **Perfil**. Há um tópico padrão, inalterável: `Como avalia a gestão de '{nome do gestor}'?`. Pode incluir outros tópicos (editar/excluir só os extras).
+
+**Ciclo.** Cada colaborador dá, por tópico, uma nota 0–10 e uma justificativa (mín. 10 caracteres). O gestor dispara o ciclo em **Solicitar avaliação** ou agenda frequência (semanal, mensal, trimestral, semestral, anual). Só um ciclo fica aberto por vez. Quando todos os colaboradores respondem, o ciclo encerra.
+
+**Anonimato.** O gestor nunca vê `respondentId`, nome, horário individual nem ordem original. As justificativas são embaralhadas e só aparecem a partir de 2 respostas. As justificativas ficam cifradas em repouso (AES-GCM), como os comentários de feedback.
+
+**Eficiência em gestão.** Média de todas as notas enviadas (0–10) × 10 → percentual, com as mesmas faixas da eficiência de atividade. O gestor vê o percentual no **Perfil** e em **Equipe**.
+
+**Quem responde.** Só colaboradores da organização. Outros gestores não avaliam.
 
 ### 6.11 Transparência e auditoria
 
@@ -579,6 +599,7 @@ Gestão de Processos → Excluir → DeleteProcessModal
 | `auth.service.ts`       | Login, sessão, usuário atual |
 | `processes.service.ts`  | CRUD, exclusão/restauração, consentimento, distribuição, carga, conclusão de etapas |
 | `feedback.service.ts`   | Impedimentos, feedback, auditoria |
+| `management-review.service.ts` | Avaliação coletiva anônima da gestão |
 | `notifications.service.ts` | Disparo e listagem de notificações por destinatário |
 | `profile-export.service.ts` | PDF do perfil: símbolo Ascendra, eficiências, processos por tipo, período e gráficos de evolução |
 
@@ -633,6 +654,7 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 | `step_issue`  | Problema reportado em etapa anterior |
 | `deletion`    | Exclusão, cancelamento ou pedido após desconsideração |
 | `feedback`    | Avaliação do gestor registrada |
+| `management_review` | Pedido de avaliação coletiva da gestão (colaborador) |
 
 ---
 
@@ -645,6 +667,7 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 | `ProcessStepsTimeline`      | Timeline com numeração e status (`showEstimates` só para o gestor) |
 | `CompleteStepModal`         | Conclusão com quantidade realizada e impedimento (sem revelar a estimativa) |
 | `ActivityFeedbackModal`     | Avaliação: nota 0–10 em botões + atribuição de causa |
+| `ManagementReviewModal`     | Avaliação coletiva da gestão (nota + justificativa por tópico) |
 | `ActivateReactiveModal`     | Ativação de modelo reativo |
 | `DeleteProcessModal`        | Exclusão: imediata, avaliar etapas feitas ou desconsiderar |
 | `OverloadConsentModal`      | Aceite/recusa de atribuição em sobrecarga, com mensagem |
@@ -688,11 +711,13 @@ O histórico de processos concluídos fica na lista **Processos**, não no Dashb
 
 ### 12.3 Perfil e PDF
 
-Tela `app/(app)/(manager)/profile.tsx` (reexportada pelo colaborador). O botão **Gerar PDF Portátil** chama `profile-export.service.ts`. Conteúdo do documento: símbolo Ascendra, nome, cargo, período em atividade, quatro faixas de eficiência (texto e cor, sem percentual), contagem de processos por tipo e evolução mensal.
+Tela `app/(app)/(employee)/profile.tsx` (colaborador) e `app/(app)/(manager)/profile.tsx` (gestor). O colaborador gera o **PDF Portátil** via `profile-export.service.ts`: símbolo Ascendra, nome, cargo, período em atividade, quatro faixas de eficiência (texto e cor, sem percentual), contagem de processos por tipo e evolução mensal.
 
 O gestor que criou a organização edita em **Perfil** o texto da unidade de esforço (`effortUnitLabel`). Os demais veem o valor atual, sem editar.
 
-A seção **Histórico** agrupa os processos avaliados em Ativa, Reativa e Preventiva (retrátil). Cada item exibe o nome do processo, `etapas em que atuou / total de etapas`, a nota derivada e o motivo do feedback.
+No perfil do gestor: **eficiência em gestão** (agregado anônimo), tópicos, frequência, disparo manual e justificativas sem autor.
+
+A seção **Histórico** do colaborador agrupa os processos avaliados em Ativa, Reativa e Preventiva (retrátil). Cada item exibe o nome do processo, `etapas em que atuou / total de etapas`, a nota derivada e o motivo do feedback.
 
 ---
 
@@ -767,6 +792,19 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | POST | `/processes/:id/feedback` | Registra avaliação (nota + atribuição de causa) |
 | GET  | `/users/:userId/feedback-audit` | Trilha de auditoria das notas derivadas |
 
+### Avaliação coletiva da gestão
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET  | `/management-reviews` | Painel do gestor: tópicos, frequência, ciclo aberto e histórico anônimo |
+| GET  | `/management-reviews/pending` | Ciclos abertos que o colaborador ainda não respondeu |
+| GET  | `/management-reviews/team-efficiency` | Eficiência em gestão dos gestores da org (agregado) |
+| PATCH | `/management-reviews/settings` | Altera a frequência (`manual` / semanal / mensal / …) |
+| POST | `/management-reviews/topics` | Inclui tópico extra |
+| PATCH | `/management-reviews/topics/:id` | Edita tópico extra (o padrão não muda) |
+| DELETE | `/management-reviews/topics/:id` | Remove tópico extra |
+| POST | `/management-reviews/request` | Abre um ciclo agora e notifica os colaboradores |
+| POST | `/management-reviews/:cycleId/respond` | Colaborador envia notas e justificativas (anônimo para o gestor) |
+
 ### Notificações
 | Método | Rota | Descrição |
 |--------|------|-----------|
@@ -810,10 +848,12 @@ Padrão único do projeto:
 | Tipos canônicos       | `shared/src/types.ts` |
 | Numeração de etapas   | `shared/src/domain/step-labels.ts` |
 | Feedback / eficiência | `shared/src/domain/feedback-engine.ts` |
+| Avaliação coletiva da gestão | `shared/src/domain/management-review.ts` |
 | Carga / urgência      | `shared/src/domain/workload-engine.ts` |
 | Processos reativos    | `shared/src/domain/process-instance.ts` |
 | Conclusão de etapa (API) | `backend/src/services/processes.service.ts` → `completeStep` |
 | Avaliação (API)       | `backend/src/services/feedback.service.ts` → `submitActivityFeedback` |
+| Avaliação coletiva (API) | `backend/src/services/management-review.service.ts` |
 | Eficiência mensal (API) | `backend/src/services/processes.service.ts` → `listMonthlyEfficiency` |
 | Lista do gestor       | `mobile/app/(app)/(manager)/processes.tsx` |
 | Lista do colaborador  | `mobile/app/(app)/(employee)/processes.tsx` |

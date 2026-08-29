@@ -9,15 +9,17 @@ import { colors, spacing } from '@/config/theme';
 import { managerWorkloadStyles as styles } from '@/config/styles';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import { listDemoTeam, getUserWorkloadByProcess } from '@/services/processes.service';
-import { useProcessesStore } from '@/stores';
+import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import type { User } from '@/types';
 
 export default function WorkloadScreen() {
+  const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const effort = useEffortUnit();
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const visibleTeam = team.filter((member) => member.id !== user?.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
 
@@ -43,7 +45,7 @@ export default function WorkloadScreen() {
         ))}
       </View>
 
-      {team.map((member, index) => (
+      {visibleTeam.map((member, index) => (
         <WorkloadMemberCard
           key={member.id}
           member={member}

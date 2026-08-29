@@ -8,6 +8,7 @@ import { processesRoutes } from './routes/processes.routes';
 import { teamRoutes } from './routes/team.routes';
 import { feedbackRoutes } from './routes/feedback.routes';
 import { notificationsRoutes } from './routes/notifications.routes';
+import { managementReviewRoutes } from './routes/management-review.routes';
 import { authenticateRequest } from './security/auth-guard';
 import { bootstrapSecurity } from './security/bootstrap';
 
@@ -45,6 +46,7 @@ export function buildServer() {
     await teamRoutes(api);
     await feedbackRoutes(api);
     await notificationsRoutes(api);
+    await managementReviewRoutes(api);
   }, { prefix: '/api' });
 
   return app;

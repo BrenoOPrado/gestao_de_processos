@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable, Platform } from 'react-native';
 import { BarChart, LineChart } from 'react-native-chart-kit';
 import { Card } from '@/components/ui/Card';
 import { colors, categoryColors, hexToRgba } from '@/config/theme';
@@ -132,35 +132,22 @@ export function EfficiencyCharts() {
             style={styles.chartScroll}
             contentContainerStyle={styles.chartScrollContent}
           >
-            <View
-              style={[
-                styles.chartCanvas,
-                { width: chartCanvasWidth(teamEntries.length, BAR_SLOT_WIDTH) },
-              ]}
-            >
-              <BarChart
-                data={{
-                  labels: teamEntries.map((entry) => personLabel(entry.userName)),
-                  datasets: [{ data: teamEntries.map((entry) => entry.general) }],
-                }}
-                width={chartCanvasWidth(teamEntries.length, BAR_SLOT_WIDTH)}
-                height={TEAM_CHART_HEIGHT}
-                fromZero
-                showValuesOnTopOfBars
-                withVerticalLabels={false}
-                yAxisLabel=""
-                yAxisSuffix="%"
-                chartConfig={{
-                  ...buildChartConfig(colors.indigo),
-                  barPercentage: BAR_SLOT_WIDTH / 2 / 32,
-                }}
-                style={styles.chart}
-              />
-              <View pointerEvents="none" style={[styles.barLabelsOverlay, { left: Y_AXIS_GUTTER }]}>
+            {Platform.OS === 'web' ? (
+              <View style={styles.webBarRow}>
                 {teamEntries.map((entry) => {
                   const { first, last } = personNameParts(entry.userName);
+                  const height = Math.max(4, Math.min(100, entry.general));
                   return (
-                    <View key={entry.userId} style={[styles.barLabelCell, { width: BAR_SLOT_WIDTH }]}>
+                    <View key={entry.userId} style={styles.webBarCol}>
+                      <Text style={styles.webBarValue}>{Math.round(entry.general)}%</Text>
+                      <View style={styles.webBarTrack}>
+                        <View
+                          style={[
+                            styles.webBarFill,
+                            { height: `${height}%`, backgroundColor: colors.indigo },
+                          ]}
+                        />
+                      </View>
                       <Text style={styles.barLabelText} numberOfLines={1}>
                         {first}
                       </Text>
@@ -173,7 +160,50 @@ export function EfficiencyCharts() {
                   );
                 })}
               </View>
-            </View>
+            ) : (
+              <View
+                style={[
+                  styles.chartCanvas,
+                  { width: chartCanvasWidth(teamEntries.length, BAR_SLOT_WIDTH) },
+                ]}
+              >
+                <BarChart
+                  data={{
+                    labels: teamEntries.map((entry) => personLabel(entry.userName)),
+                    datasets: [{ data: teamEntries.map((entry) => entry.general) }],
+                  }}
+                  width={chartCanvasWidth(teamEntries.length, BAR_SLOT_WIDTH)}
+                  height={TEAM_CHART_HEIGHT}
+                  fromZero
+                  showValuesOnTopOfBars
+                  withVerticalLabels={false}
+                  yAxisLabel=""
+                  yAxisSuffix="%"
+                  chartConfig={{
+                    ...buildChartConfig(colors.indigo),
+                    barPercentage: BAR_SLOT_WIDTH / 2 / 32,
+                  }}
+                  style={styles.chart}
+                />
+                <View pointerEvents="none" style={[styles.barLabelsOverlay, { left: Y_AXIS_GUTTER }]}>
+                  {teamEntries.map((entry) => {
+                    const { first, last } = personNameParts(entry.userName);
+                    return (
+                      <View key={entry.userId} style={[styles.barLabelCell, { width: BAR_SLOT_WIDTH }]}>
+                        <Text style={styles.barLabelText} numberOfLines={1}>
+                          {first}
+                        </Text>
+                        {last ? (
+                          <Text style={styles.barLabelText} numberOfLines={1}>
+                            {last}
+                          </Text>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
           </ScrollView>
         ) : (
           <Text style={styles.chartEmpty}>Sem dados para este mês.</Text>
@@ -229,26 +259,52 @@ export function EfficiencyCharts() {
             style={styles.chartScroll}
             contentContainerStyle={styles.chartScrollContent}
           >
-            <LineChart
-              data={{
-                labels: userEntries.map((entry) => monthShort(entry.month)),
-                datasets: [
-                  {
-                    data: userEntries.map((entry) => Number(entry[category])),
-                    color: (opacity = 1) => hexToRgba(activeCategory.color, opacity),
-                    strokeWidth: 2,
-                  },
-                ],
-              }}
-              width={chartCanvasWidth(userEntries.length, LINE_SLOT_WIDTH)}
-              height={LINE_CHART_HEIGHT}
-              fromZero
-              bezier
-              yAxisLabel=""
-              yAxisSuffix="%"
-              chartConfig={buildChartConfig(activeCategory.color)}
-              style={styles.chart}
-            />
+            {Platform.OS === 'web' ? (
+              <View style={styles.webLineRow}>
+                {userEntries.map((entry) => {
+                  const value = Number(entry[category]);
+                  const height = Math.max(4, Math.min(100, value));
+                  return (
+                    <View key={entry.month} style={styles.webLineCol}>
+                      <Text style={[styles.webLineValue, { color: activeCategory.color }]}>
+                        {Math.round(value)}%
+                      </Text>
+                      <View style={styles.webLineTrack}>
+                        <View
+                          style={[
+                            styles.webLineFill,
+                            { height: `${height}%`, backgroundColor: activeCategory.color },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.barLabelText}>{monthShort(entry.month)}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <LineChart
+                data={{
+                  labels: userEntries.map((entry) => monthShort(entry.month)),
+                  datasets: [
+                    {
+                      data: userEntries.map((entry) => Number(entry[category])),
+                      color: (opacity = 1) => hexToRgba(activeCategory.color, opacity),
+                      strokeWidth: 2,
+                    },
+                  ],
+                }}
+                width={chartCanvasWidth(userEntries.length, LINE_SLOT_WIDTH)}
+                height={LINE_CHART_HEIGHT}
+                fromZero
+                bezier
+                yAxisLabel=""
+                yAxisSuffix="%"
+                chartConfig={buildChartConfig(activeCategory.color)}
+                style={styles.chart}
+                withDots
+              />
+            )}
           </ScrollView>
         ) : (
           <Text style={styles.chartEmpty}>Sem dados para este colaborador.</Text>

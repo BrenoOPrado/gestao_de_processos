@@ -14,6 +14,7 @@ import {
   calculateWeightedStepHours,
   canStartOrCompleteStep,
   canUserActivateReactiveTemplate,
+  canReceiveActivityEvaluation,
   cloneStepsForProcess,
   computeStepDisplayLabels,
   getInitialActivationForCategory,
@@ -45,6 +46,7 @@ import { efficiencyFromVerifiedRecords } from './integrity-query';
 import {
   assertAssigneesInOrganization,
   assertProcessInOrganization,
+  evaluableUserIds,
   membersInOrganization,
 } from '../security/tenant';
 
@@ -81,7 +83,9 @@ export function getTeamEfficiency(userId: string) {
  * gestor: valor geral (média das categorias com dados) + por categoria.
  */
 export function listMonthlyEfficiency(organizationId: string): MonthlyEfficiencyEntry[] {
-  const orgUsers = db.listUsers().filter((user) => user.organizationId === organizationId);
+  const orgUsers = db.listUsers().filter(
+    (user) => user.organizationId === organizationId && user.role === 'employee',
+  );
   const nameById = new Map(orgUsers.map((user) => [user.id, user.name]));
   const orgUserIds = new Set(orgUsers.map((user) => user.id));
 
@@ -929,7 +933,7 @@ export function deleteProcess(
   }
 
   if (mode === 'disregard') {
-    notifyRecipients(uniqueAssigneesOfCompletedSteps(process.steps), {
+    notifyRecipients(evaluableUserIds(uniqueAssigneesOfCompletedSteps(process.steps)), {
       type: 'deletion',
       title: 'Processo cancelado',
       body: `"${process.title}" foi cancelado. As etapas feitas serão desconsideradas, salvo se você solicitar avaliação em até 7 dias.`,
@@ -1035,6 +1039,10 @@ export function respondDeletionConsent(
   decision: 'request_evaluation' | 'agree_disregard',
   processId?: string,
 ) {
+  const actor = db.findUserById(userId);
+  if (actor && !canReceiveActivityEvaluation(actor) && decision === 'request_evaluation') {
+    throw badRequest('Gestores não pedem nem recebem avaliação de eficiência.');
+  }
   const processHint = processId ? db.findProcessById(processId) : undefined;
   if (processHint && (!processHint.deletedAt || processHint.status !== 'cancelled')) {
     throw badRequest('Este processo foi restaurado pelo gestor.');

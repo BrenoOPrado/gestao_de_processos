@@ -23,6 +23,7 @@ import {
   resolveUserPermissions,
 } from '@/types';
 import { listDemoTeam, getTeamEfficiency } from '@/services/processes.service';
+import { listManagementTeamEfficiency } from '@/services/management-review.service';
 import { api } from '@/services/api';
 import { copyText } from '@/utils/clipboard';
 import { useProcessesStore } from '@/stores';
@@ -32,6 +33,14 @@ export default function TeamScreen() {
   const version = useProcessesStore((state) => state.version);
   const [inviteOpen, setInviteOpen] = useState(false);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: managementEfficiency } = useAsyncData(
+    () => listManagementTeamEfficiency(),
+    [version],
+  );
+  const managementRows = Array.isArray(managementEfficiency) ? managementEfficiency : [];
+  const managementById = Object.fromEntries(
+    managementRows.map((item) => [item.managerId, item]),
+  );
 
   return (
     <View style={styles.container}>
@@ -53,7 +62,13 @@ export default function TeamScreen() {
         </View>
 
         {team.map((member, index) => (
-          <TeamMemberCard key={member.id} member={member} index={index} version={version} />
+          <TeamMemberCard
+            key={member.id}
+            member={member}
+            index={index}
+            version={version}
+            managementEfficiency={managementById[member.id]?.efficiency ?? 0}
+          />
         ))}
       </ScrollView>
 
@@ -220,18 +235,24 @@ function TeamMemberCard({
   member,
   index,
   version,
+  managementEfficiency,
 }: {
   member: User;
   index: number;
   version: number;
+  managementEfficiency: number;
 }) {
   const notifyChange = useProcessesStore((state) => state.notifyChange);
   const { data: effMap = EMPTY_CATEGORY_EFFICIENCY } = useAsyncData(
-    () => getTeamEfficiency(member.id),
-    [member.id, version],
+    () =>
+      member.role === 'employee'
+        ? getTeamEfficiency(member.id)
+        : Promise.resolve(EMPTY_CATEGORY_EFFICIENCY),
+    [member.id, member.role, version],
   );
   const avg = averageCategoryEfficiency(effMap);
   const avgBand = getEfficiencyPresentation(avg);
+  const managementBand = getEfficiencyPresentation(managementEfficiency);
   const resolved = resolveUserPermissions(member);
   const [permissions, setPermissions] = useState<UserPermissions>(resolved);
   const [accessOpen, setAccessOpen] = useState(false);
@@ -265,37 +286,62 @@ function TeamMemberCard({
         <View style={styles.headerInfo}>
           <View style={styles.headerTop}>
             <Text style={styles.name}>{member.name}</Text>
-            <View style={styles.avgBlock}>
-              {avgBand.band === 'none' ? (
-                <Text style={[styles.avgBandLabel, { color: avgBand.color }]}>{avgBand.label}</Text>
-              ) : (
-                <>
-                  <Text style={[styles.avg, { color: avgBand.color }]}>{avg}%</Text>
+            {member.role === 'employee' ? (
+              <View style={styles.avgBlock}>
+                {avgBand.band === 'none' ? (
                   <Text style={[styles.avgBandLabel, { color: avgBand.color }]}>{avgBand.label}</Text>
-                </>
-              )}
-            </View>
+                ) : (
+                  <>
+                    <Text style={[styles.avg, { color: avgBand.color }]}>{avg}%</Text>
+                    <Text style={[styles.avgBandLabel, { color: avgBand.color }]}>{avgBand.label}</Text>
+                  </>
+                )}
+              </View>
+            ) : (
+              <View style={styles.avgBlock}>
+                {managementBand.band === 'none' ? (
+                  <Text style={[styles.avgBandLabel, { color: managementBand.color }]}>
+                    {managementBand.label}
+                  </Text>
+                ) : (
+                  <>
+                    <Text style={[styles.avg, { color: managementBand.color }]}>
+                      {managementEfficiency}%
+                    </Text>
+                    <Text style={[styles.avgBandLabel, { color: managementBand.color }]}>
+                      {managementBand.label}
+                    </Text>
+                  </>
+                )}
+              </View>
+            )}
           </View>
           <Text style={styles.role}>{member.jobTitle}</Text>
         </View>
       </View>
 
-      <View style={styles.categories}>
-        {(Object.keys(effMap) as TaskCategory[]).map((cat) => {
-          const band = getEfficiencyPresentation(effMap[cat]);
-          return (
-            <View
-              key={cat}
-              style={[styles.catBox, { backgroundColor: `${band.color}12`, borderColor: `${band.color}30` }]}
-            >
-              <Text style={[styles.catValue, { color: band.color }]}>
-                {band.band === 'none' ? band.label : `${effMap[cat]}%`}
-              </Text>
-              <Text style={styles.catLabel}>{CATEGORY_LABELS[cat]}</Text>
-            </View>
-          );
-        })}
-      </View>
+      {member.role === 'employee' ? (
+        <View style={styles.categories}>
+          {(Object.keys(effMap) as TaskCategory[]).map((cat) => {
+            const band = getEfficiencyPresentation(effMap[cat]);
+            return (
+              <View
+                key={cat}
+                style={[styles.catBox, { backgroundColor: `${band.color}12`, borderColor: `${band.color}30` }]}
+              >
+                <Text style={[styles.catValue, { color: band.color }]}>
+                  {band.band === 'none' ? band.label : `${effMap[cat]}%`}
+                </Text>
+                <Text style={styles.catLabel}>{CATEGORY_LABELS[cat]}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <Text style={styles.managerEvalHint}>
+          Eficiência em gestão — avaliação coletiva anônima dos colaboradores.
+        </Text>
+      )}
 
       {member.role === 'employee' ? (
         <View style={styles.accessBox}>

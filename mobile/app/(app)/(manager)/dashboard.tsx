@@ -18,6 +18,7 @@ export default function DashboardScreen() {
   const version = useProcessesStore((state) => state.version);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
   const employees = team.filter((member) => member.role === 'employee');
+  const statusTeam = team.filter((member) => member.id !== user?.id);
 
   const capacities = employees.map((member) =>
     calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours),
@@ -63,7 +64,7 @@ export default function DashboardScreen() {
           </Pressable>
         </View>
 
-        {team.map((member, index) => {
+        {statusTeam.map((member, index) => {
           const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
           return (
             <Card key={member.id} style={styles.memberCard}>

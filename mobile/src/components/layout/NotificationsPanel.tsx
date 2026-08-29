@@ -20,6 +20,7 @@ const ICONS: Record<AppNotification['type'], { name: keyof typeof MaterialCommun
   step_issue: { name: 'alert-circle-outline', color: colors.gold },
   deletion: { name: 'delete-clock-outline', color: colors.red },
   feedback: { name: 'star-outline', color: colors.gold },
+  management_review: { name: 'account-star-outline', color: colors.gold },
 };
 
 export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps) {
@@ -60,7 +61,7 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
           <Text style={styles.emptyText}>Nenhuma notificação no momento.</Text>
         )}
         {notifications.map((notification) => {
-          const icon = ICONS[notification.type];
+          const icon = ICONS[notification.type] ?? ICONS.info;
           const iconColor = notification.read ? colors.muted : icon.color;
           return (
             <View
