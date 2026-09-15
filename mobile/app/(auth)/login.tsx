@@ -11,7 +11,6 @@ import { Link, router } from 'expo-router';
 import { Button, TextInput, HelperText } from 'react-native-paper';
 import { loginScreenStyles as styles } from '@/config/styles';
 import { useAuthStore } from '@/stores';
-import { isFirebaseConfigured } from '@/config/firebase';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('gestor@ascendra.demo');
@@ -74,17 +73,15 @@ export default function LoginScreen() {
             Entrar
           </Button>
 
-          {!isFirebaseConfigured && (
-            <View style={styles.demoBox}>
-              <Text style={styles.demoTitle}>Modo demonstração (sem Firebase)</Text>
-              <Button mode="outlined" onPress={() => handleDemo('manager')} style={styles.demoButton}>
-                Entrar como Gestor
-              </Button>
-              <Button mode="outlined" onPress={() => handleDemo('employee')} style={styles.demoButton}>
-                Entrar como Funcionário
-              </Button>
-            </View>
-          )}
+          <View style={styles.demoBox}>
+            <Text style={styles.demoTitle}>Contas de demonstração</Text>
+            <Button mode="outlined" onPress={() => handleDemo('manager')} style={styles.demoButton}>
+              Entrar como Gestor
+            </Button>
+            <Button mode="outlined" onPress={() => handleDemo('employee')} style={styles.demoButton}>
+              Entrar como Funcionário
+            </Button>
+          </View>
 
           <Link href="/(auth)/register" asChild>
             <Button mode="text">Criar organização</Button>

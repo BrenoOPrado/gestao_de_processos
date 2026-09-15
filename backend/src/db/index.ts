@@ -1,10 +1,10 @@
 /**
  * Camada de acesso a dados (repositório).
  *
- * Hoje usa um banco em memória (seed a partir dos dados de demonstração), mas
- * este é o único ponto que precisaria mudar para plugar Firestore/Postgres no
- * futuro — os serviços dependem apenas destas funções, não da implementação.
+ * Os serviços dependem só destas funções. A implementação de trabalho continua
+ * no domínio do seed (`mock/`); SQLite é a fonte durável, com o mesmo contrato.
  */
+export { initDatabase, persistWorkingDatabase, closeDatabase, getDatabaseInfo } from './sqlite';
 export {
   MOCK_DATABASE as database,
   getMockUsers as listUsers,
@@ -22,7 +22,6 @@ export {
   replaceMockInvite as replaceInvite,
   getMockUserById as findUserById,
   getMockUserByEmail as findUserByEmail,
-  getMockUserByCredentials as findUserByCredentials,
   getMockTeamAsUsers as listTeam,
   toPublicUser,
   getMockProcesses as listProcesses,
@@ -79,4 +78,5 @@ export {
   listManagementReviewResponsesForManager,
   findManagementReviewResponse,
   insertManagementReviewResponse,
+  updateMockProcessFields as updateProcessFields,
 } from '@mock';

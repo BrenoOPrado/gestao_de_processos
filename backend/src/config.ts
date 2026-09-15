@@ -4,6 +4,9 @@ const smtpPort = Number(process.env.SMTP_PORT ?? 587);
 export const config = {
   port: Number(process.env.PORT ?? 4000),
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
+  /** Caminho do SQLite. Vazio = pasta de dados do usuário (fora do OneDrive). */
+  databasePath: process.env.DATABASE_PATH?.trim() ?? '',
+  databaseReset: process.env.DATABASE_RESET === '1',
   /** Base do app (web) para montar o link de convite. */
   publicAppUrl: (process.env.PUBLIC_APP_URL ?? 'http://localhost:8081').replace(/\/$/, ''),
   smtp: {

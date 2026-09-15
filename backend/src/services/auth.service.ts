@@ -46,6 +46,7 @@ export async function authenticate(email: string, password: string): Promise<Aut
 
   if (!isHashedPassword(stored.password)) {
     stored.password = await hashPassword(stored.password);
+    db.replaceUser(stored);
   }
 
   const valid = await verifyPassword(password, stored.password);

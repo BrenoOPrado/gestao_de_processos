@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { User, AppNotification, Organization } from '@/types';
 import { AuthSession, getDemoSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
-import { isFirebaseConfigured } from '@/config/firebase';
 import { api } from '@/services/api';
 import { loadPersistedAuthToken, persistAuthToken, getAuthToken } from '@/services/session-token';
 
@@ -25,25 +24,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   isLoading: false,
   isReady: false,
-  isDemoMode: !isFirebaseConfigured,
+  isDemoMode: false,
   error: null,
 
   initialize: async () => {
     await loadPersistedAuthToken();
     if (!getAuthToken()) {
-      set({ session: null, isDemoMode: !isFirebaseConfigured, isReady: true });
+      set({ session: null, isDemoMode: false, isReady: true });
       return;
     }
     try {
       const { user, organization } = await api.auth.me();
       set({
-        session: { firebaseUser: { uid: user.id } as never, profile: user, organization },
-        isDemoMode: !isFirebaseConfigured,
+        session: { profile: user, organization },
+        isDemoMode: false,
         isReady: true,
       });
     } catch {
       await persistAuthToken(null);
-      set({ session: null, isDemoMode: !isFirebaseConfigured, isReady: true });
+      set({ session: null, isDemoMode: false, isReady: true });
     }
   },
 
@@ -51,7 +50,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const session = await loginUser(email, password);
-      set({ session, isLoading: false, isDemoMode: !isFirebaseConfigured });
+      set({ session, isLoading: false, isDemoMode: false });
     } catch (error) {
       set({
         isLoading: false,
@@ -65,7 +64,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const session = await createOrganizationAccount(input);
-      set({ session, isLoading: false, isDemoMode: !isFirebaseConfigured });
+      set({ session, isLoading: false, isDemoMode: false });
     } catch (error) {
       set({
         isLoading: false,
@@ -79,7 +78,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const session = await acceptInvite(input);
-      set({ session, isLoading: false, isDemoMode: !isFirebaseConfigured });
+      set({ session, isLoading: false, isDemoMode: false });
     } catch (error) {
       set({
         isLoading: false,

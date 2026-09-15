@@ -9,6 +9,7 @@ import { teamRoutes } from './routes/team.routes';
 import { feedbackRoutes } from './routes/feedback.routes';
 import { notificationsRoutes } from './routes/notifications.routes';
 import { managementReviewRoutes } from './routes/management-review.routes';
+import { initDatabase, persistWorkingDatabase, closeDatabase } from './db';
 import { authenticateRequest } from './security/auth-guard';
 import { bootstrapSecurity } from './security/bootstrap';
 
@@ -36,7 +37,12 @@ export function buildServer() {
     reply.code(status).send({ error: error.message ?? 'Erro interno do servidor.' });
   });
 
-  app.get('/health', async () => ({ status: 'ok', service: 'ascendra-api', time: new Date().toISOString() }));
+  app.get('/health', async () => ({
+    status: 'ok',
+    service: 'ascendra-api',
+    persistence: 'sqlite',
+    time: new Date().toISOString(),
+  }));
 
   app.register(async (api) => {
     api.addHook('preHandler', authenticateRequest);
@@ -49,12 +55,27 @@ export function buildServer() {
     await managementReviewRoutes(api);
   }, { prefix: '/api' });
 
+  app.addHook('onResponse', () => {
+    try {
+      persistWorkingDatabase();
+    } catch (error) {
+      app.log.error(error);
+    }
+  });
+
+  app.addHook('onClose', async () => {
+    closeDatabase();
+  });
+
   return app;
 }
 
 async function start() {
+  const storage = initDatabase();
   await bootstrapSecurity();
+  persistWorkingDatabase();
   const app = buildServer();
+  app.log.info(`Persistência SQLite em ${storage.path}${storage.seeded ? ' (seed inicial)' : ''}`);
   try {
     await app.listen({ port: config.port, host: '0.0.0.0' });
   } catch (err) {

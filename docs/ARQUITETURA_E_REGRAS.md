@@ -3,7 +3,7 @@
 Documento de referência do sistema de gestão de processos, carga de trabalho e feedback de desempenho.
 
 **Versão do app:** 1.0.0  
-**Última atualização:** agosto/2026
+**Última atualização:** setembro/2026
 
 ---
 
@@ -43,8 +43,8 @@ O projeto é um **monorepo (npm workspaces)** com front-end e back-end separados
 | UI                        | React Native Paper, componentes em `src/components`    |
 | Estado global (app)       | Zustand (`src/stores`)                                 |
 | Cliente HTTP (app)        | `src/services/api.ts` (tipado sobre `fetch`)           |
-| Dados (API)               | Repositório em memória (seed via `mock/`), pronto para Firestore/Postgres |
-| Auth (opcional)           | Firebase Auth — preparado em `src/config/firebase.ts`  |
+| Dados (API)               | SQLite (repositório em `backend/src/db`; seed via `mock/`) |
+| Auth                      | JWT emitido pela API (`AUTH_SECRET`)                   |
 
 ---
 
@@ -72,8 +72,8 @@ FRONT-END (app Expo)                         BACK-END (API Fastify)
 
 1. **Separação front/back** — o app não acessa dados nem executa regras robustas diretamente; ele chama a API REST via `src/services/api.ts`.
 2. **Domínio compartilhado** — fórmulas, validações e rotulagem vivem em `@ascendra/shared` e são usadas **igualmente** pelo back-end (autoridade) e pelo app (exibição/validação de formulário). Sem duplicação.
-3. **Back-end dono da verdade** — `backend/src/services` orquestra as regras e `backend/src/db` é o único ponto que conhece a origem dos dados (hoje in-memory; amanhã Firestore/Postgres).
-4. **Tipos centralizados** — entidades e contratos em `@ascendra/shared/types.ts`; `src/types` e `src/domain` do app apenas reexportam.
+3. **Back-end dono da verdade** — `backend/src/services` orquestra as regras e `backend/src/db` é o único ponto que conhece a origem dos dados (SQLite durável; seed de `mock/` só na primeira execução).
+4. **Tipos centralizados** — entidades e contratos em `@ascendra/shared`; o app importa via `@/types` e `@/domain`.
 
 ---
 
@@ -90,9 +90,8 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 │   │       └── (employee)/  Abas: Tarefas, Processos, Perfil
 │   └── src/
 │       ├── components/      UI (process/, layout/, ui/)
-│       ├── config/          Tema, Firebase, api.ts (URL base da API)
-│       ├── domain/          Reexporta @ascendra/shared (compatibilidade de imports)
-│       ├── services/        api.ts (cliente HTTP tipado) + serviços legados
+│       ├── config/          Tema, URL da API (config/api.ts)
+│       ├── services/        api.ts (cliente HTTP tipado) + serviços
 │       ├── stores/          Zustand
 │       └── types/           Reexporta @ascendra/shared
 │
@@ -107,19 +106,22 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 │   │   ├── server.ts        Bootstrap Fastify + CORS + rotas (prefixo /api)
 │   │   ├── config.ts        PORT, CORS_ORIGIN
 │   │   ├── errors.ts        HttpError → status HTTP
-│   │   ├── db/index.ts      Repositório (in-memory; único ponto a trocar por Firestore)
+│   │   ├── db/              Repositório SQLite (schema + persistência; seed via mock)
+│   │   │   ├── index.ts     Contrato usado pelos serviços
+│   │   │   ├── schema.ts    DDL (tenant, FKs, JSON de domínio)
+│   │   │   └── sqlite.ts    Conexão, migração, load/save
 │   │   ├── services/        auth, processes, feedback (regras de negócio)
 │   │   └── routes/          auth, processes, team, feedback (endpoints)
 │   └── .env.example
 │
 ├── mock/
 │   ├── data/                Seeds estáticos (usados pela API como dados iniciais)
-│   ├── index.ts             Consultas e mutações em memória
-│   └── types.ts             Tipos específicos do mock
-└── firebase/                Regras e functions (futuro)
+│   ├── index.ts             Consultas e mutações do working set
+│   └── types.ts             Tipos específicos do seed
+└── docs/                    Documentação
 ```
 
-### Módulos de domínio (`shared/src/domain/`, reexportados por `src/domain/`)
+### Módulos de domínio (`shared/src/domain/`)
 
 | Arquivo                 | Responsabilidade                                      |
 |-------------------------|-------------------------------------------------------|
@@ -500,7 +502,7 @@ Impedimentos ficam em `inheritedProblems` com autor, timestamp e decisão do ges
 ### 6.12 Formato de datas
 
 - Padrão único no sistema: **DD-MM-AAAA**
-- Implementado em `shared/src/domain/date-format.ts` (reexportado por `src/domain/`)
+- Implementado em `shared/src/domain/date-format.ts`
 - Componente `DateInputField` para entrada com calendário
 
 ### 6.13 Exclusão de processo (gestor)
@@ -618,21 +620,36 @@ Gestão de Processos → Excluir → DeleteProcessModal
 
 ## 10. Persistência
 
-### Mock (desenvolvimento)
+A API usa **SQLite** como fonte durável. Os serviços continuam falando só com `backend/src/db` — as mesmas funções de antes. O seed de `mock/` entra **somente se o arquivo estiver vazio**, então o resultado da demonstração na primeira subida é o mesmo de hoje.
 
-`MOCK_DATABASE` em `mock/index.ts` espelha coleções:
+```
+serviços  →  backend/src/db (contrato)  →  working set (mock/index.ts)
+                                         →  SQLite (schema + payload JSON)
+```
 
-`users`, `processes`, `steps`, `assignments`, `individualRecords`, `taskPerformances`, `monthlyHistory`, `notifications`, `inheritedProblems`, `activityFeedbacks`, etc.
+Arquivo padrão (fora do OneDrive, para não corromper o banco nem vazar o arquivo no repositório):
 
-Mutações chamam `rehydrateDatabase()` para recalcular urgência e carga.
+- Windows: `%LOCALAPPDATA%\Ascendra\ascendra.sqlite`
+- Linux/macOS: `~/.local/share/ascendra/ascendra.sqlite`
+- Override: `DATABASE_PATH` em `backend/.env`
+- Recriar o seed: `DATABASE_RESET=1`
 
-### Firebase (produção — planejado)
+### Segurança em repouso
 
-Coleções definidas em `src/config/firebase.ts`:
+| Dado | Proteção |
+|------|----------|
+| Senhas | scrypt (nunca texto plano após o bootstrap) |
+| Notas/comentários de feedback e justificativas da avaliação coletiva | AES-256-GCM (`DATA_SECRET`) |
+| Comentários, impedimentos e mensagens de sobrecarga | AES-256-GCM no arquivo SQLite |
+| Convites | só o hash do token é guardado |
+| Eficiência individual | HMAC de integridade no servidor |
+| Isolamento entre empresas | `organization_id` em toda tabela de negócio + JWT |
 
-`users`, `processes`, `steps`, `assignments`, `taskPerformance`, `monthlyHistory`, etc.
+Consultas usam statements parametrizados. O arquivo não vai para o git.
 
-Regras em `firebase/firestore.rules`. A lógica de domínio deve ser reutilizada; apenas a camada de repositório troca mock por Firestore.
+### Seed (`mock/`)
+
+`MOCK_DATABASE` em `mock/index.ts` continua sendo o working set (mutações e `rehydrateDatabase()`). Isso preserva urgência, carga e o restante das regras.
 
 ---
 
@@ -834,7 +851,7 @@ Padrão único do projeto:
 
 1. **Front/back separados** — o app consome a API; regras robustas e dados ficam no back-end
 2. **Domínio compartilhado** — `@ascendra/shared` evita duplicação entre app e API
-3. **Repositório plugável** — trocar `backend/src/db` migra de in-memory para Firestore/Postgres sem tocar em serviços/rotas
+3. **Repositório plugável** — serviços/rotas não conhecem SQLite; só `backend/src/db` fala com o arquivo
 4. **Fatores de feedback configuráveis** — constantes em `shared/src/types.ts`
 5. **Grafo de etapas** — `dependsOn` suporta paralelismo e convergência sem alterar o modelo
 6. **Rastreabilidade** — toda nota derivada guarda motivo e fórmula aplicada
@@ -860,7 +877,7 @@ Padrão único do projeto:
 | Gráficos do Dashboard | `mobile/src/components/dashboard/EfficiencyCharts.tsx` |
 | Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |
-| Repositório (dados)   | `backend/src/db/index.ts` + `mock/` |
+| Repositório (dados)   | `backend/src/db/` (SQLite) + working set em `mock/` |
 | Dados demo            | `mock/data/*.mock.ts` |
 
 ---

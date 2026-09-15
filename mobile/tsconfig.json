@@ -10,14 +10,11 @@
       "@ascendra/shared/*": [
         "../shared/src/*"
       ],
+      "@/domain/*": [
+        "../shared/src/domain/*"
+      ],
       "@/*": [
         "./src/*"
-      ],
-      "@mock": [
-        "../mock/index.ts"
-      ],
-      "@mock/*": [
-        "../mock/*"
       ]
     }
   },

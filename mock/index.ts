@@ -18,14 +18,9 @@ import { MOCK_ORGANIZATION } from './data/organization.mock';
 import { MOCK_USERS } from './data/users.mock';
 import { MOCK_PROCESSES } from './data/processes.mock';
 import { MOCK_STEPS } from './data/steps.mock';
-import { MOCK_ASSIGNMENTS } from './data/assignments.mock';
 import { MOCK_INDIVIDUAL_RECORDS } from './data/individual-records.mock';
 import { MOCK_TASK_PERFORMANCES } from './data/task-performances.mock';
-import { MOCK_MANAGER_EVALUATIONS } from './data/manager-evaluations.mock';
 import { MOCK_MONTHLY_HISTORY, buildMonthlyHistoryFromRecords } from './data/monthly-history.mock';
-import { MOCK_COMMENTS } from './data/comments.mock';
-import { MOCK_FEEDBACKS } from './data/feedbacks.mock';
-import { MOCK_CONFLICT_NOTIFICATIONS } from './data/conflict-notifications.mock';
 import { MOCK_NOTIFICATIONS } from './data/notifications.mock';
 import { MOCK_INHERITED_PROBLEMS } from './data/inherited-problems.mock';
 import { MOCK_ACTIVITY_FEEDBACKS } from './data/activity-feedbacks.mock';
@@ -106,21 +101,21 @@ const PROCESS_URGENCY_MAP = Object.fromEntries(
 );
 const HYDRATED_USERS = hydrateUsers(MOCK_STEPS, PROCESS_URGENCY_MAP);
 
-/** Banco de dados mock completo — espelha as coleções do Firestore. */
+/** Working set em memória, persistido no SQLite. */
 export const MOCK_DATABASE: MockDatabase = {
   organizations: [MOCK_ORGANIZATION],
   invites: [],
   users: HYDRATED_USERS,
   processes: HYDRATED_PROCESSES,
   steps: MOCK_STEPS,
-  assignments: MOCK_ASSIGNMENTS,
+  assignments: [],
   individualRecords: MOCK_INDIVIDUAL_RECORDS,
   taskPerformances: MOCK_TASK_PERFORMANCES,
-  managerEvaluations: MOCK_MANAGER_EVALUATIONS,
+  managerEvaluations: [],
   monthlyHistory: MOCK_MONTHLY_HISTORY,
-  comments: MOCK_COMMENTS,
-  feedbacks: MOCK_FEEDBACKS,
-  conflictNotifications: MOCK_CONFLICT_NOTIFICATIONS,
+  comments: [],
+  feedbacks: [],
+  conflictNotifications: [],
   notifications: MOCK_NOTIFICATIONS,
   inheritedProblems: [...MOCK_INHERITED_PROBLEMS],
   activityFeedbacks: [...MOCK_ACTIVITY_FEEDBACKS],
@@ -162,15 +157,6 @@ export function getMockUserById(id: string): MockUser | undefined {
 
 export function getMockUserByEmail(email: string): MockUser | undefined {
   return MOCK_DATABASE.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-}
-
-export function getMockUserByCredentials(
-  email: string,
-  password: string,
-): MockUser | undefined {
-  const user = getMockUserByEmail(email);
-  if (!user || user.password !== password) return undefined;
-  return user;
 }
 
 export function getMockProcesses(): Process[] {
@@ -427,6 +413,38 @@ function normalizeStepAssignees(step: Step): Step {
           ? 'pending'
           : step.status,
   };
+}
+
+export function applyPersistedDatabase(snapshot: MockDatabase): void {
+  MOCK_DATABASE.organizations = snapshot.organizations;
+  MOCK_DATABASE.invites = snapshot.invites;
+  MOCK_DATABASE.users = snapshot.users;
+  MOCK_DATABASE.processes = snapshot.processes;
+  MOCK_DATABASE.steps = snapshot.steps;
+  MOCK_DATABASE.assignments = snapshot.assignments;
+  MOCK_DATABASE.individualRecords = snapshot.individualRecords;
+  MOCK_DATABASE.taskPerformances = snapshot.taskPerformances;
+  MOCK_DATABASE.managerEvaluations = snapshot.managerEvaluations;
+  MOCK_DATABASE.monthlyHistory = snapshot.monthlyHistory;
+  MOCK_DATABASE.comments = snapshot.comments;
+  MOCK_DATABASE.feedbacks = snapshot.feedbacks;
+  MOCK_DATABASE.conflictNotifications = snapshot.conflictNotifications;
+  MOCK_DATABASE.notifications = snapshot.notifications;
+  MOCK_DATABASE.inheritedProblems = snapshot.inheritedProblems;
+  MOCK_DATABASE.activityFeedbacks = snapshot.activityFeedbacks;
+  MOCK_DATABASE.deletionConsents = snapshot.deletionConsents;
+  MOCK_DATABASE.overloadConsents = snapshot.overloadConsents;
+  MOCK_DATABASE.managementReviewTopics = snapshot.managementReviewTopics;
+  MOCK_DATABASE.managementReviewSettings = snapshot.managementReviewSettings;
+  MOCK_DATABASE.managementReviewCycles = snapshot.managementReviewCycles;
+  MOCK_DATABASE.managementReviewResponses = snapshot.managementReviewResponses;
+}
+
+export function updateMockProcessFields(processId: string, patch: Partial<Process>): Process | undefined {
+  const index = MOCK_DATABASE.processes.findIndex((process) => process.id === processId);
+  if (index < 0) return undefined;
+  MOCK_DATABASE.processes[index] = { ...MOCK_DATABASE.processes[index], ...patch };
+  return MOCK_DATABASE.processes[index];
 }
 
 export function insertMockProcess(process: Process, steps: Step[]): Process {

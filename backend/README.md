@@ -22,6 +22,7 @@ PORT=4000
 CORS_ORIGIN=*
 AUTH_SECRET=
 DATA_SECRET=
+DATABASE_PATH=
 PUBLIC_APP_URL=http://localhost:8081
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
@@ -46,14 +47,18 @@ src/
 ├── server.ts     Bootstrap Fastify + CORS + registro de rotas (prefixo /api)
 ├── config.ts     PORT / CORS_ORIGIN
 ├── errors.ts     HttpError → status HTTP
-├── db/           Repositório (in-memory; único ponto a trocar por Firestore/Postgres)
+├── db/           Repositório SQLite (schema, load/save; seed via mock)
 ├── services/     Regras de negócio (auth, processes, feedback)
 └── routes/       Endpoints REST
 ```
 
 ## Dados
 
-Hoje o repositório é **em memória**, populado com o seed de demonstração de `mock/`. Como os serviços dependem apenas de `src/db`, migrar para Firestore/Postgres significa reimplementar somente `src/db/index.ts`.
+O repositório usa **SQLite**. Na primeira execução o arquivo é criado com o seed de `mock/` (as mesmas contas e números da demonstração). Depois disso, criações, edições e respostas sobrevivem ao restart da API.
+
+O arquivo padrão fica em `%LOCALAPPDATA%/Ascendra/ascendra.sqlite` (Windows) ou `~/.local/share/ascendra/ascendra.sqlite`. Defina `DATABASE_PATH` para outro lugar. `DATABASE_RESET=1` apaga o arquivo e volta ao seed.
+
+Senhas entram com hash scrypt; feedback, justificativas e textos sensíveis ficam cifrados no disco (`DATA_SECRET`). Cada tabela de negócio tem `organization_id`.
 
 Tipos e regras de domínio vêm de `@ascendra/shared`, compartilhados com o app.
 

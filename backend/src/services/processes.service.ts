@@ -771,15 +771,11 @@ function maybeCompleteProcess(processId: string) {
   const process = db.findProcessById(processId);
   if (!process || process.status === 'completed' || process.status === 'cancelled') return;
 
-  const index = db.database.processes.findIndex((item) => item.id === processId);
-  if (index >= 0) {
-    db.database.processes[index] = {
-      ...process,
-      status: 'completed',
-      activationStatus: 'completed',
-      updatedAt: new Date().toISOString(),
-    };
-  }
+  db.updateProcessFields(processId, {
+    status: 'completed',
+    activationStatus: 'completed',
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 export function completeStep(input: {

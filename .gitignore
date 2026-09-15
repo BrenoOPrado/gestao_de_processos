@@ -36,6 +36,12 @@ yarn-error.*
 .env
 .env.local
 
+# sqlite (dados locais; o arquivo real fica fora do repositório por padrão)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+backend/data/
+
 # typescript
 *.tsbuildinfo
 

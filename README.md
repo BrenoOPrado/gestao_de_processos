@@ -15,8 +15,8 @@ O projeto é um **monorepo** (npm workspaces) com o front-end (app mobile) separ
 | Navegação | Expo Router |
 | UI | React Native Paper |
 | Estado | Zustand |
-| Dados (API) | Repositório em memória (seed de demonstração), pronto para trocar por Firestore/Postgres |
-| Auth (opcional) | Firebase Auth |
+| Dados (API) | SQLite (seed de demonstração na primeira execução) |
+| Auth | JWT emitido pela API |
 | PDF | expo-print + expo-sharing |
 
 ## Arquitetura (monorepo)
@@ -31,9 +31,8 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 │   │   └── (app)/           # App autenticado (manager/ e employee/)
 │   ├── src/
 │   │   ├── components/      # UI reutilizável
-│   │   ├── config/          # Tema, Firebase e URL da API (config/api.ts)
-│   │   ├── domain/          # Reexporta @ascendra/shared (compatibilidade)
-│   │   ├── services/        # api.ts (cliente HTTP tipado) + serviços legados
+│   │   ├── config/          # Tema e URL da API (config/api.ts)
+│   │   ├── services/        # api.ts (cliente HTTP tipado) + serviços
 │   │   ├── stores/          # Estado global (Zustand)
 │   │   └── types/           # Reexporta @ascendra/shared
 │   ├── app.json · metro.config.js · babel.config.js · tsconfig.json
@@ -48,19 +47,18 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 │   └── src/
 │       ├── server.ts        # Bootstrap Fastify + CORS + rotas (prefixo /api)
 │       ├── config.ts        # Porta e CORS
-│       ├── db/              # Repositório (in-memory, seed via mock) — único ponto a trocar
+│       ├── db/              # Repositório SQLite (seed via mock na 1ª execução)
 │       ├── services/        # Regras de negócio (processos, feedback, auth)
 │       └── routes/          # Endpoints REST
 │
 ├── mock/                    # Dados de demonstração (seed do repositório da API)
 ├── docs/                    # Documentação
-└── firebase/                # Regras Firestore
 ```
 
 ### Fluxo de dados
 
 ```
-App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  Repositório (in-memory / futuro Firestore)
+App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  SQLite (seed via mock na 1ª execução)
    │                        │
    └── src/services/api.ts  └── usa @ascendra/shared (tipos + regras de domínio)
 ```
@@ -84,8 +82,8 @@ Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via 
 - **Papéis**: gestor e funcionário com navegação distinta
 - **Organizações**: o mesmo app atende várias empresas; cada sessão só vê a própria (`organizationId` no JWT)
 - **Convites**: o gestor chama colaboradores/gestores por e-mail; a API envia o link (12 horas, uso único)
-- **Segurança**: senha com hash scrypt, sessão JWT, feedback cifrado (AES-GCM) só para o gestor, eficiência do perfil assinada e recalculada no servidor
-- **Modo demo**: funciona sem Firebase configurado
+- **Segurança**: senha com hash scrypt, sessão JWT, SQLite com `organization_id` e textos sensíveis cifrados (AES-GCM), eficiência do perfil assinada e recalculada no servidor
+- **Modo demo**: botões na tela de login com as contas de `mock/`
 
 ## Como executar
 
@@ -103,7 +101,7 @@ npm run backend
 # API em http://localhost:4000  (health: http://localhost:4000/health)
 ```
 
-Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PORT`, `CORS_ORIGIN`, `AUTH_SECRET`, `DATA_SECRET`, `PUBLIC_APP_URL` (base dos links de convite; padrão `http://localhost:8081`) e **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) para o convite chegar na caixa de e-mail.
+Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PORT`, `CORS_ORIGIN`, `AUTH_SECRET`, `DATA_SECRET`, `DATABASE_PATH` (SQLite; padrão `%LOCALAPPDATA%/Ascendra/ascendra.sqlite`), `PUBLIC_APP_URL` (base dos links de convite; padrão `http://localhost:8081`) e **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) para o convite chegar na caixa de e-mail.
 
 ### 2) Aponte o app para a API
 
@@ -144,13 +142,7 @@ Sem arquivo `.env`, use os botões na tela de login:
 - **Entrar como Gestor**
 - **Entrar como Funcionário**
 
-Não é necessário Firebase para testar.
-
-### Firebase (produção)
-
-1. Copie `.env.example` para `.env`
-2. Preencha as variáveis `EXPO_PUBLIC_FIREBASE_*` do console Firebase
-3. Implante as regras: `firebase deploy --only firestore:rules`
+Não é necessário configurar nada além da API para testar.
 
 ## Design
 
@@ -174,9 +166,8 @@ Se ainda falhar, copie a mensagem de erro do terminal e peça ajuda.
 
 ## Roadmap
 
-- [ ] Cloud Functions (conflito de edição, histórico mensal)
+- [ ] Persistência Postgres gerenciada (o SQLite local já está em uso)
 - [ ] Integração FCM para notificações push
-- [ ] Persistência Firestore em tempo real
 - [ ] Avaliação mensal do gestor (0–10)
 - [ ] Testes automatizados
 

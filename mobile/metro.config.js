@@ -15,8 +15,8 @@ config.resolver.nodeModulesPaths = [
 
 config.resolver.alias = {
   '@ascendra/shared': path.resolve(monorepoRoot, 'shared/src'),
+  '@/domain': path.resolve(monorepoRoot, 'shared/src/domain'),
   '@': path.resolve(projectRoot, 'src'),
-  '@mock': path.resolve(monorepoRoot, 'mock'),
 };
 
 module.exports = config;
