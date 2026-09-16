@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, TextInput, HelperText } from 'react-native-paper';
-import { registerScreenStyles as styles } from '@/config/styles';
 import { useAuthStore } from '@/stores';
 import { api } from '@/services/api';
-import { MIN_PASSWORD_LENGTH, OrganizationInvitePreview } from '@/types';
+import { MIN_PASSWORD_LENGTH, OrganizationInvitePreview, isHexColor } from '@/types';
+import { useAppTheme } from '@/theme';
+import { ColorSwatchField } from '@/components/settings/ColorSwatchField';
+import { lightPalette } from '@/config/theme';
+import { screenKeyboardBehavior } from '@/utils/keyboard';
 
 function firstParam(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? '';
@@ -15,6 +18,8 @@ function firstParam(value: string | string[] | undefined): string {
 const ROLE_LABEL = { manager: 'Gestor', employee: 'Colaborador' } as const;
 
 export default function RegisterScreen() {
+  const { styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.registerScreenStyles;
   const params = useLocalSearchParams<{ invite?: string; token?: string }>();
   const inviteId = firstParam(params.invite);
   const token = firstParam(params.token);
@@ -24,6 +29,9 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [primary, setPrimary] = useState(lightPalette.indigo);
+  const [secondary, setSecondary] = useState(lightPalette.purple);
+  const [accent, setAccent] = useState(lightPalette.green);
   const [preview, setPreview] = useState<OrganizationInvitePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(isInvite);
@@ -68,6 +76,10 @@ export default function RegisterScreen() {
           name: name.trim(),
           email: email.trim(),
           password,
+          brandColors:
+            isHexColor(primary) && isHexColor(secondary) && isHexColor(accent)
+              ? { primary, secondary, accent }
+              : undefined,
         });
       }
       router.replace('/');
@@ -79,9 +91,9 @@ export default function RegisterScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={screenKeyboardBehavior}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{isInvite ? 'Aceitar convite' : 'Criar organização'}</Text>
         <Text style={styles.subtitle}>
           {isInvite
@@ -127,6 +139,12 @@ export default function RegisterScreen() {
               mode="outlined"
               style={styles.input}
             />
+            <Text style={styles.hint}>
+              Cores da organização (opcional). Puxe as barras RGB; depois cada pessoa escolhe claro, escuro ou este tema.
+            </Text>
+            <ColorSwatchField label="Cor principal" value={primary} onChange={setPrimary} />
+            <ColorSwatchField label="Cor secundária" value={secondary} onChange={setSecondary} />
+            <ColorSwatchField label="Cor de destaque" value={accent} onChange={setAccent} />
           </>
         ) : null}
 

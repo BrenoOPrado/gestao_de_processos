@@ -4,15 +4,17 @@ import {
   Text,
   Image,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Button, TextInput, HelperText } from 'react-native-paper';
-import { loginScreenStyles as styles } from '@/config/styles';
 import { useAuthStore } from '@/stores';
+import { useAppTheme } from '@/theme';
+import { screenKeyboardBehavior } from '@/utils/keyboard';
 
 export default function LoginScreen() {
+  const { styles: allStyles } = useAppTheme();
+  const styles = allStyles.loginScreenStyles;
   const [email, setEmail] = useState('gestor@ascendra.demo');
   const [password, setPassword] = useState('demo123456');
   const { login, enterDemo, isLoading, error, clearError } = useAuthStore();
@@ -40,9 +42,9 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={screenKeyboardBehavior}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={allStyles.screenFill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Image source={require('../../assets/images/icon.png')} style={styles.logo} />
           <Text style={styles.brand}>ASCENDRA</Text>

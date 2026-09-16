@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors } from '@/config/theme';
 import { useAuthStore, useCurrentUser } from '@/stores';
 import { canManageOwnProcesses } from '@/types';
+import { useAppTheme } from '@/theme';
+import { useTabBarLabelStyle, useTabBarStyle } from '@/hooks/useTabBarStyle';
 
 export default function EmployeeLayout() {
+  const { colors } = useAppTheme();
+  const tabBarStyle = useTabBarStyle();
+  const tabBarLabelStyle = useTabBarLabelStyle();
   const user = useCurrentUser();
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const canManage = user ? canManageOwnProcesses(user) : false;
@@ -31,13 +35,9 @@ export default function EmployeeLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.indigo,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: {
-          backgroundColor: colors.white,
-          borderTopColor: colors.midGray,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 4,
-        },
+        sceneStyle: { backgroundColor: colors.canvas },
+        tabBarStyle,
+        tabBarLabelStyle,
       }}
     >
       <Tabs.Screen
@@ -71,10 +71,8 @@ export default function EmployeeLayout() {
       <Tabs.Screen
         name="profile"
         options={{
+          href: null,
           title: 'Perfil',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="account-outline" size={size} color={color} />
-          ),
         }}
       />
     </Tabs>

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { User, AppNotification, Organization } from '@/types';
+import { User, AppNotification, Organization, AppThemePreference, AppFontSizePreference } from '@/types';
 import { AuthSession, getDemoSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
 import { api } from '@/services/api';
 import { loadPersistedAuthToken, persistAuthToken, getAuthToken } from '@/services/session-token';
@@ -16,6 +16,8 @@ interface AuthState {
   acceptInvite: (input: AcceptInviteInput) => Promise<void>;
   enterDemo: (role?: 'manager' | 'employee') => Promise<void>;
   refreshUser: () => Promise<void>;
+  updateThemePreference: (themePreference: AppThemePreference) => Promise<void>;
+  updateFontSizePreference: (fontSizePreference: AppFontSizePreference) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -111,6 +113,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch {
       // silencioso: não deve bloquear a navegação
     }
+  },
+
+  updateThemePreference: async (themePreference) => {
+    const current = get().session;
+    if (!current) return;
+    const { user, organization } = await api.auth.updateTheme(themePreference);
+    set({ session: { ...current, profile: user, organization } });
+  },
+
+  updateFontSizePreference: async (fontSizePreference) => {
+    const current = get().session;
+    if (!current) return;
+    const { user, organization } = await api.auth.updateFontSize(fontSizePreference);
+    set({ session: { ...current, profile: user, organization } });
   },
 
   logout: async () => {

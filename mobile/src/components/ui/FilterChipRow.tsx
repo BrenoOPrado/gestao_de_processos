@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, Text, type ViewStyle } from 'react-native';
-import { colors } from '@/config/theme';
-import { managerProcessesStyles as styles } from '@/config/styles';
+import { washColor } from '@/config/theme';
+import { useAppTheme } from '@/theme';
 
 export interface FilterChipOption<T extends string> {
   key: T;
@@ -23,23 +23,29 @@ export function FilterChipRow<T extends string>({
   onChange,
   colorActive = false,
 }: FilterChipRowProps<T>) {
+  const { colors, styles, isDark } = useAppTheme();
+  const ui = styles.managerProcessesStyles;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={ui.filters}>
       {options.map((option) => {
         const active = value === option.key;
-        const accent = option.color ?? colors.indigo;
+        const accent = colorActive ? option.color ?? colors.indigo : colors.indigo;
         const activeStyle: ViewStyle | undefined = active
-          ? colorActive
-            ? { backgroundColor: accent, borderColor: accent }
-            : styles.chipScheduleActive
+          ? { backgroundColor: washColor(accent, '18', isDark), borderColor: accent }
           : undefined;
         return (
           <Pressable
             key={option.key}
             onPress={() => onChange(option.key)}
-            style={[styles.chip, activeStyle]}
+            style={({ pressed }) => [
+              ui.chip,
+              activeStyle,
+              pressed && !active && { backgroundColor: colors.surfaceHover },
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
           >
-            <Text style={[styles.chipText, active && { color: colors.white }]}>{option.label}</Text>
+            <Text style={[ui.chipText, active && { color: accent }]}>{option.label}</Text>
           </Pressable>
         );
       })}

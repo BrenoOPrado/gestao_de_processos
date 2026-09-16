@@ -4,13 +4,12 @@ import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/Avatar';
 import { DateInputField } from '@/components/ui/DateInputField';
-import { colors } from '@/config/theme';
-import { activateReactiveModalStyles as styles } from '@/config/styles';
 import { User, REACTIVE_INSTANCE_MIN_DESCRIPTION, ProcessWithSteps } from '@/types';
 import { validateReactiveActivationInput } from '@/domain/process-form';
 import { DATE_FORMAT_LABEL } from '@/domain/date-format';
 import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers, formatAssignableMemberName } from '@/domain/step-assignees';
 import { activateReactiveProcess } from '@/services/processes.service';
+import { useAppTheme } from '@/theme';
 
 interface ActivateReactiveModalProps {
   template: ProcessWithSteps | null;
@@ -29,6 +28,8 @@ export function ActivateReactiveModal({
   onDismiss,
   onActivated,
 }: ActivateReactiveModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.activateReactiveModalStyles;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [deadline, setDeadline] = useState('');

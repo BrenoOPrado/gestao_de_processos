@@ -1,8 +1,7 @@
 import React, { type ComponentProps, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors } from '@/config/theme';
-import { managerProcessesStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -23,13 +22,20 @@ export function CollapsibleSection({
   onToggle,
   children,
 }: CollapsibleSectionProps) {
+  const { colors, styles } = useAppTheme();
+  const ui = styles.managerProcessesStyles;
   return (
-    <View style={styles.listSection}>
-      <Pressable onPress={onToggle} style={styles.listToggle}>
+    <View style={ui.listSection}>
+      <Pressable
+        onPress={onToggle}
+        style={({ pressed }) => [ui.listToggle, pressed && ui.listTogglePressed]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
         <MaterialCommunityIcons name={icon} size={18} color={colors.indigo} />
-        <View style={styles.listToggleCopy}>
-          <Text style={styles.listToggleTitle}>{title}</Text>
-          <Text style={styles.listToggleHint}>{hint}</Text>
+        <View style={ui.listToggleCopy}>
+          <Text style={ui.listToggleTitle}>{title}</Text>
+          <Text style={ui.listToggleHint}>{hint}</Text>
         </View>
         <MaterialCommunityIcons
           name={open ? 'chevron-up' : 'chevron-down'}

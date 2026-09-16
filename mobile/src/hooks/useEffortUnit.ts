@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { WEEKLY_WORK_HOURS, formatEffortValue, normalizeEffortUnitLabel } from '@/domain/effort-unit';
+import { WEEKLY_WORK_HOURS } from '@/types';
+import { formatEffortValue, normalizeEffortUnitLabel } from '@/domain/effort-unit';
 import { useCurrentOrganization } from '@/stores';
 
 export function useEffortUnit() {

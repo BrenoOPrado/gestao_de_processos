@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, Alert, KeyboardAvoidingView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Portal, SegmentedButtons, TextInput } from 'react-native-paper';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
-import { colors } from '@/config/theme';
-import { managerTeamStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 import {
   CATEGORY_LABELS,
   EMPTY_CATEGORY_EFFICIENCY,
@@ -26,10 +25,13 @@ import { listDemoTeam, getTeamEfficiency } from '@/services/processes.service';
 import { listManagementTeamEfficiency } from '@/services/management-review.service';
 import { api } from '@/services/api';
 import { copyText } from '@/utils/clipboard';
+import { modalKeyboardBehavior } from '@/utils/keyboard';
 import { useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 
 export default function TeamScreen() {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerTeamStyles;
   const version = useProcessesStore((state) => state.version);
   const [inviteOpen, setInviteOpen] = useState(false);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
@@ -57,7 +59,7 @@ export default function TeamScreen() {
             style={styles.inviteIconButton}
             accessibilityLabel="Convidar pessoas"
           >
-            <MaterialCommunityIcons name="account-plus" size={22} color={colors.white} />
+            <MaterialCommunityIcons name="account-plus" size={22} color={colors.onIndigo} />
           </Pressable>
         </View>
 
@@ -78,6 +80,8 @@ export default function TeamScreen() {
 }
 
 function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerTeamStyles;
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('employee');
   const [sending, setSending] = useState(false);
@@ -141,7 +145,7 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.inviteModal}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior={modalKeyboardBehavior}>
           <View style={styles.inviteModalBody}>
             <View style={styles.inviteModalHeader}>
             <View style={styles.titleBlock}>
@@ -242,6 +246,8 @@ function TeamMemberCard({
   version: number;
   managementEfficiency: number;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerTeamStyles;
   const notifyChange = useProcessesStore((state) => state.notifyChange);
   const { data: effMap = EMPTY_CATEGORY_EFFICIENCY } = useAsyncData(
     () =>

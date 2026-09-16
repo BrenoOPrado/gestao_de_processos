@@ -1,29 +1,30 @@
 import React from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors } from '@/config/theme';
 import { AppNotification } from '@/types';
 import { useNotificationStore } from '@/stores';
-import { notificationsPanelStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
+import { washColor } from '@/config/theme';
 
 interface NotificationsPanelProps {
   visible: boolean;
   onClose: () => void;
 }
 
-const ICONS: Record<AppNotification['type'], { name: keyof typeof MaterialCommunityIcons.glyphMap; color: string }> = {
-  conflict: { name: 'alert-outline', color: colors.gold },
-  overload: { name: 'lock-outline', color: colors.red },
-  success: { name: 'check-circle-outline', color: colors.green },
-  info: { name: 'bell-outline', color: colors.indigo },
-  validation: { name: 'clipboard-check-outline', color: colors.indigo },
-  step_issue: { name: 'alert-circle-outline', color: colors.gold },
-  deletion: { name: 'delete-clock-outline', color: colors.red },
-  feedback: { name: 'star-outline', color: colors.gold },
-  management_review: { name: 'account-star-outline', color: colors.gold },
-};
-
 export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps) {
+  const { colors, styles: allStyles, isDark } = useAppTheme();
+  const styles = allStyles.notificationsPanelStyles;
+  const ICONS: Record<AppNotification['type'], { name: keyof typeof MaterialCommunityIcons.glyphMap; color: string }> = {
+    conflict: { name: 'alert-outline', color: colors.gold },
+    overload: { name: 'lock-outline', color: colors.red },
+    success: { name: 'check-circle-outline', color: colors.green },
+    info: { name: 'bell-outline', color: colors.indigo },
+    validation: { name: 'clipboard-check-outline', color: colors.indigo },
+    step_issue: { name: 'alert-circle-outline', color: colors.gold },
+    deletion: { name: 'delete-clock-outline', color: colors.red },
+    feedback: { name: 'star-outline', color: colors.gold },
+    management_review: { name: 'account-star-outline', color: colors.gold },
+  };
   const { notifications, unreadCount, markAllRead, dismiss, dismissAll } = useNotificationStore();
 
   if (!visible) return null;
@@ -68,13 +69,13 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
               key={notification.id}
               style={[
                 styles.item,
-                notification.read ? styles.itemRead : { borderColor: `${icon.color}66` },
+                notification.read ? styles.itemRead : { borderColor: washColor(icon.color, '66', isDark) },
               ]}
             >
               <View
                 style={[
                   styles.iconWrap,
-                  { backgroundColor: notification.read ? `${colors.muted}14` : `${icon.color}18` },
+                  { backgroundColor: notification.read ? washColor(colors.muted, '14', isDark) : washColor(icon.color, '18', isDark) },
                 ]}
               >
                 <MaterialCommunityIcons name={icon.name} size={16} color={iconColor} />

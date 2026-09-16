@@ -8,8 +8,7 @@ import {
   MANAGEMENT_REVIEW_JUSTIFICATION_MIN,
 } from '@/types';
 import { submitManagementReview } from '@/services/management-review.service';
-import { colors } from '@/config/theme';
-import { managementReviewStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 interface ManagementReviewModalProps {
   review: ManagementReviewPending | null;
@@ -26,6 +25,8 @@ export function ManagementReviewModal({
   onDismiss,
   onSubmitted,
 }: ManagementReviewModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managementReviewStyles;
   const [scores, setScores] = useState<Record<string, number>>({});
   const [justifications, setJustifications] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);

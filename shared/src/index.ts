@@ -14,4 +14,6 @@ export * from './domain/permissions';
 export * from './domain/efficiency-display';
 export * from './domain/overload-consent';
 export * from './domain/effort-unit';
+export * from './domain/app-theme';
+export * from './domain/app-font-size';
 export * from './domain/management-review';

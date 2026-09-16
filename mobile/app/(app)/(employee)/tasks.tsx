@@ -9,8 +9,7 @@ import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
 import { OverloadConsentModal } from '@/components/process/OverloadConsentModal';
 import { ManagementReviewModal } from '@/components/process/ManagementReviewModal';
-import { colors } from '@/config/theme';
-import { employeeTasksStyles as styles, managementReviewStyles as reviewStyles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 import {
   Step,
   StepStatus,
@@ -51,6 +50,9 @@ const STATUS_LABEL: Record<StepStatus, string> = {
 };
 
 export default function EmployeeTasksScreen() {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.employeeTasksStyles;
+  const reviewStyles = __appStyles.managementReviewStyles;
   const user = useCurrentUser();
   const router = useRouter();
   const version = useProcessesStore((state) => state.version);
@@ -140,7 +142,7 @@ export default function EmployeeTasksScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
         <Text style={styles.title}>Minhas Tarefas</Text>
         <Text style={styles.subtitle}>
@@ -157,7 +159,7 @@ export default function EmployeeTasksScreen() {
             resposta é anônima.
           </Text>
           <Pressable onPress={() => setReviewTarget(review)} style={reviewStyles.bannerButton}>
-            <MaterialCommunityIcons name="star-outline" size={16} color={colors.white} />
+            <MaterialCommunityIcons name="star-outline" size={16} color={colors.onIndigo} />
             <Text style={reviewStyles.bannerButtonText}>Responder avaliação</Text>
           </Pressable>
         </Card>
@@ -332,6 +334,8 @@ function TaskHeader({
   process?: ProcessWithSteps;
   stepLabel?: string;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.employeeTasksStyles;
   const assigneeCount = getStepAssigneeIds(step).length;
   const category = process?.category ?? 'active';
   const deadlineDisplay = formatDeadline(step.deadline ?? process?.deadline);
@@ -369,6 +373,8 @@ function AvailableTaskCard({
   process?: ProcessWithSteps;
   onComplete: () => void;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.employeeTasksStyles;
   const [showDescription, setShowDescription] = useState(false);
   const stepLabel = process
     ? computeStepDisplayLabels(process.steps).get(step.id)?.displayLabel
@@ -389,7 +395,7 @@ function AvailableTaskCard({
         )}
       </Pressable>
       <Pressable onPress={onComplete} style={styles.completeButton}>
-        <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.white} />
+        <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.onGreen} />
         <Text style={styles.completeButtonText}>Concluir etapa</Text>
       </Pressable>
     </Card>
@@ -397,6 +403,8 @@ function AvailableTaskCard({
 }
 
 function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithSteps }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.employeeTasksStyles;
   const [expanded, setExpanded] = useState(false);
   const allSteps = process?.steps ?? [];
   const labels = useMemo(() => computeStepDisplayLabels(allSteps), [allSteps]);

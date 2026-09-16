@@ -6,8 +6,7 @@ import { completeStep, getPreviousStepsForReport } from '@/services/processes.se
 import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
-import { colors } from '@/config/theme';
-import { completeStepModalStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 interface CompleteStepModalProps {
   step: Step | null;
@@ -26,6 +25,8 @@ export function CompleteStepModal({
   onDismiss,
   onCompleted,
 }: CompleteStepModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.completeStepModalStyles;
   const effort = useEffortUnit();
   const [actualHours, setActualHours] = useState('');
   const [reportProblem, setReportProblem] = useState(false);

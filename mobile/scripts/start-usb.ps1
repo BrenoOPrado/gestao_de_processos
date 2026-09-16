@@ -16,11 +16,13 @@ if (-not $adb) {
 adb devices
 Write-Host "Redirecionando portas USB..." -ForegroundColor Green
 adb reverse tcp:8081 tcp:8081
+adb reverse tcp:4000 tcp:4000
 adb reverse tcp:19000 tcp:19000
 adb reverse tcp:19001 tcp:19001
 
 Write-Host ""
 Write-Host "No Expo Go, use o QR Code ou abra: exp://localhost:8081" -ForegroundColor Green
+Write-Host "API no celular: localhost:4000 (redirecionada para o PC)." -ForegroundColor Green
 Write-Host ""
 
 npx expo start --localhost -c @args

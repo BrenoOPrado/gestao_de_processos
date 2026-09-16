@@ -9,15 +9,14 @@ import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChipRow } from '@/components/ui/FilterChipRow';
 import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
-import { CATEGORY_FILTER_CHIP_OPTIONS } from '@/components/process/process-filter-options';
+import { useCategoryFilterChipOptions } from '@/components/process/process-filter-options';
 import { ProcessDistributionModal } from '@/components/process/ProcessDistributionModal';
 import { ProcessFormModal } from '@/components/process/ProcessFormModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
 import { DeleteProcessModal } from '@/components/process/DeleteProcessModal';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
-import { colors, categoryColors } from '@/config/theme';
-import { managerProcessesStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 import {
   listProcessesWithProgress,
   listDemoTeam,
@@ -68,6 +67,9 @@ function deletionModeHint(mode?: ProcessWithSteps['deletionMode']): string {
 }
 
 export default function ProcessesScreen() {
+  const { colors, styles: __appStyles, categoryColors } = useAppTheme();
+  const styles = __appStyles.managerProcessesStyles;
+  const categoryFilterOptions = useCategoryFilterChipOptions();
   const user = useCurrentUser();
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const version = useProcessesStore((state) => state.version);
@@ -331,7 +333,7 @@ export default function ProcessesScreen() {
         ) : null}
 
         <FilterChipRow
-          options={CATEGORY_FILTER_CHIP_OPTIONS}
+          options={categoryFilterOptions}
           value={catFilter}
           onChange={setCatFilter}
           colorActive
@@ -358,7 +360,7 @@ export default function ProcessesScreen() {
           >
             {processes.length === 0 && allowCreate ? (
               <Pressable onPress={openCreateForm} style={styles.createCta}>
-                <MaterialCommunityIcons name="plus" size={16} color={colors.white} />
+                <MaterialCommunityIcons name="plus" size={16} color={colors.onIndigo} />
                 <Text style={styles.createCtaText}>Criar processo</Text>
               </Pressable>
             ) : null}
@@ -466,7 +468,7 @@ export default function ProcessesScreen() {
       </ScrollView>
 
       {allowCreate ? (
-        <FAB icon="plus" style={styles.fab} onPress={openCreateForm} color={colors.white} />
+        <FAB icon="plus" style={styles.fab} onPress={openCreateForm} color={colors.onIndigo} />
       ) : null}
 
       {selectedProcess && !isReactiveTemplate(selectedProcess) && (
@@ -588,6 +590,8 @@ function ProcessListItem({
   onActivate,
   onDelete,
 }: ProcessListItemProps) {
+  const { colors, categoryColors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerProcessesStyles;
   const effort = useEffortUnit();
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
@@ -607,7 +611,7 @@ function ProcessListItem({
       {dormant
         ? onActivate && (
             <Pressable onPress={onActivate} style={styles.activateButton}>
-              <MaterialCommunityIcons name="flash" size={14} color={colors.white} />
+              <MaterialCommunityIcons name="flash" size={14} color={colors.onIndigo} />
               <Text style={styles.activateButtonText}>Ativar processo</Text>
             </Pressable>
           )
@@ -616,7 +620,7 @@ function ProcessListItem({
               <MaterialCommunityIcons
                 name={inHistory ? 'file-tree-outline' : 'account-switch'}
                 size={14}
-                color={colors.white}
+                color={colors.onIndigo}
               />
               <Text style={styles.primaryActionText}>
                 {inHistory ? 'Ver etapas' : 'Distribuir etapas'}
@@ -760,6 +764,8 @@ function DeletedProcessItem({
   evaluationRequested: boolean;
   onRestore?: () => void;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerProcessesStyles;
   const countdown = useDeletionCountdown(process.restoreUntil);
 
   return (
@@ -788,7 +794,7 @@ function DeletedProcessItem({
       {onRestore ? (
         <View style={styles.expandedActions}>
           <Pressable onPress={onRestore} style={styles.restoreButton}>
-            <MaterialCommunityIcons name="backup-restore" size={14} color={colors.white} />
+            <MaterialCommunityIcons name="backup-restore" size={14} color={colors.onRed} />
             <Text style={styles.restoreButtonText}>Restaurar processo</Text>
           </Pressable>
         </View>

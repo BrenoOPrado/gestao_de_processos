@@ -6,25 +6,62 @@
  * Os componentes importam sua tag e a usam como `styles`, mantendo o JSX
  * (`styles.x`) inalterado. Assim, toda a formatação fica isolada aqui.
  */
-import { StyleSheet } from 'react-native';
-import { colors, spacing, radius } from '@/config/theme';
+import { StyleSheet, type TextStyle, type ViewStyle, type ImageStyle } from 'react-native';
+import { ColorPalette, spacing, radius, isDarkPalette, washColor } from '@/config/theme';
+
+type StyleValue = ViewStyle | TextStyle | ImageStyle;
+
+function roundSize(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function scaleTypographicStyles<T extends StyleSheet.NamedStyles<T>>(styles: T, fontScale: number): T {
+  if (fontScale === 1) return styles;
+  const layout = 1 + (fontScale - 1) * 0.4;
+  const next: Record<string, unknown> = {};
+  for (const key of Object.keys(styles)) {
+    const value = { ...(styles as Record<string, StyleValue>)[key] } as Record<string, unknown>;
+    const hasText = typeof value.fontSize === 'number';
+    if (hasText) {
+      value.fontSize = roundSize((value.fontSize as number) * fontScale);
+      for (const padKey of ['padding', 'paddingVertical', 'paddingHorizontal', 'paddingTop', 'paddingBottom'] as const) {
+        if (typeof value[padKey] === 'number') {
+          value[padKey] = roundSize((value[padKey] as number) * layout);
+        }
+      }
+      if (typeof value.minWidth === 'number') {
+        value.minWidth = roundSize((value.minWidth as number) * fontScale);
+      }
+    }
+    if (typeof value.lineHeight === 'number') {
+      value.lineHeight = roundSize((value.lineHeight as number) * fontScale);
+    }
+    next[key] = value;
+  }
+  return next as T;
+}
+
+export function createAppStyles(colors: ColorPalette, fontScale = 1) {
+  const wash = (hex: string, alpha: string) => washColor(hex, alpha, isDarkPalette(colors));
+  const sheet = <T extends StyleSheet.NamedStyles<T>>(styles: T): T =>
+    StyleSheet.create(scaleTypographicStyles(styles, fontScale)) as T;
 
 // ─── UI: Avatar ──────────────────────────────────────────────────────────────
-export const avatarStyles = StyleSheet.create({
+  const avatarStyles = sheet({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   text: {
-    color: colors.white,
+    color: colors.onIndigo,
     fontWeight: '700',
   },
 });
 
 // ─── UI: Card ────────────────────────────────────────────────────────────────
-export const cardStyles = StyleSheet.create({
+  const cardStyles = sheet({
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     padding: 14,
@@ -32,7 +69,7 @@ export const cardStyles = StyleSheet.create({
 });
 
 // ─── UI: CapacityBar ─────────────────────────────────────────────────────────
-export const capacityBarStyles = StyleSheet.create({
+  const capacityBarStyles = sheet({
   wrapper: { width: '100%' },
   header: {
     flexDirection: 'row',
@@ -44,7 +81,7 @@ export const capacityBarStyles = StyleSheet.create({
   track: {
     height: 6,
     borderRadius: 999,
-    backgroundColor: colors.midGray,
+    backgroundColor: colors.track,
     overflow: 'hidden',
   },
   fill: { height: '100%', borderRadius: 999 },
@@ -58,7 +95,7 @@ export const capacityBarStyles = StyleSheet.create({
 });
 
 // ─── UI: CategoryTag ─────────────────────────────────────────────────────────
-export const categoryTagStyles = StyleSheet.create({
+  const categoryTagStyles = sheet({
   tag: {
     paddingHorizontal: 8,
     paddingVertical: 1,
@@ -77,10 +114,10 @@ export const categoryTagStyles = StyleSheet.create({
 });
 
 // ─── UI: DateInputField ──────────────────────────────────────────────────────
-export const dateInputFieldStyles = StyleSheet.create({
+  const dateInputFieldStyles = sheet({
   nativePickerModal: {
     margin: 24,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 12,
     padding: 16,
     gap: 8,
@@ -91,7 +128,7 @@ export const dateInputFieldStyles = StyleSheet.create({
   iosPicker: { alignSelf: 'center' },
   webPickerModal: {
     margin: 24,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 12,
     padding: 20,
     gap: 12,
@@ -103,16 +140,16 @@ export const dateInputFieldStyles = StyleSheet.create({
 });
 
 // ─── Layout: AppHeader ───────────────────────────────────────────────────────
-export const appHeaderStyles = StyleSheet.create({
+  const appHeaderStyles = sheet({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceRaised,
     borderBottomWidth: 1,
-    borderBottomColor: colors.midGray,
+    borderBottomColor: colors.border,
   },
   brand: {
     flexDirection: 'row',
@@ -135,12 +172,25 @@ export const appHeaderStyles = StyleSheet.create({
     color: colors.muted,
     letterSpacing: 0.5,
   },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   bellButton: {
     padding: 8,
     borderRadius: 12,
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.surfaceInput,
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
+  },
+  actionButtonActive: {
+    borderColor: colors.indigo,
+    backgroundColor: wash(colors.indigo, '14'),
+  },
+  bellButtonPressed: {
+    backgroundColor: colors.surfaceHover,
+    borderColor: colors.borderStrong,
   },
   badge: {
     position: 'absolute',
@@ -155,17 +205,17 @@ export const appHeaderStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    color: colors.white,
+    color: colors.onRed,
     fontSize: 8,
     fontWeight: '700',
   },
 });
 
 // ─── Layout: NotificationsPanel ──────────────────────────────────────────────
-export const notificationsPanelStyles = StyleSheet.create({
+  const notificationsPanelStyles = sheet({
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.canvas,
     zIndex: 40,
   },
   header: {
@@ -174,9 +224,9 @@ export const notificationsPanelStyles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceRaised,
     borderBottomWidth: 1,
-    borderBottomColor: colors.midGray,
+    borderBottomColor: colors.border,
   },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 20, fontWeight: '700', color: colors.nearBlack },
@@ -186,7 +236,7 @@ export const notificationsPanelStyles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  countText: { color: colors.white, fontSize: 11, fontWeight: '700' },
+  countText: { color: colors.onRed, fontSize: 11, fontWeight: '700' },
   headerActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 12 },
   markRead: { color: colors.indigo, fontSize: 12, fontWeight: '600' },
   clearAll: { color: colors.red, fontSize: 12, fontWeight: '600' },
@@ -195,15 +245,15 @@ export const notificationsPanelStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
   },
   itemRead: {
-    backgroundColor: colors.lightGray,
-    borderColor: colors.midGray,
-    opacity: 0.42,
+    backgroundColor: colors.surfaceInput,
+    borderColor: colors.border,
+    opacity: 0.72,
   },
   iconWrap: {
     width: 32,
@@ -227,24 +277,65 @@ export const notificationsPanelStyles = StyleSheet.create({
   emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center', paddingVertical: 24 },
 });
 
+// ─── Layout: AccountMenu ─────────────────────────────────────────────────────
+  const accountMenuStyles = sheet({
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 50,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.scrim,
+  },
+  menu: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.lg,
+    minWidth: 208,
+    backgroundColor: colors.surfaceOverlay,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.xs,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+  },
+  itemLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.nearBlack,
+  },
+  itemDanger: {
+    color: colors.red,
+  },
+  itemPressed: {
+    backgroundColor: colors.surfaceHover,
+  },
+});
+
 // ─── Process: ProcessStepsTimeline ───────────────────────────────────────────
-export const processStepsTimelineStyles = StyleSheet.create({
+  const processStepsTimelineStyles = sheet({
   container: { gap: 10 },
   card: {
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     borderRadius: 12,
     padding: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     gap: 6,
   },
   cardHighlighted: {
     borderColor: colors.indigo,
-    backgroundColor: `${colors.indigo}06`,
+    backgroundColor: wash(colors.indigo, '06'),
   },
   cardCaveat: {
-    borderColor: '#D97706',
-    backgroundColor: '#FEF3C718',
+    borderColor: colors.gold,
+    backgroundColor: wash(colors.gold, '14'),
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' },
   label: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.indigo },
@@ -264,14 +355,14 @@ export const processStepsTimelineStyles = StyleSheet.create({
     backgroundColor: colors.green,
     marginTop: 4,
   },
-  completeButtonText: { fontSize: 12, fontWeight: '700', color: colors.white },
+  completeButtonText: { fontSize: 12, fontWeight: '700', color: colors.onGreen },
 });
 
 // ─── Process: ActivateReactiveModal ──────────────────────────────────────────
-export const activateReactiveModalStyles = StyleSheet.create({
+  const activateReactiveModalStyles = sheet({
   shell: {
     margin: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 20,
     gap: 10,
@@ -291,7 +382,7 @@ export const activateReactiveModalStyles = StyleSheet.create({
   },
   assignToggleText: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.indigo },
   assignList: { gap: 6, marginBottom: 8 },
-  search: { marginBottom: 6, backgroundColor: colors.white },
+  search: { marginBottom: 6, backgroundColor: colors.surfaceInput },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -299,17 +390,17 @@ export const activateReactiveModalStyles = StyleSheet.create({
     padding: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     marginBottom: 6,
   },
-  chipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
+  chipActive: { borderColor: colors.indigo, backgroundColor: wash(colors.indigo, '10') },
   chipName: { flex: 1, fontSize: 12, fontWeight: '600' },
   errorBox: {
-    backgroundColor: `${colors.red}12`,
+    backgroundColor: wash(colors.red, '12'),
     borderRadius: 8,
     padding: 8,
     borderWidth: 1,
-    borderColor: `${colors.red}44`,
+    borderColor: wash(colors.red, '44'),
     marginBottom: 8,
   },
   errorText: { fontSize: 11, color: colors.red },
@@ -318,10 +409,10 @@ export const activateReactiveModalStyles = StyleSheet.create({
 });
 
 // ─── Process: ActivityFeedbackModal ──────────────────────────────────────────
-export const activityFeedbackModalStyles = StyleSheet.create({
+  const activityFeedbackModalStyles = sheet({
   shell: {
     margin: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 16,
     maxHeight: '92%',
@@ -344,8 +435,8 @@ export const activityFeedbackModalStyles = StyleSheet.create({
     height: 36,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -354,10 +445,10 @@ export const activityFeedbackModalStyles = StyleSheet.create({
     borderColor: colors.indigo,
   },
   scoreBtnText: { fontSize: 12, fontWeight: '700', color: colors.darkGray },
-  scoreBtnTextActive: { color: colors.white },
+  scoreBtnTextActive: { color: colors.onIndigo },
   stepCard: {
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     borderRadius: 10,
     padding: 10,
     gap: 6,
@@ -376,10 +467,10 @@ export const activityFeedbackModalStyles = StyleSheet.create({
     padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
   },
-  positive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
-  negative: { borderColor: colors.red, backgroundColor: `${colors.red}10` },
+  positive: { borderColor: colors.indigo, backgroundColor: wash(colors.indigo, '10') },
+  negative: { borderColor: colors.red, backgroundColor: wash(colors.red, '10') },
   impactText: { fontSize: 11, fontWeight: '600' },
   derived: { fontSize: 10, color: colors.muted },
   actions: { flexDirection: 'row', gap: 8 },
@@ -387,10 +478,10 @@ export const activityFeedbackModalStyles = StyleSheet.create({
 });
 
 // ─── Process: CompleteStepModal ──────────────────────────────────────────────
-export const completeStepModalStyles = StyleSheet.create({
+  const completeStepModalStyles = sheet({
   shell: {
     margin: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 20,
     gap: 10,
@@ -408,20 +499,18 @@ export const completeStepModalStyles = StyleSheet.create({
     padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
   },
-  prevChipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
+  prevChipActive: { borderColor: colors.indigo, backgroundColor: wash(colors.indigo, '10') },
   prevChipText: { fontSize: 11, color: colors.darkGray },
   actions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   btn: { flex: 1 },
 });
 
-export const overloadConsentModalStyles = StyleSheet.create({
+  const overloadConsentModalStyles = sheet({
   shell: {
     margin: 20,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 20,
+    backgroundColor: colors.surfaceOverlay,
     gap: 10,
   },
   title: { fontSize: 18, fontWeight: '700', color: colors.nearBlack },
@@ -433,11 +522,11 @@ export const overloadConsentModalStyles = StyleSheet.create({
 });
 
 // ─── Process: CollaboratorWorkloadModal ──────────────────────────────────────
-export const collaboratorWorkloadModalStyles = StyleSheet.create({
+  const collaboratorWorkloadModalStyles = sheet({
   modal: {
     margin: 16,
     maxHeight: '85%',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 20,
     gap: 10,
@@ -453,20 +542,20 @@ export const collaboratorWorkloadModalStyles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
-    backgroundColor: `${colors.gold}18`,
+    backgroundColor: wash(colors.gold, '18'),
     borderWidth: 1,
-    borderColor: `${colors.gold}44`,
+    borderColor: wash(colors.gold, '44'),
   },
   statusBadgeCritical: {
-    backgroundColor: `${colors.red}12`,
-    borderColor: `${colors.red}44`,
+    backgroundColor: wash(colors.red, '12'),
+    borderColor: wash(colors.red, '44'),
   },
   statusBadgeText: { fontSize: 9, fontWeight: '700', color: colors.gold },
   statusBadgeTextCritical: { color: colors.red },
   loadSummary: { fontSize: 11, color: colors.muted },
   scrollBody: { maxHeight: 360 },
   emptyText: { fontSize: 12, color: colors.muted, textAlign: 'center', paddingVertical: 16 },
-  processCard: { gap: 8, marginBottom: 8, borderColor: `${colors.indigo}33` },
+  processCard: { gap: 8, marginBottom: 8, borderColor: wash(colors.indigo, '33') },
   processHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   processTitle: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.nearBlack },
   processMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -479,13 +568,13 @@ export const collaboratorWorkloadModalStyles = StyleSheet.create({
     gap: 8,
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: colors.midGray,
+    borderTopColor: colors.border,
   },
   stepInfo: { flex: 1, gap: 2 },
   stepTitle: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
   stepMeta: { fontSize: 10, color: colors.muted },
   stepStatus: { fontSize: 9, fontWeight: '600', color: colors.darkGray, textTransform: 'capitalize' },
-  helpersCard: { gap: 8, backgroundColor: `${colors.green}08`, borderColor: `${colors.green}33` },
+  helpersCard: { gap: 8, backgroundColor: wash(colors.green, '08'), borderColor: wash(colors.green, '33') },
   helpersTitle: { fontSize: 12, fontWeight: '600', color: colors.green },
   helperRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   helperInfo: { flex: 1 },
@@ -496,11 +585,11 @@ export const collaboratorWorkloadModalStyles = StyleSheet.create({
 });
 
 // ─── Process: ProcessDistributionModal ───
-export const processDistributionModalStyles = StyleSheet.create({
+  const processDistributionModalStyles = sheet({
   modal: {
     margin: 16,
     maxHeight: '88%',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 20,
     overflow: 'hidden',
@@ -509,7 +598,7 @@ export const processDistributionModalStyles = StyleSheet.create({
     gap: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.midGray,
+    borderBottomColor: colors.border,
     marginBottom: 4,
   },
   title: { fontSize: 20, fontWeight: '700', color: colors.nearBlack, lineHeight: 26 },
@@ -526,19 +615,19 @@ export const processDistributionModalStyles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     minWidth: 72,
   },
   teamChipOverloaded: {
-    borderColor: `${colors.red}66`,
-    backgroundColor: `${colors.red}08`,
+    borderColor: wash(colors.red, '66'),
+    backgroundColor: wash(colors.red, '08'),
   },
   teamChipName: { fontSize: 10, fontWeight: '600', color: colors.nearBlack, maxWidth: 72 },
   teamChipLoad: { fontSize: 9, color: colors.muted },
   scrollBody: { flexGrow: 1, flexShrink: 1 },
   scrollContent: { gap: 10, paddingBottom: 8 },
-  alertCard: { backgroundColor: `${colors.red}10`, borderColor: `${colors.red}40`, gap: 6 },
+  alertCard: { backgroundColor: wash(colors.red, '10'), borderColor: wash(colors.red, '40'), gap: 6 },
   alertRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   alertText: { flex: 1, fontSize: 11, color: colors.red, lineHeight: 15 },
   group: { marginBottom: 12, gap: 8 },
@@ -546,21 +635,21 @@ export const processDistributionModalStyles = StyleSheet.create({
   groupTitle: { fontSize: 12, fontWeight: '600', color: colors.darkGray },
   stepRow: {
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     borderRadius: 12,
     padding: 10,
     gap: 8,
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.surfaceInput,
   },
   stepRowCompleted: {
-    borderColor: `${colors.green}88`,
-    backgroundColor: `${colors.green}14`,
+    borderColor: wash(colors.green, '88'),
+    backgroundColor: wash(colors.green, '14'),
     borderLeftWidth: 4,
     borderLeftColor: colors.green,
   },
   stepRowUnassigned: {
-    borderColor: `${colors.red}88`,
-    backgroundColor: `${colors.red}10`,
+    borderColor: wash(colors.red, '88'),
+    backgroundColor: wash(colors.red, '10'),
     borderLeftWidth: 4,
     borderLeftColor: colors.red,
   },
@@ -580,9 +669,9 @@ export const processDistributionModalStyles = StyleSheet.create({
   stepDescriptionBox: {
     padding: 10,
     borderRadius: 8,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: `${colors.indigo}33`,
+    borderColor: wash(colors.indigo, '33'),
     gap: 4,
   },
   stepDescriptionLabel: {
@@ -594,7 +683,7 @@ export const processDistributionModalStyles = StyleSheet.create({
   },
   stepDescriptionText: { fontSize: 12, lineHeight: 18, color: colors.darkGray },
   unassignedBadge: {
-    backgroundColor: `${colors.red}22`,
+    backgroundColor: wash(colors.red, '22'),
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -606,7 +695,7 @@ export const processDistributionModalStyles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   completedBadge: {
-    backgroundColor: `${colors.green}22`,
+    backgroundColor: wash(colors.green, '22'),
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -619,7 +708,7 @@ export const processDistributionModalStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: `${colors.green}18`,
+    backgroundColor: wash(colors.green, '18'),
   },
   completedAssignee: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.darkGray },
   sharedHint: { fontSize: 10, color: colors.indigo },
@@ -630,20 +719,20 @@ export const processDistributionModalStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 8,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: `${colors.indigo}44`,
+    borderColor: wash(colors.indigo, '44'),
     gap: 8,
   },
   assigneePickerText: { flex: 1, fontSize: 12, color: colors.indigo, fontWeight: '600' },
   assigneePickerUnassigned: {
-    borderColor: `${colors.red}55`,
-    backgroundColor: `${colors.red}08`,
+    borderColor: wash(colors.red, '55'),
+    backgroundColor: wash(colors.red, '08'),
   },
   assigneePickerTextUnassigned: { color: colors.red },
   teamOptions: { gap: 8 },
   teamSearchInput: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     fontSize: 12,
     height: 40,
   },
@@ -659,7 +748,7 @@ export const processDistributionModalStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 10,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   teamOptionActive: { borderWidth: 1, borderColor: colors.indigo },
@@ -674,7 +763,7 @@ export const processDistributionModalStyles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderLeftWidth: 1,
-    borderLeftColor: colors.midGray,
+    borderLeftColor: colors.border,
   },
   teamOptionInfo: { flex: 1 },
   teamOptionName: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
@@ -687,17 +776,17 @@ export const processDistributionModalStyles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: colors.midGray,
+    borderTopColor: colors.border,
   },
   actionButton: { flex: 1, minWidth: 120 },
 });
 
 // ─── Process: ProcessFormModal ───
-export const processFormModalStyles = StyleSheet.create({
+  const processFormModalStyles = sheet({
   modalShell: {
     margin: 12,
     maxHeight: '92%',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     overflow: 'hidden',
   },
@@ -724,11 +813,11 @@ export const processFormModalStyles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     alignItems: 'center',
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.surfaceInput,
   },
-  optionActive: { backgroundColor: `${colors.indigo}15`, borderColor: `${colors.indigo}55` },
+  optionActive: { backgroundColor: wash(colors.indigo, '15'), borderColor: wash(colors.indigo, '55') },
   optionText: { fontSize: 10, fontWeight: '600', color: colors.darkGray },
   recurrenceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   recurrenceChip: {
@@ -736,10 +825,10 @@ export const processFormModalStyles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
   },
-  recurrenceChipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}15` },
+  recurrenceChipActive: { borderColor: colors.indigo, backgroundColor: wash(colors.indigo, '15') },
   recurrenceText: { fontSize: 10, fontWeight: '600', color: colors.darkGray },
   recurrenceTextActive: { color: colors.indigo },
   relativeBox: { gap: 8 },
@@ -752,14 +841,14 @@ export const processFormModalStyles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: `${colors.indigo}55`,
-    backgroundColor: `${colors.indigo}08`,
+    borderColor: wash(colors.indigo, '55'),
+    backgroundColor: wash(colors.indigo, '08'),
     marginTop: 8,
   },
   assignButtonText: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.indigo },
   assigneeSummary: { fontSize: 11, fontWeight: '600', color: colors.darkGray },
   assignPanel: { gap: 6, paddingBottom: 4 },
-  searchInput: { backgroundColor: colors.white, fontSize: 12 },
+  searchInput: { backgroundColor: colors.surfaceInput, fontSize: 12 },
   teamChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -767,10 +856,10 @@ export const processFormModalStyles = StyleSheet.create({
     padding: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
   },
-  teamChipActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
+  teamChipActive: { borderColor: colors.indigo, backgroundColor: wash(colors.indigo, '10') },
   teamChipInfo: { flex: 1 },
   teamChipName: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
   teamChipRole: { fontSize: 10, color: colors.muted },
@@ -785,18 +874,18 @@ export const processFormModalStyles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.indigo,
     borderStyle: 'dashed',
-    backgroundColor: `${colors.indigo}08`,
+    backgroundColor: wash(colors.indigo, '08'),
     marginTop: 4,
     marginBottom: 8,
   },
   addStepLargeText: { fontSize: 14, fontWeight: '700', color: colors.indigo },
   stepCard: {
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     borderRadius: 12,
     padding: 12,
     gap: 8,
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.surfaceInput,
   },
   stepCardHeader: {
     flexDirection: 'row',
@@ -813,12 +902,12 @@ export const processFormModalStyles = StyleSheet.create({
   stepAssigneeLabel: { flex: 1, fontSize: 11, color: colors.darkGray, fontWeight: '600' },
   stepAssigneeList: { gap: 6 },
   errorBox: {
-    backgroundColor: `${colors.red}12`,
+    backgroundColor: wash(colors.red, '12'),
     borderRadius: 10,
     padding: 10,
     gap: 4,
     borderWidth: 1,
-    borderColor: `${colors.red}44`,
+    borderColor: wash(colors.red, '44'),
   },
   errorText: { fontSize: 11, color: colors.red },
   actions: {
@@ -826,31 +915,32 @@ export const processFormModalStyles = StyleSheet.create({
     gap: 8,
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: colors.midGray,
+    borderTopColor: colors.border,
   },
   actionButton: { flex: 1 },
 });
 
 // ─── Screen: app/(app)/_layout ───
-export const appLayoutStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.lightGray },
-  content: { flex: 1 },
+  const appLayoutStyles = sheet({
+  container: { flex: 1, backgroundColor: colors.canvas },
+  content: { flex: 1, backgroundColor: colors.canvas },
   bootSplash: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.canvas,
   },
 });
 
 // ─── Screen: app/(auth)/login ───
-export const loginScreenStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.lightGray },
+  const loginScreenStyles = sheet({
+  container: { flex: 1, backgroundColor: colors.canvas },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: spacing.xl,
     gap: spacing.xl,
+    backgroundColor: colors.canvas,
   },
   hero: { alignItems: 'center' },
   logo: { width: 88, height: 88, borderRadius: 20, marginBottom: spacing.md },
@@ -872,9 +962,9 @@ export const loginScreenStyles = StyleSheet.create({
     marginTop: spacing.lg,
     padding: spacing.lg,
     borderRadius: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     gap: spacing.sm,
   },
   demoTitle: {
@@ -887,9 +977,9 @@ export const loginScreenStyles = StyleSheet.create({
 });
 
 // ─── Screen: app/(auth)/register ───
-export const registerScreenStyles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.lightGray },
-  content: { padding: spacing.xl, gap: spacing.sm, paddingBottom: 40 },
+  const registerScreenStyles = sheet({
+  container: { flex: 1, backgroundColor: colors.canvas },
+  content: { padding: spacing.xl, gap: spacing.sm, paddingBottom: 40, flexGrow: 1, backgroundColor: colors.canvas },
   title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack, marginBottom: 4 },
   subtitle: { fontSize: 13, color: colors.darkGray, marginBottom: spacing.sm, lineHeight: 18 },
   input: { marginTop: spacing.sm },
@@ -900,8 +990,8 @@ export const registerScreenStyles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     gap: 4,
     marginBottom: spacing.sm,
   },
@@ -910,8 +1000,8 @@ export const registerScreenStyles = StyleSheet.create({
 });
 
 // ─── Screen: app/(app)/(manager)/dashboard ───
-export const managerDashboardStyles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
+  const managerDashboardStyles = sheet({
+  content: { flexGrow: 1, backgroundColor: colors.canvas, padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
   date: { fontSize: 11, color: colors.muted, letterSpacing: 0.5 },
   greeting: { fontSize: 24, fontWeight: '700', color: colors.nearBlack, marginTop: 4 },
   role: { fontSize: 13, color: colors.darkGray, marginTop: 2 },
@@ -948,24 +1038,24 @@ export const managerDashboardStyles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     marginRight: spacing.sm,
   },
-  chipActive: { backgroundColor: colors.indigo, borderColor: colors.indigo },
+  chipActive: { backgroundColor: wash(colors.indigo, '18'), borderColor: colors.indigo },
   chipText: { fontSize: 12, fontWeight: '600', color: colors.darkGray },
-  chipTextActive: { color: colors.white },
+  chipTextActive: { color: colors.indigo },
   categoryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   categoryChip: {
     paddingVertical: 5,
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   categoryChipText: { fontSize: 11, fontWeight: '700', color: colors.darkGray },
-  categoryChipTextActive: { color: colors.white },
+  categoryChipTextActive: { color: colors.onIndigo },
   chartScroll: { marginTop: spacing.sm, width: '100%' },
   chartScrollContent: { paddingRight: spacing.sm },
   chartCanvas: { position: 'relative' },
@@ -997,7 +1087,7 @@ export const managerDashboardStyles = StyleSheet.create({
     flex: 1,
     width: 28,
     justifyContent: 'flex-end',
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.track,
     borderRadius: 8,
     overflow: 'hidden',
   },
@@ -1015,7 +1105,7 @@ export const managerDashboardStyles = StyleSheet.create({
     flex: 1,
     width: 16,
     justifyContent: 'flex-end',
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.track,
     borderRadius: 8,
     overflow: 'hidden',
   },
@@ -1024,9 +1114,9 @@ export const managerDashboardStyles = StyleSheet.create({
 });
 
 // ─── Screen: app/(app)/(manager)/team ───
-export const managerTeamStyles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
+  const managerTeamStyles = sheet({
+  container: { flex: 1, backgroundColor: colors.canvas },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32, flexGrow: 1, backgroundColor: colors.canvas },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1046,7 +1136,7 @@ export const managerTeamStyles = StyleSheet.create({
   },
   inviteModal: {
     margin: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 20,
     gap: 12,
@@ -1084,7 +1174,7 @@ export const managerTeamStyles = StyleSheet.create({
   accessBox: {
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: colors.midGray,
+    borderTopColor: colors.border,
   },
   accessToggle: {
     flexDirection: 'row',
@@ -1108,14 +1198,14 @@ export const managerTeamStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  inviteSubmitText: { fontSize: 13, fontWeight: '700', color: colors.white },
+  inviteSubmitText: { fontSize: 13, fontWeight: '700', color: colors.onIndigo },
   inviteSubmitDisabled: { opacity: 0.5 },
   linkBox: {
     padding: spacing.sm,
     borderRadius: 10,
-    backgroundColor: `${colors.indigo}10`,
+    backgroundColor: wash(colors.indigo, '10'),
     borderWidth: 1,
-    borderColor: `${colors.indigo}33`,
+    borderColor: wash(colors.indigo, '33'),
     gap: 6,
   },
   linkLabel: { fontSize: 11, fontWeight: '700', color: colors.indigo },
@@ -1127,7 +1217,7 @@ export const managerTeamStyles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.indigo,
   },
-  copyButtonText: { fontSize: 11, fontWeight: '700', color: colors.white },
+  copyButtonText: { fontSize: 11, fontWeight: '700', color: colors.onIndigo },
   inviteRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1135,7 +1225,7 @@ export const managerTeamStyles = StyleSheet.create({
     gap: 8,
     paddingVertical: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.midGray,
+    borderTopColor: colors.border,
   },
   inviteRowInfo: { flex: 1, gap: 2 },
   inviteEmail: { fontSize: 13, fontWeight: '600', color: colors.nearBlack },
@@ -1152,8 +1242,8 @@ export const managerTeamStyles = StyleSheet.create({
 });
 
 // ─── Screen: app/(app)/(manager)/workload ───
-export const managerWorkloadStyles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
+  const managerWorkloadStyles = sheet({
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32, flexGrow: 1, backgroundColor: colors.canvas },
   title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
   subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
@@ -1161,8 +1251,8 @@ export const managerWorkloadStyles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 10, color: colors.darkGray },
   memberCard: { gap: 12 },
-  memberCardBlocked: { borderColor: `${colors.red}88`, borderWidth: 1.5 },
-  memberCardWarning: { borderColor: `${colors.gold}88`, borderWidth: 1.5 },
+  memberCardBlocked: { borderColor: wash(colors.red, '88'), borderWidth: 1.5 },
+  memberCardWarning: { borderColor: wash(colors.gold, '88'), borderWidth: 1.5 },
   memberHeader: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   memberInfo: { flex: 1 },
   memberTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
@@ -1178,33 +1268,33 @@ export const managerWorkloadStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: `${colors.red}18`,
+    backgroundColor: wash(colors.red, '18'),
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: `${colors.red}44`,
+    borderColor: wash(colors.red, '44'),
   },
   blockedText: { fontSize: 9, color: colors.red, fontWeight: '700' },
   warningBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: `${colors.gold}18`,
+    backgroundColor: wash(colors.gold, '18'),
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: `${colors.gold}44`,
+    borderColor: wash(colors.gold, '44'),
   },
   warningText: { fontSize: 9, color: colors.gold, fontWeight: '700' },
   viewHint: { fontSize: 11, color: colors.indigo, fontWeight: '600' },
 });
 
 // ─── Screen: app/(app)/(manager)/processes ───
-export const managerProcessesStyles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 100 },
+  const managerProcessesStyles = sheet({
+  container: { flex: 1, backgroundColor: colors.canvas },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 100, flexGrow: 1, backgroundColor: colors.canvas },
   title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
   subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
   filters: { gap: 8 },
@@ -1213,11 +1303,11 @@ export const managerProcessesStyles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
   },
   chipText: { fontSize: 11, fontWeight: '600', color: colors.darkGray },
-  chipScheduleActive: { backgroundColor: colors.indigo, borderColor: colors.indigo },
+  chipScheduleActive: { backgroundColor: wash(colors.indigo, '18'), borderColor: colors.indigo },
   processCard: { gap: 8, paddingVertical: 12 },
   processCardCollapsed: { gap: 6, paddingVertical: 10, paddingHorizontal: 12 },
   collapsedRow: {
@@ -1229,11 +1319,10 @@ export const managerProcessesStyles = StyleSheet.create({
   progressTrackCompact: {
     height: 4,
     borderRadius: 999,
-    backgroundColor: colors.lightGray,
-    overflow: 'hidden',
+    backgroundColor: colors.surfaceInput,
     marginTop: 2,
   },
-  expandedBody: { gap: 8, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.midGray },
+  expandedBody: { gap: 8, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border },
   ownSteps: { gap: 8, marginTop: 4 },
   ownStepsLabel: { fontSize: 11, fontWeight: '700', color: colors.indigo },
   expandedActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
@@ -1247,7 +1336,7 @@ export const managerProcessesStyles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.indigo,
-    backgroundColor: `${colors.indigo}08`,
+    backgroundColor: wash(colors.indigo, '08'),
   },
   secondaryActionText: { fontSize: 12, fontWeight: '600', color: colors.indigo, textAlign: 'center' },
   primaryAction: {
@@ -1261,15 +1350,15 @@ export const managerProcessesStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.indigo,
   },
-  primaryActionText: { fontSize: 12, fontWeight: '700', color: colors.white, textAlign: 'center', flexShrink: 1 },
+  primaryActionText: { fontSize: 12, fontWeight: '700', color: colors.onIndigo, textAlign: 'center', flexShrink: 1 },
   processCardUnassigned: {
-    borderColor: `${colors.red}66`,
+    borderColor: wash(colors.red, '66'),
     borderWidth: 1.5,
-    backgroundColor: `${colors.red}06`,
+    backgroundColor: wash(colors.red, '06'),
   },
   processCardDormant: {
-    borderColor: `${colors.indigo}44`,
-    backgroundColor: `${colors.indigo}06`,
+    borderColor: wash(colors.indigo, '44'),
+    backgroundColor: wash(colors.indigo, '06'),
   },
   dormantBanner: {
     flexDirection: 'row',
@@ -1278,7 +1367,7 @@ export const managerProcessesStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: `${colors.indigo}12`,
+    backgroundColor: wash(colors.indigo, '12'),
   },
   dormantBannerText: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.indigo },
   instanceDesc: { fontSize: 10, color: colors.muted, marginTop: 2 },
@@ -1293,7 +1382,7 @@ export const managerProcessesStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.indigo,
   },
-  activateButtonText: { fontSize: 12, fontWeight: '700', color: colors.white, textAlign: 'center', flexShrink: 1 },
+  activateButtonText: { fontSize: 12, fontWeight: '700', color: colors.onIndigo, textAlign: 'center', flexShrink: 1 },
   unassignedBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1301,7 +1390,7 @@ export const managerProcessesStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: `${colors.red}12`,
+    backgroundColor: wash(colors.red, '12'),
   },
   unassignedBannerText: {
     flex: 1,
@@ -1314,7 +1403,7 @@ export const managerProcessesStyles = StyleSheet.create({
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metaText: { fontSize: 11, color: colors.muted },
   progressValue: { fontSize: 11, fontWeight: '600' },
-  progressTrack: { height: 6, borderRadius: 999, backgroundColor: colors.lightGray, overflow: 'hidden' },
+  progressTrack: { height: 6, borderRadius: 999, backgroundColor: colors.track, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 999 },
   emptyCard: { alignItems: 'center', gap: 8, paddingVertical: 24 },
   emptyTitle: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
@@ -1324,7 +1413,7 @@ export const managerProcessesStyles = StyleSheet.create({
     gap: spacing.sm,
     paddingTop: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.midGray,
+    borderTopColor: colors.border,
   },
   listToggle: {
     flexDirection: 'row',
@@ -1334,15 +1423,19 @@ export const managerProcessesStyles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
+  },
+  listTogglePressed: {
+    backgroundColor: colors.surfaceHover,
+    borderColor: colors.borderStrong,
   },
   listToggleTitle: { fontSize: 13, fontWeight: '700', color: colors.nearBlack },
   listToggleHint: { fontSize: 11, color: colors.muted, marginTop: 1 },
   listToggleCopy: { flex: 1 },
   processCardHistory: {
-    borderColor: `${colors.green}55`,
-    backgroundColor: `${colors.green}06`,
+    borderColor: wash(colors.green, '55'),
+    backgroundColor: wash(colors.green, '06'),
   },
   historyBanner: {
     flexDirection: 'row',
@@ -1351,7 +1444,7 @@ export const managerProcessesStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: `${colors.green}12`,
+    backgroundColor: wash(colors.green, '12'),
   },
   historyBannerText: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.green },
   destructiveAction: {
@@ -1364,25 +1457,25 @@ export const managerProcessesStyles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.red,
-    backgroundColor: `${colors.red}08`,
+    backgroundColor: wash(colors.red, '08'),
   },
   destructiveActionText: { fontSize: 12, fontWeight: '600', color: colors.red, textAlign: 'center' },
   processCardDeleted: {
-    borderColor: `${colors.red}88`,
+    borderColor: wash(colors.red, '88'),
     borderWidth: 1.5,
-    backgroundColor: `${colors.red}10`,
+    backgroundColor: wash(colors.red, '10'),
   },
   processCardDeletedRequested: {
     borderColor: colors.red,
     borderWidth: 2,
-    backgroundColor: `${colors.red}18`,
+    backgroundColor: wash(colors.red, '18'),
   },
   deletedSection: {
     marginTop: spacing.sm,
     gap: spacing.sm,
     paddingTop: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: `${colors.red}55`,
+    borderTopColor: wash(colors.red, '55'),
   },
   deletedSectionTitle: { fontSize: 13, fontWeight: '700', color: colors.red },
   deletedSectionHint: { fontSize: 11, color: colors.red, marginTop: 1, opacity: 0.85 },
@@ -1393,7 +1486,7 @@ export const managerProcessesStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: `${colors.red}18`,
+    backgroundColor: wash(colors.red, '18'),
   },
   deletedBannerText: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.red },
   restoreButton: {
@@ -1407,7 +1500,7 @@ export const managerProcessesStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.red,
   },
-  restoreButtonText: { fontSize: 12, fontWeight: '700', color: colors.white, textAlign: 'center', flexShrink: 1 },
+  restoreButtonText: { fontSize: 12, fontWeight: '700', color: colors.onRed, textAlign: 'center', flexShrink: 1 },
   consentActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   consentPrimary: {
     flex: 1,
@@ -1425,7 +1518,14 @@ export const managerProcessesStyles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '700',
-    color: colors.white,
+    color: colors.onIndigo,
+    textAlign: 'center',
+  },
+  consentDangerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.onRed,
     textAlign: 'center',
   },
   consentDanger: {
@@ -1454,7 +1554,7 @@ export const managerProcessesStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.indigo,
   },
-  createCtaText: { fontSize: 13, fontWeight: '700', color: colors.white },
+  createCtaText: { fontSize: 13, fontWeight: '700', color: colors.onIndigo },
   grantedChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1463,18 +1563,18 @@ export const managerProcessesStyles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: `${colors.indigo}44`,
-    backgroundColor: `${colors.indigo}10`,
+    borderColor: wash(colors.indigo, '44'),
+    backgroundColor: wash(colors.indigo, '10'),
   },
   grantedChipText: { fontSize: 12, fontWeight: '600', color: colors.indigo },
   fab: { position: 'absolute', right: 16, bottom: 24, backgroundColor: colors.indigo },
 });
 
 // ─── Process: DeleteProcessModal ─────────────────────────────────────────────
-export const deleteProcessModalStyles = StyleSheet.create({
+  const deleteProcessModalStyles = sheet({
   shell: {
     margin: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 20,
     gap: 10,
@@ -1491,12 +1591,12 @@ export const deleteProcessModalStyles = StyleSheet.create({
     padding: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     marginBottom: 8,
   },
-  optionActive: { borderColor: colors.indigo, backgroundColor: `${colors.indigo}10` },
-  optionDanger: { borderColor: colors.red, backgroundColor: `${colors.red}10` },
+  optionActive: { borderColor: colors.indigo, backgroundColor: wash(colors.indigo, '10') },
+  optionDanger: { borderColor: colors.red, backgroundColor: wash(colors.red, '10') },
   optionCopy: { flex: 1, gap: 4 },
   optionTitle: { fontSize: 13, fontWeight: '700', color: colors.nearBlack },
   optionHint: { fontSize: 11, color: colors.muted, lineHeight: 16 },
@@ -1506,8 +1606,8 @@ export const deleteProcessModalStyles = StyleSheet.create({
 });
 
 // ─── Screen: app/(app)/(manager)/profile ───
-export const profileScreenStyles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 96 },
+  const profileScreenStyles = sheet({
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 96, flexGrow: 1, backgroundColor: colors.canvas },
   headerCard: { flexDirection: 'row', gap: 16, alignItems: 'center' },
   name: { fontSize: 20, fontWeight: '700', color: colors.nearBlack },
   role: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
@@ -1529,8 +1629,8 @@ export const profileScreenStyles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
   },
   historyDot: { width: 10, height: 10, borderRadius: 5 },
   historyToggleCopy: { flex: 1 },
@@ -1551,9 +1651,9 @@ export const profileScreenStyles = StyleSheet.create({
     gap: 8,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: `${colors.green}12`,
+    backgroundColor: wash(colors.green, '12'),
     borderWidth: 1,
-    borderColor: `${colors.green}30`,
+    borderColor: wash(colors.green, '30'),
     alignItems: 'center',
   },
   securityText: { flex: 1, fontSize: 10, color: colors.green, lineHeight: 14 },
@@ -1572,8 +1672,8 @@ export const profileScreenStyles = StyleSheet.create({
     padding: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   reviewTopicIndex: {
@@ -1581,7 +1681,7 @@ export const profileScreenStyles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     backgroundColor: colors.indigo,
-    color: colors.white,
+    color: colors.onIndigo,
     fontSize: 11,
     fontWeight: '700',
     textAlign: 'center',
@@ -1593,7 +1693,7 @@ export const profileScreenStyles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: colors.indigo,
-    backgroundColor: `${colors.indigo}14`,
+    backgroundColor: wash(colors.indigo, '14'),
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -1607,12 +1707,12 @@ export const profileScreenStyles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   freqChipActive: {
     borderColor: colors.indigo,
-    backgroundColor: `${colors.indigo}12`,
+    backgroundColor: wash(colors.indigo, '12'),
   },
   freqChipText: { fontSize: 12, fontWeight: '600', color: colors.darkGray },
   freqChipTextActive: { color: colors.indigo },
@@ -1624,7 +1724,7 @@ export const profileScreenStyles = StyleSheet.create({
     fontStyle: 'italic',
     paddingLeft: 8,
     borderLeftWidth: 2,
-    borderLeftColor: colors.midGray,
+    borderLeftColor: colors.border,
   },
   reviewEditBox: { flex: 1, gap: 8 },
   reviewResults: { gap: 10 },
@@ -1644,8 +1744,8 @@ export const profileScreenStyles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.lightGray,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceInput,
   },
   reviewThemeHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   reviewThemeTitle: {
@@ -1658,8 +1758,8 @@ export const profileScreenStyles = StyleSheet.create({
 });
 
 // ─── Screen: app/(app)/(manager)/feedback ───
-export const managerFeedbackStyles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
+  const managerFeedbackStyles = sheet({
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32, flexGrow: 1, backgroundColor: colors.canvas },
   title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
   subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
   section: { fontSize: 14, fontWeight: '700', color: colors.nearBlack, marginTop: 8 },
@@ -1683,11 +1783,11 @@ export const managerFeedbackStyles = StyleSheet.create({
     backgroundColor: colors.indigo,
     marginTop: 4,
   },
-  evaluateButtonText: { fontSize: 12, fontWeight: '700', color: colors.white, textAlign: 'center', flexShrink: 1 },
+  evaluateButtonText: { fontSize: 12, fontWeight: '700', color: colors.onIndigo, textAlign: 'center', flexShrink: 1 },
   requestedCard: {
-    borderColor: `${colors.red}88`,
+    borderColor: wash(colors.red, '88'),
     borderWidth: 1.5,
-    backgroundColor: `${colors.red}10`,
+    backgroundColor: wash(colors.red, '10'),
     gap: 6,
   },
   requestedBanner: {
@@ -1697,15 +1797,15 @@ export const managerFeedbackStyles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 8,
-    backgroundColor: `${colors.red}18`,
+    backgroundColor: wash(colors.red, '18'),
   },
   requestedBannerText: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.red },
   requestedHint: { fontSize: 11, color: colors.red, fontWeight: '600' },
 });
 
 // ─── Screen: app/(app)/(employee)/tasks ───
-export const employeeTasksStyles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
+  const employeeTasksStyles = sheet({
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32, flexGrow: 1, backgroundColor: colors.canvas },
   title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
   subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
   reactiveSection: { gap: spacing.sm },
@@ -1724,7 +1824,7 @@ export const employeeTasksStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.indigo,
   },
-  activateButtonText: { fontSize: 12, fontWeight: '700', color: colors.white },
+  activateButtonText: { fontSize: 12, fontWeight: '700', color: colors.onIndigo },
   capacityLabel: { fontSize: 12, color: colors.darkGray, marginBottom: 8 },
   loadSummary: { fontSize: 11, color: colors.muted, marginTop: 8 },
   processLoadRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 4 },
@@ -1747,7 +1847,7 @@ export const employeeTasksStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.indigo,
   },
-  overloadAcceptText: { fontSize: 13, fontWeight: '700', color: colors.white },
+  overloadAcceptText: { fontSize: 13, fontWeight: '700', color: colors.onIndigo },
   overloadDecline: {
     flex: 1,
     minWidth: 120,
@@ -1756,7 +1856,7 @@ export const employeeTasksStyles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.red,
-    backgroundColor: `${colors.red}08`,
+    backgroundColor: wash(colors.red, '08'),
   },
   overloadDeclineText: { fontSize: 13, fontWeight: '700', color: colors.red },
   overloadError: { fontSize: 12, color: colors.red, fontWeight: '600' },
@@ -1772,7 +1872,7 @@ export const employeeTasksStyles = StyleSheet.create({
     marginTop: 4,
     padding: 10,
     borderRadius: 8,
-    backgroundColor: `${colors.indigo}10`,
+    backgroundColor: wash(colors.indigo, '10'),
     gap: 4,
   },
   descriptionLabel: {
@@ -1792,7 +1892,7 @@ export const employeeTasksStyles = StyleSheet.create({
     backgroundColor: colors.green,
     marginTop: 4,
   },
-  completeButtonText: { fontSize: 12, fontWeight: '700', color: colors.white },
+  completeButtonText: { fontSize: 12, fontWeight: '700', color: colors.onGreen },
   group: { gap: spacing.sm },
   groupTitle: { fontSize: 14, fontWeight: '700', color: colors.nearBlack },
   groupSubtitle: { fontSize: 11, color: colors.muted, marginTop: -2, lineHeight: 15 },
@@ -1805,7 +1905,7 @@ export const employeeTasksStyles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: `${colors.muted}18`,
+    backgroundColor: wash(colors.muted, '18'),
   },
   waitingBadgeText: { fontSize: 10, fontWeight: '700', color: colors.darkGray },
   waitingToggle: {
@@ -1819,7 +1919,7 @@ export const employeeTasksStyles = StyleSheet.create({
     marginTop: 4,
     padding: 8,
     borderRadius: 8,
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.surfaceInput,
     gap: 6,
   },
   stepRow: {
@@ -1831,14 +1931,14 @@ export const employeeTasksStyles = StyleSheet.create({
     borderRadius: 8,
   },
   stepRowCurrent: {
-    backgroundColor: `${colors.indigo}12`,
+    backgroundColor: wash(colors.indigo, '12'),
     borderWidth: 1,
-    borderColor: `${colors.indigo}40`,
+    borderColor: wash(colors.indigo, '40'),
   },
   stepRowTarget: {
-    backgroundColor: `${colors.green}12`,
+    backgroundColor: wash(colors.green, '12'),
     borderWidth: 1,
-    borderColor: `${colors.green}33`,
+    borderColor: wash(colors.green, '33'),
   },
   stepBadge: {
     minWidth: 26,
@@ -1846,14 +1946,14 @@ export const employeeTasksStyles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: colors.darkGray,
-    backgroundColor: colors.midGray,
+    backgroundColor: colors.track,
     borderRadius: 6,
     paddingVertical: 2,
     paddingHorizontal: 4,
     overflow: 'hidden',
   },
-  stepBadgeCurrent: { color: colors.white, backgroundColor: colors.indigo },
-  stepBadgeTarget: { color: colors.white, backgroundColor: colors.green },
+  stepBadgeCurrent: { color: colors.onIndigo, backgroundColor: colors.indigo },
+  stepBadgeTarget: { color: colors.onGreen, backgroundColor: colors.green },
   stepInfo: { flex: 1 },
   stepRowTitle: { fontSize: 12, fontWeight: '600', color: colors.nearBlack },
   stepRowStatus: { fontSize: 10, color: colors.muted, textTransform: 'capitalize' },
@@ -1862,8 +1962,8 @@ export const employeeTasksStyles = StyleSheet.create({
 });
 
 // ─── Screen: app/(app)/(employee)/processes ───
-export const employeeProcessesStyles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32 },
+  const employeeProcessesStyles = sheet({
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 32, flexGrow: 1, backgroundColor: colors.canvas },
   title: { fontSize: 24, fontWeight: '700', color: colors.nearBlack },
   subtitle: { fontSize: 12, color: colors.darkGray, marginTop: 2, lineHeight: 18 },
   empty: { padding: 20, alignItems: 'center' },
@@ -1875,7 +1975,7 @@ export const employeeProcessesStyles = StyleSheet.create({
   hint: { fontSize: 10, color: colors.indigo, fontWeight: '600', marginTop: 4 },
   modal: {
     margin: 16,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 16,
     maxHeight: '90%',
@@ -1886,8 +1986,8 @@ export const employeeProcessesStyles = StyleSheet.create({
 });
 
 // ─── Management review (avaliação coletiva da gestão) ────────────────────────
-export const managementReviewStyles = StyleSheet.create({
-  banner: { gap: 8, borderWidth: 1, borderColor: `${colors.gold}55` },
+  const managementReviewStyles = sheet({
+  banner: { gap: 8, borderWidth: 1, borderColor: wash(colors.gold, '55') },
   bannerTitle: { fontSize: 14, fontWeight: '700', color: colors.nearBlack },
   bannerHint: { fontSize: 12, color: colors.darkGray, lineHeight: 18 },
   bannerButton: {
@@ -1899,10 +1999,10 @@ export const managementReviewStyles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.indigo,
   },
-  bannerButtonText: { fontSize: 13, fontWeight: '700', color: colors.white },
+  bannerButtonText: { fontSize: 13, fontWeight: '700', color: colors.onIndigo },
   shell: {
     margin: 20,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surfaceOverlay,
     borderRadius: 16,
     padding: 20,
     gap: 10,
@@ -1913,12 +2013,12 @@ export const managementReviewStyles = StyleSheet.create({
   scroll: { maxHeight: 480 },
   topicCard: {
     borderWidth: 1,
-    borderColor: colors.midGray,
+    borderColor: colors.border,
     borderRadius: 10,
     padding: 12,
     gap: 8,
     marginBottom: 12,
-    backgroundColor: colors.lightGray,
+    backgroundColor: colors.surfaceInput,
   },
   topicHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   topicIndex: {
@@ -1926,7 +2026,7 @@ export const managementReviewStyles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     backgroundColor: colors.indigo,
-    color: colors.white,
+    color: colors.onIndigo,
     fontSize: 11,
     fontWeight: '700',
     textAlign: 'center',
@@ -1944,8 +2044,8 @@ export const managementReviewStyles = StyleSheet.create({
     height: 36,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.midGray,
-    backgroundColor: colors.white,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1954,8 +2054,209 @@ export const managementReviewStyles = StyleSheet.create({
     borderColor: colors.indigo,
   },
   scoreBtnText: { fontSize: 12, fontWeight: '700', color: colors.darkGray },
-  scoreBtnTextActive: { color: colors.white },
+  scoreBtnTextActive: { color: colors.onIndigo },
   error: { fontSize: 11, color: colors.red },
   actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   btn: { flex: 1, borderRadius: 10 },
 });
+
+// ─── Screen: app/(app)/settings/* ───
+  const settingsScreenStyles = sheet({
+  screen: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, gap: spacing.md },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  backLabel: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
+  body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, fontWeight: '700', color: colors.nearBlack },
+  scroll: { gap: spacing.md, paddingBottom: 48, flexGrow: 1, backgroundColor: colors.canvas },
+  list: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+  },
+  itemLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.nearBlack,
+  },
+  itemPressed: {
+    backgroundColor: colors.surfaceHover,
+  },
+  itemDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginLeft: 42,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+  },
+  optionActive: {
+    borderColor: colors.indigo,
+    backgroundColor: wash(colors.indigo, '18'),
+  },
+  optionLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.nearBlack,
+  },
+  optionHint: {
+    fontSize: 12,
+    color: colors.darkGray,
+    lineHeight: 18,
+  },
+  optionDisabled: { opacity: 0.45 },
+  themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  themeCard: {
+    flexGrow: 1,
+    flexBasis: 96,
+    minWidth: 96,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+    padding: 8,
+    gap: 8,
+  },
+  themeCardActive: {
+    borderColor: colors.indigo,
+    backgroundColor: wash(colors.indigo, '22'),
+  },
+  themeCardPressed: {
+    backgroundColor: colors.surfaceHover,
+    borderColor: colors.borderStrong,
+  },
+  themeCardDisabled: { opacity: 0.42 },
+  themePreviewShell: {
+    height: 80,
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  themePreviewRaised: { height: 14 },
+  themePreviewCard: {
+    marginHorizontal: 8,
+    marginBottom: 8,
+    marginTop: 6,
+    borderRadius: 8,
+    padding: 8,
+    gap: 5,
+  },
+  themePreviewBar: { height: 6, borderRadius: 3, width: '62%' },
+  themePreviewLine: { height: 4, borderRadius: 2, width: '88%' },
+  themePreviewLineMuted: { height: 4, borderRadius: 2, width: '54%' },
+  themeCardMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  themeCardLabel: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.nearBlack },
+  rgbCard: {
+    backgroundColor: colors.surfaceRaised,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+    gap: 10,
+  },
+  rgbHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rgbLabel: { fontSize: 13, fontWeight: '700', color: colors.nearBlack },
+  rgbHex: { fontSize: 12, fontWeight: '700', color: colors.indigo, letterSpacing: 0.4 },
+  rgbPreview: {
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  rgbRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rgbChannel: { width: 16, fontSize: 12, fontWeight: '800' },
+  rgbTrackWrap: { flex: 1, height: 32, justifyContent: 'center' },
+  rgbThumb: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    top: 6,
+    marginLeft: -10,
+  },
+  rgbValue: { width: 28, fontSize: 11, fontWeight: '700', color: colors.darkGray, textAlign: 'right' },
+  previewRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  previewChip: {
+    flex: 1,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewChipText: { fontSize: 11, fontWeight: '700', color: colors.onIndigo },
+  stack: { gap: 8 },
+  stackMd: { gap: 10 },
+  stackLg: { gap: 12 },
+});
+
+  const fontSizePreviewStyles = StyleSheet.create({
+    sampleBox: {
+      height: 56,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.canvas,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sampleNormal: { fontSize: 16, fontWeight: '700', color: colors.nearBlack },
+    sampleMedium: { fontSize: 19, fontWeight: '700', color: colors.nearBlack },
+    sampleLarge: { fontSize: 22, fontWeight: '700', color: colors.nearBlack },
+  });
+
+  return {
+    avatarStyles,
+    cardStyles,
+    capacityBarStyles,
+    categoryTagStyles,
+    dateInputFieldStyles,
+    appHeaderStyles,
+    notificationsPanelStyles,
+    accountMenuStyles,
+    processStepsTimelineStyles,
+    activateReactiveModalStyles,
+    activityFeedbackModalStyles,
+    completeStepModalStyles,
+    overloadConsentModalStyles,
+    collaboratorWorkloadModalStyles,
+    processDistributionModalStyles,
+    processFormModalStyles,
+    appLayoutStyles,
+    loginScreenStyles,
+    registerScreenStyles,
+    managerDashboardStyles,
+    managerTeamStyles,
+    managerWorkloadStyles,
+    managerProcessesStyles,
+    deleteProcessModalStyles,
+    profileScreenStyles,
+    managerFeedbackStyles,
+    employeeTasksStyles,
+    employeeProcessesStyles,
+    managementReviewStyles,
+    settingsScreenStyles,
+    fontSizePreviewStyles,
+    screenFill: { flex: 1, backgroundColor: colors.canvas },
+  };
+}
+
+export type AppStyles = ReturnType<typeof createAppStyles>;

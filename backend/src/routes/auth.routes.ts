@@ -30,6 +30,7 @@ export async function authRoutes(app: FastifyInstance) {
       email?: string;
       password?: string;
       jobTitle?: string;
+      brandColors?: { primary?: string; secondary?: string; accent?: string };
     };
   }>('/auth/register/organization', { config: { public: true } }, async (request, reply) => {
     const body = request.body ?? {};
@@ -39,6 +40,7 @@ export async function authRoutes(app: FastifyInstance) {
       email: body.email ?? '',
       password: body.password ?? '',
       jobTitle: body.jobTitle,
+      brandColors: body.brandColors,
     });
     reply.code(201);
     return created;
@@ -68,6 +70,13 @@ export async function authRoutes(app: FastifyInstance) {
     return auth.getSession(getActor(request));
   });
 
+  app.patch<{ Body: { themePreference?: string; fontSizePreference?: string } }>(
+    '/auth/me',
+    async (request) => {
+      return auth.updateAppearance(getActor(request), request.body ?? {});
+    },
+  );
+
   app.get<{ Params: { id: string } }>('/auth/users/:id', async (request) => {
     requireSelfOrManager(request, request.params.id);
     return { user: auth.getUser(request.params.id) };
@@ -80,11 +89,18 @@ export async function organizationRoutes(app: FastifyInstance) {
     return organizations.getOrganization(actor.organizationId);
   });
 
-  app.patch<{ Body: { effortUnitLabel?: string } }>('/organization', async (request) => {
-    const actor = getActor(request);
-    const user = auth.getUser(actor.userId);
-    return organizations.updateEffortUnitLabel(user, request.body?.effortUnitLabel ?? '');
-  });
+  app.patch<{ Body: { effortUnitLabel?: string; brandColors?: { primary?: string; secondary?: string; accent?: string } | null } }>(
+    '/organization',
+    async (request) => {
+      const actor = getActor(request);
+      const user = auth.getUser(actor.userId);
+      const body = request.body ?? {};
+      return organizations.updateOrganization(user, {
+        effortUnitLabel: body.effortUnitLabel,
+        brandColors: body.brandColors,
+      });
+    },
+  );
 
   app.get('/organizations/invites', async (request) => {
     const actor = requireManager(request);

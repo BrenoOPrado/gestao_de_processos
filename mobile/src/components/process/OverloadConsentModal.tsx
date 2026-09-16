@@ -6,8 +6,7 @@ import {
   OverloadAssignmentConsentView,
   validateOverloadConsentMessage,
 } from '@/types';
-import { colors } from '@/config/theme';
-import { overloadConsentModalStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 interface OverloadConsentModalProps {
   consent: OverloadAssignmentConsentView | null;
@@ -28,6 +27,8 @@ export function OverloadConsentModal({
   onDismiss,
   onConfirm,
 }: OverloadConsentModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.overloadConsentModalStyles;
   const [message, setMessage] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const accepting = decision === 'accepted';
@@ -68,7 +69,7 @@ export function OverloadConsentModal({
           placeholder={accepting ? 'Por que você aceita esta carga extra?' : 'Por que você recusa?'}
           multiline
           numberOfLines={4}
-          outlineColor={colors.midGray}
+          outlineColor={colors.border}
           activeOutlineColor={colors.indigo}
         />
         {displayError ? <Text style={styles.error}>{displayError}</Text> : null}

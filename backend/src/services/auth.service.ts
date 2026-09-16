@@ -1,4 +1,4 @@
-import { User, UserPermissions, Organization } from '@ascendra/shared';
+import { User, UserPermissions, Organization, normalizeThemePreference, normalizeFontSizePreference } from '@ascendra/shared';
 import * as db from '../db';
 import { badRequest, notFound, unauthorized } from '../errors';
 import { hashPassword, isHashedPassword, verifyPassword } from '../security/passwords';
@@ -83,6 +83,36 @@ export function getSession(actor: AuthActor): { user: User; organization: Organi
     user,
     organization: organizations.getOrganization(user.organizationId),
   };
+}
+
+export function updateThemePreference(
+  actor: AuthActor,
+  rawPreference?: string,
+): { user: User; organization: Organization } {
+  return updateAppearance(actor, { themePreference: rawPreference });
+}
+
+export function updateAppearance(
+  actor: AuthActor,
+  input: { themePreference?: string; fontSizePreference?: string },
+): { user: User; organization: Organization } {
+  const stored = db.findUserById(actor.userId);
+  if (!stored || stored.organizationId !== actor.organizationId) {
+    throw notFound('Não encontrado.');
+  }
+  db.replaceUser({
+    ...stored,
+    themePreference:
+      input.themePreference !== undefined
+        ? normalizeThemePreference(input.themePreference)
+        : stored.themePreference,
+    fontSizePreference:
+      input.fontSizePreference !== undefined
+        ? normalizeFontSizePreference(input.fontSizePreference)
+        : stored.fontSizePreference,
+    updatedAt: new Date().toISOString(),
+  });
+  return getSession(actor);
 }
 
 export function updateEmployeePermissions(

@@ -5,8 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ProcessWithSteps } from '@/types';
 import { processHasCompletedSteps } from '@/domain/process-deletion';
 import { deleteProcess } from '@/services/processes.service';
-import { colors } from '@/config/theme';
-import { deleteProcessModalStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 type DeletionChoice = 'evaluate' | 'disregard';
 
@@ -25,6 +24,8 @@ export function DeleteProcessModal({
   onDismiss,
   onDeleted,
 }: DeleteProcessModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.deleteProcessModalStyles;
   const [choice, setChoice] = useState<DeletionChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

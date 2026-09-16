@@ -8,6 +8,7 @@ export interface CreateOrganizationInput {
   email: string;
   password: string;
   jobTitle?: string;
+  brandColors?: { primary: string; secondary: string; accent: string };
 }
 
 export interface AcceptInviteInput {

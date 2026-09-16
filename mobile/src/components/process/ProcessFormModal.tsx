@@ -6,14 +6,13 @@ import {
   Pressable,
   Alert,
   KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Avatar } from '@/components/ui/Avatar';
 import { DateInputField } from '@/components/ui/DateInputField';
-import { colors, categoryColors } from '@/config/theme';
-import { processFormModalStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
+import { modalKeyboardBehavior } from '@/utils/keyboard';
 import {
   User,
   CATEGORY_LABELS,
@@ -62,6 +61,8 @@ export function ProcessFormModal({
   onDismiss,
   onSaved,
 }: ProcessFormModalProps) {
+  const { colors, categoryColors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.processFormModalStyles;
   const [form, setForm] = useState<ProcessFormValues>(createEmptyForm());
   const [errors, setErrors] = useState<string[]>([]);
   const [assigneeSearch, setAssigneeSearch] = useState('');
@@ -219,7 +220,7 @@ export function ProcessFormModal({
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.modalShell}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={modalKeyboardBehavior}
           style={styles.modal}
         >
           <View style={styles.modalHeader}>
@@ -279,7 +280,7 @@ export function ProcessFormModal({
                     },
                   ]}
                 >
-                  <Text style={{ color: categoryColors[cat], fontSize: 10, fontWeight: '600' }}>
+                  <Text style={[styles.optionText, { color: categoryColors[cat] }]}>
                     {CATEGORY_LABELS[cat]}
                   </Text>
                 </Pressable>
@@ -597,6 +598,8 @@ function StepEditor({
   onRemove: () => void;
   onToggleAssignee: (memberId: string) => void;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.processFormModalStyles;
   const effort = useEffortUnit();
   const assigneeLabel =
     step.assigneeIds.length === 0

@@ -9,12 +9,11 @@ import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChipRow } from '@/components/ui/FilterChipRow';
 import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
-import { CATEGORY_FILTER_CHIP_OPTIONS } from '@/components/process/process-filter-options';
+import { useCategoryFilterChipOptions } from '@/components/process/process-filter-options';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
-import { colors, categoryColors } from '@/config/theme';
-import { managerProcessesStyles as listStyles, employeeProcessesStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 import {
   listRelatedProcessesForUser,
   listReactiveTemplatesForUser,
@@ -66,6 +65,10 @@ function enrichProcess(
 }
 
 export default function EmployeeProcessesScreen() {
+  const { colors, styles: __appStyles, categoryColors } = useAppTheme();
+  const listStyles = __appStyles.managerProcessesStyles;
+  const styles = __appStyles.employeeProcessesStyles;
+  const categoryFilterOptions = useCategoryFilterChipOptions();
   const user = useCurrentUser();
   const router = useRouter();
   const version = useProcessesStore((state) => state.version);
@@ -248,7 +251,7 @@ export default function EmployeeProcessesScreen() {
         ) : null}
 
         <FilterChipRow
-          options={CATEGORY_FILTER_CHIP_OPTIONS}
+          options={categoryFilterOptions}
           value={catFilter}
           onChange={setCatFilter}
           colorActive
@@ -446,6 +449,8 @@ function EmployeeProcessListItem({
   onRequestEvaluation?: (consent: ProcessDeletionConsent) => void;
   onAgreeDisregard?: (consent: ProcessDeletionConsent) => void;
 }) {
+  const { colors, categoryColors, styles: __appStyles } = useAppTheme();
+  const listStyles = __appStyles.managerProcessesStyles;
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
   const completedOn = formatCompletedOn(process.updatedAt);
@@ -567,12 +572,12 @@ function EmployeeProcessListItem({
           {cancelled && pendingConsent && consent && onRequestEvaluation && onAgreeDisregard ? (
             <View style={listStyles.consentActions}>
               <Pressable onPress={() => onRequestEvaluation(consent)} style={listStyles.consentPrimary}>
-                <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.white} />
+                <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.onIndigo} />
                 <Text style={listStyles.consentPrimaryText}>Solicitar avaliação</Text>
               </Pressable>
               <Pressable onPress={() => onAgreeDisregard(consent)} style={listStyles.consentDanger}>
-                <MaterialCommunityIcons name="close-circle-outline" size={14} color={colors.white} />
-                <Text style={listStyles.consentPrimaryText}>Concordar em desconsiderar</Text>
+                <MaterialCommunityIcons name="close-circle-outline" size={14} color={colors.onRed} />
+                <Text style={listStyles.consentDangerText}>Concordar em desconsiderar</Text>
               </Pressable>
             </View>
           ) : null}
@@ -580,12 +585,12 @@ function EmployeeProcessListItem({
           <View style={listStyles.expandedActions}>
             {dormant ? (
               <Pressable onPress={onActivate} style={listStyles.activateButton}>
-                <MaterialCommunityIcons name="flash" size={14} color={colors.white} />
+                <MaterialCommunityIcons name="flash" size={14} color={colors.onIndigo} />
                 <Text style={listStyles.activateButtonText}>Ativar processo</Text>
               </Pressable>
             ) : (
               <Pressable onPress={onViewSteps} style={listStyles.primaryAction}>
-                <MaterialCommunityIcons name="file-tree-outline" size={14} color={colors.white} />
+                <MaterialCommunityIcons name="file-tree-outline" size={14} color={colors.onIndigo} />
                 <Text style={listStyles.primaryActionText}>Ver etapas</Text>
               </Pressable>
             )}

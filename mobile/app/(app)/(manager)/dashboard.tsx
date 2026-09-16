@@ -6,14 +6,15 @@ import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { EfficiencyCharts } from '@/components/dashboard/EfficiencyCharts';
-import { colors, getCapacityColor } from '@/config/theme';
-import { managerDashboardStyles as styles } from '@/config/styles';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import { listDemoTeam } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useAppTheme } from '@/theme';
 
 export default function DashboardScreen() {
+  const { colors, styles: __appStyles, getCapacityColor } = useAppTheme();
+  const styles = __appStyles.managerDashboardStyles;
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
@@ -37,7 +38,7 @@ export default function DashboardScreen() {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
         <Text style={styles.date}>SEG, 30 JUN 2026 · 09:41</Text>
         <Text style={styles.greeting}>Bom dia, {user?.name.split(' ')[0]}</Text>

@@ -1,5 +1,18 @@
 export type UserRole = 'manager' | 'employee';
 
+export type AppThemePreference = 'light' | 'dark' | 'organization';
+
+export type AppFontSizePreference = 'normal' | 'medium' | 'large';
+
+export interface OrganizationBrandColors {
+  /** Marca, botões, categoria ativa. */
+  primary: string;
+  /** Destaques secundários, categoria reativa. */
+  secondary: string;
+  /** Ênfase positiva, categoria preventiva. */
+  accent: string;
+}
+
 export type TaskCategory = 'active' | 'reactive' | 'preventive';
 
 export type ProcessStatus = 'draft' | 'pending' | 'approved' | 'in_progress' | 'completed' | 'cancelled';
@@ -81,6 +94,10 @@ export interface User {
   currentLoadHours: number;
   /** Acessos liberados pelo gestor. Gestores ignoram e têm acesso completo. */
   permissions?: UserPermissions;
+  /** Tema visual escolhido pelo usuário. */
+  themePreference?: AppThemePreference;
+  /** Tamanho de letra escolhido pelo usuário. */
+  fontSizePreference?: AppFontSizePreference;
   createdAt: string;
   updatedAt: string;
 }
@@ -471,6 +488,8 @@ export interface Organization {
    * Exemplos: `h`, `min`, `cliques`, `atendimentos`. Padrão: `h`.
    */
   effortUnitLabel?: string;
+  /** Três cores principais definidas pelo gestor. Ausente = tema da organização indisponível. */
+  brandColors?: OrganizationBrandColors;
 }
 
 export const INVITE_TTL_HOURS = 12;

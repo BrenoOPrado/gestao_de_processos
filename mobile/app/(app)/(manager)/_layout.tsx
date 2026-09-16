@@ -1,23 +1,22 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors } from '@/config/theme';
+import { useAppTheme } from '@/theme';
+import { useTabBarLabelStyle, useTabBarStyle } from '@/hooks/useTabBarStyle';
 
 export default function ManagerLayout() {
+  const { colors } = useAppTheme();
+  const tabBarStyle = useTabBarStyle();
+  const tabBarLabelStyle = useTabBarLabelStyle();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.indigo,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: {
-          backgroundColor: colors.white,
-          borderTopColor: colors.midGray,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 4,
-        },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        sceneStyle: { backgroundColor: colors.canvas },
+        tabBarStyle,
+        tabBarLabelStyle,
       }}
     >
       <Tabs.Screen
@@ -68,10 +67,8 @@ export default function ManagerLayout() {
       <Tabs.Screen
         name="profile"
         options={{
+          href: null,
           title: 'Perfil',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="account-outline" size={size} color={color} />
-          ),
         }}
       />
     </Tabs>

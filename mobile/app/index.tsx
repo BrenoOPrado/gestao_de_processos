@@ -2,13 +2,14 @@ import { useEffect } from 'react';
 import { Redirect } from 'expo-router';
 import { View, ActivityIndicator } from 'react-native';
 import { useAuthStore } from '@/stores';
-import { colors } from '@/config/theme';
-import { appLayoutStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 export default function Index() {
   const session = useAuthStore((s) => s.session);
   const isReady = useAuthStore((s) => s.isReady);
   const initialize = useAuthStore((s) => s.initialize);
+  const { colors, styles: allStyles } = useAppTheme();
+  const styles = allStyles.appLayoutStyles;
 
   useEffect(() => {
     void initialize();

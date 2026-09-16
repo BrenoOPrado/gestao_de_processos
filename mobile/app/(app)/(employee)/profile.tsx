@@ -4,13 +4,12 @@ import { Button } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
-import { colors, categoryColors } from '@/config/theme';
-import { profileScreenStyles as styles } from '@/config/styles';
 import { exportEfficiencyProfilePdf } from '@/services/profile-export.service';
 import { listUserFeedbackAudit } from '@/services/feedback.service';
 import { getTeamEfficiency, listRelatedProcessesForUser } from '@/services/processes.service';
-import { useAuthStore, useCurrentUser, useProcessesStore } from '@/stores';
+import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useAppTheme } from '@/theme';
 import {
   CATEGORY_LABELS,
   EfficiencyProfile,
@@ -109,8 +108,9 @@ function buildProcessHistory(
 }
 
 export default function ProfileScreen() {
+  const { colors, styles: __appStyles, categoryColors } = useAppTheme();
+  const styles = __appStyles.profileScreenStyles;
   const user = useCurrentUser();
-  const logout = useAuthStore((s) => s.logout);
   const version = useProcessesStore((state) => state.version);
   const [exporting, setExporting] = useState(false);
   const [openHistory, setOpenHistory] = useState<Record<TaskCategory, boolean>>({
@@ -192,7 +192,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <Card style={styles.headerCard}>
         <Avatar name={user.name} size="lg" />
         <View>
@@ -288,10 +288,6 @@ export default function ProfileScreen() {
           Exportação exclusiva do usuário · Sem avaliações internas do gestor
         </Text>
       </View>
-
-      <Button mode="outlined" onPress={logout} textColor={colors.red}>
-        Sair da conta
-      </Button>
     </ScrollView>
   );
 }

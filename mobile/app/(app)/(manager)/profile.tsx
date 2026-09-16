@@ -1,13 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
-import { colors } from '@/config/theme';
-import { profileScreenStyles as styles } from '@/config/styles';
-import { useAuthStore, useCurrentUser, useCurrentOrganization, useProcessesStore } from '@/stores';
-import { api } from '@/services/api';
+import { useCurrentUser, useProcessesStore } from '@/stores';
+import { useAppTheme } from '@/theme';
 import {
   addManagementReviewTopic,
   getManagementReviewDashboard,
@@ -22,21 +20,19 @@ import {
   MANAGEMENT_REVIEW_FREQUENCY_LABELS,
   ManagementReviewAnonymousTopicResult,
   ManagementReviewTopic,
-  canEditOrganizationEffortUnit,
   getEfficiencyPresentation,
-  normalizeEffortUnitLabel,
 } from '@/types';
 
 export default function ProfileScreen() {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.profileScreenStyles;
   const user = useCurrentUser();
-  const organization = useCurrentOrganization();
-  const logout = useAuthStore((s) => s.logout);
-  const refreshUser = useAuthStore((s) => s.refreshUser);
   const notifyChange = useProcessesStore((s) => s.notifyChange);
+  const version = useProcessesStore((state) => state.version);
   const [tick, setTick] = useState(0);
   const { data: dashboard, error, refetch } = useAsyncData(
     () => getManagementReviewDashboard(),
-    [tick],
+    [version, tick],
   );
 
   if (!user) return null;
@@ -44,7 +40,7 @@ export default function ProfileScreen() {
   const efficiencyBand = getEfficiencyPresentation(dashboard?.efficiency ?? 0);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <Card style={styles.headerCard}>
         <Avatar name={user.name} size="lg" />
         <View>
@@ -52,14 +48,6 @@ export default function ProfileScreen() {
           <Text style={styles.role}>{user.jobTitle}</Text>
         </View>
       </Card>
-
-      {organization ? (
-        <EffortUnitSettings
-          canEdit={canEditOrganizationEffortUnit(user, organization)}
-          currentLabel={normalizeEffortUnitLabel(organization.effortUnitLabel)}
-          onSaved={refreshUser}
-        />
-      ) : null}
 
       <Card style={[styles.scoreCard, { borderColor: `${efficiencyBand.color}55` }]}>
         <Text style={styles.scoreLabel}>EFICIÊNCIA EM GESTÃO</Text>
@@ -89,10 +77,6 @@ export default function ProfileScreen() {
           }}
         />
       ) : null}
-
-      <Button mode="outlined" onPress={logout} textColor={colors.red}>
-        Sair da conta
-      </Button>
     </ScrollView>
   );
 }
@@ -104,6 +88,8 @@ function ManagementReviewSettings({
   dashboard: Awaited<ReturnType<typeof getManagementReviewDashboard>>;
   onChanged: () => void;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.profileScreenStyles;
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [prompt, setPrompt] = useState('');
@@ -334,7 +320,7 @@ function ManagementReviewSettings({
                 style={styles.reviewAddButton}
                 accessibilityLabel="Adicionar tópico"
               >
-                <MaterialCommunityIcons name="plus" size={24} color={colors.white} />
+                <MaterialCommunityIcons name="plus" size={24} color={colors.onIndigo} />
               </Pressable>
             )}
           </View>
@@ -358,6 +344,8 @@ function sortReviewTopics(topics: ManagementReviewTopic[]): ManagementReviewTopi
 }
 
 function TopicResults({ topics }: { topics: ManagementReviewAnonymousTopicResult[] }) {
+  const { styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.profileScreenStyles;
   return (
     <View style={styles.reviewTopicList}>
       {topics.map((topic, index) => (
@@ -387,109 +375,5 @@ function TopicResults({ topics }: { topics: ManagementReviewAnonymousTopicResult
         </View>
       ))}
     </View>
-  );
-}
-
-function EffortUnitSettings({
-  canEdit,
-  currentLabel,
-  onSaved,
-}: {
-  canEdit: boolean;
-  currentLabel: string;
-  onSaved: () => Promise<void>;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [label, setLabel] = useState(currentLabel);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!editing) setLabel(currentLabel);
-  }, [currentLabel, editing]);
-
-  const handleOpen = () => {
-    setLabel(currentLabel);
-    setError(null);
-    setEditing(true);
-  };
-
-  const handleCancel = () => {
-    setLabel(currentLabel);
-    setError(null);
-    setEditing(false);
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await api.organizations.update({ effortUnitLabel: label });
-      await onSaved();
-      setEditing(false);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível salvar.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Card style={styles.effortCard}>
-      <Text style={styles.effortTitle}>Unidade de eficiência</Text>
-      {canEdit ? (
-        editing ? (
-          <>
-            <Text style={styles.effortHint}>
-              Os números das etapas (estimativa, realizado e carga) usam este texto ao lado.
-              Exemplos: h, min, cliques, atendimentos.
-            </Text>
-            <TextInput
-              label="Unidade"
-              value={label}
-              onChangeText={setLabel}
-              mode="outlined"
-              dense
-              maxLength={24}
-              placeholder="h, min, cliques..."
-            />
-            {error ? <Text style={styles.effortError}>{error}</Text> : null}
-            <View style={styles.effortActions}>
-              <Button
-                mode="outlined"
-                onPress={handleCancel}
-                disabled={saving}
-                style={styles.effortActionButton}
-              >
-                Cancelar
-              </Button>
-              <Button
-                mode="contained"
-                onPress={handleSave}
-                loading={saving}
-                disabled={saving}
-                style={styles.effortActionButton}
-              >
-                Confirmar
-              </Button>
-            </View>
-          </>
-        ) : (
-          <>
-            <Text style={styles.effortReadonly}>
-              Valor atual: <Text style={styles.effortReadonlyValue}>{currentLabel}</Text>
-            </Text>
-            <Button mode="contained" onPress={handleOpen}>
-              Alterar
-            </Button>
-          </>
-        )
-      ) : (
-        <Text style={styles.effortReadonly}>
-          Esta organização mede em <Text style={styles.effortReadonlyValue}>{currentLabel}</Text>.
-          Só o gestor que criou a organização pode alterar.
-        </Text>
-      )}
-    </Card>
   );
 }

@@ -2,8 +2,7 @@ import React, { type ComponentProps, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
-import { colors } from '@/config/theme';
-import { managerProcessesStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -30,6 +29,8 @@ export function GrantedAccessCard({
   actions,
   children,
 }: GrantedAccessCardProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerProcessesStyles;
   const hasActions = actions.length > 0;
 
   return (
@@ -47,7 +48,7 @@ export function GrantedAccessCard({
                 <MaterialCommunityIcons
                   name={action.icon}
                   size={action.variant === 'primary' ? 16 : 14}
-                  color={action.variant === 'primary' ? colors.white : colors.indigo}
+                  color={action.variant === 'primary' ? colors.onIndigo : colors.indigo}
                 />
                 <Text style={action.variant === 'primary' ? styles.createCtaText : styles.secondaryActionText}>
                   {action.label}

@@ -168,6 +168,16 @@ export const api = {
     demo: (role: 'manager' | 'employee' = 'manager') =>
       request<AuthResult>('/auth/demo', { method: 'POST', body: { role } }),
     me: () => request<{ user: User; organization: Organization }>('/auth/me'),
+    updateTheme: (themePreference: User['themePreference']) =>
+      request<{ user: User; organization: Organization }>('/auth/me', {
+        method: 'PATCH',
+        body: { themePreference },
+      }),
+    updateFontSize: (fontSizePreference: User['fontSizePreference']) =>
+      request<{ user: User; organization: Organization }>('/auth/me', {
+        method: 'PATCH',
+        body: { fontSizePreference },
+      }),
     getUser: (id: string) => request<{ user: User }>(`/auth/users/${id}`),
     createOrganization: (input: {
       organizationName: string;
@@ -175,6 +185,7 @@ export const api = {
       email: string;
       password: string;
       jobTitle?: string;
+      brandColors?: { primary: string; secondary: string; accent: string };
     }) =>
       request<AuthResult>('/auth/register/organization', { method: 'POST', body: input }),
     previewInvite: (id: string, token: string) =>
@@ -185,8 +196,10 @@ export const api = {
 
   organizations: {
     get: () => request<Organization>('/organization'),
-    update: (input: { effortUnitLabel: string }) =>
-      request<Organization>('/organization', { method: 'PATCH', body: input }),
+    update: (input: {
+      effortUnitLabel?: string;
+      brandColors?: { primary: string; secondary: string; accent: string } | null;
+    }) => request<Organization>('/organization', { method: 'PATCH', body: input }),
     listInvites: () => request<OrganizationInviteView[]>('/organizations/invites'),
     createInvite: (email: string, role: UserRole) =>
       request<OrganizationInviteView>('/organizations/invites', {

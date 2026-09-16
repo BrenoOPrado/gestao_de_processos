@@ -6,9 +6,8 @@ import { router } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
-import { colors } from '@/config/theme';
-import { collaboratorWorkloadModalStyles as styles } from '@/config/styles';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
+import { useAppTheme } from '@/theme';
 import {
   getUserWorkloadDetail,
   listAvailableTeamMembers,
@@ -31,6 +30,8 @@ export function CollaboratorWorkloadModal({
   visible,
   onDismiss,
 }: CollaboratorWorkloadModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.collaboratorWorkloadModalStyles;
   const effort = useEffortUnit();
   const requestOpenProcess = useProcessDistributionStore((state) => state.requestOpenProcess);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [userId]);

@@ -7,8 +7,7 @@ import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { hasStepTimeEstimate } from '@/domain/step-assignees';
 import { distributeActivityScores, stepsToFeedbackInput } from '@/domain/feedback-engine';
 import { submitActivityFeedback } from '@/services/feedback.service';
-import { colors } from '@/config/theme';
-import { activityFeedbackModalStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 interface ActivityFeedbackModalProps {
   process: ProcessWithSteps | null;
@@ -27,6 +26,8 @@ export function ActivityFeedbackModal({
   onDismiss,
   onSubmitted,
 }: ActivityFeedbackModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.activityFeedbackModalStyles;
   const [overallScore, setOverallScore] = useState(8);
   const [optionalNotes, setOptionalNotes] = useState('');
   const [impacts, setImpacts] = useState<Record<string, StepImpactCause>>({});

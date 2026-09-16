@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { avatarColors } from '@/config/theme';
-import { avatarStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
+import { contrastText } from '@/config/theme';
 
 interface AvatarProps {
   name: string;
@@ -12,7 +12,9 @@ interface AvatarProps {
 const SIZES = { sm: 28, md: 36, lg: 48 };
 
 export function Avatar({ name, colorIndex = 0, size = 'md' }: AvatarProps) {
+  const { styles, avatarColors } = useAppTheme();
   const dimension = SIZES[size];
+  const backgroundColor = avatarColors[colorIndex % avatarColors.length];
   const initials = name
     .split(' ')
     .map((part) => part[0])
@@ -23,16 +25,16 @@ export function Avatar({ name, colorIndex = 0, size = 'md' }: AvatarProps) {
   return (
     <View
       style={[
-        styles.container,
+        styles.avatarStyles.container,
         {
           width: dimension,
           height: dimension,
           borderRadius: dimension / 2,
-          backgroundColor: avatarColors[colorIndex % avatarColors.length],
+          backgroundColor,
         },
       ]}
     >
-      <Text style={[styles.text, { fontSize: dimension * 0.35 }]}>{initials}</Text>
+      <Text style={[styles.avatarStyles.text, { fontSize: dimension * 0.35, color: contrastText(backgroundColor) }]}>{initials}</Text>
     </View>
   );
 }

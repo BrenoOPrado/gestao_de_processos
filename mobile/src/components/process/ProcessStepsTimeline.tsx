@@ -5,10 +5,9 @@ import { Step } from '@/types';
 import { StepLabelInfo, formatStepDependencyHint } from '@/domain/step-labels';
 import { getStepAssigneeIds, formatAssigneeNames, hasStepTimeEstimate } from '@/domain/step-assignees';
 import { isStepCurrentlyActionable } from '@/domain/step-completion';
-import { colors, categoryColors } from '@/config/theme';
 import { formatDeadline } from '@/domain/date-format';
-import { processStepsTimelineStyles as styles } from '@/config/styles';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
+import { useAppTheme } from '@/theme';
 
 interface ProcessStepsTimelineProps {
   steps: Step[];
@@ -30,15 +29,6 @@ const STATUS_LABELS: Record<Step['status'], string> = {
   blocked: 'Bloqueada',
 };
 
-const STATUS_COLORS: Record<Step['status'], string> = {
-  pending: colors.muted,
-  assigned: colors.indigo,
-  in_progress: '#D97706',
-  completed: '#16A34A',
-  completed_with_caveat: '#D97706',
-  blocked: colors.red,
-};
-
 export function ProcessStepsTimeline({
   steps,
   labels,
@@ -48,7 +38,17 @@ export function ProcessStepsTimeline({
   readOnly = true,
   showEstimates = true,
 }: ProcessStepsTimelineProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.processStepsTimelineStyles;
   const effort = useEffortUnit();
+  const statusColors: Record<Step['status'], string> = {
+    pending: colors.muted,
+    assigned: colors.indigo,
+    in_progress: colors.gold,
+    completed: colors.green,
+    completed_with_caveat: colors.gold,
+    blocked: colors.red,
+  };
   const sorted = [...steps].sort((a, b) => {
     const la = labels.get(a.id)?.shortLabel ?? '';
     const lb = labels.get(b.id)?.shortLabel ?? '';
@@ -79,8 +79,8 @@ export function ProcessStepsTimeline({
           >
             <View style={styles.header}>
               <Text style={styles.label}>{label?.displayLabel ?? step.title}</Text>
-              <View style={[styles.statusBadge, { backgroundColor: `${STATUS_COLORS[step.status]}18` }]}>
-                <Text style={[styles.statusText, { color: STATUS_COLORS[step.status] }]}>
+              <View style={[styles.statusBadge, { backgroundColor: `${statusColors[step.status]}18` }]}>
+                <Text style={[styles.statusText, { color: statusColors[step.status] }]}>
                   {STATUS_LABELS[step.status]}
                 </Text>
               </View>
@@ -112,7 +112,7 @@ export function ProcessStepsTimeline({
 
             {canComplete ? (
               <Pressable onPress={() => onCompleteStep?.(step.id)} style={styles.completeButton}>
-                <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.white} />
+                <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.onGreen} />
                 <Text style={styles.completeButtonText}>Concluir etapa</Text>
               </Pressable>
             ) : null}

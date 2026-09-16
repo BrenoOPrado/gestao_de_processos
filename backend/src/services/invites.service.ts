@@ -6,9 +6,11 @@ import {
   OrganizationInvite,
   OrganizationInvitePreview,
   OrganizationInviteView,
+  OrganizationBrandColors,
   UserRole,
   WEEKLY_WORK_HOURS,
   resolveInviteStatus,
+  validateBrandColors,
 } from '@ascendra/shared';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { config } from '../config';
@@ -256,6 +258,7 @@ export async function createOrganizationAccount(input: {
   email: string;
   password: string;
   jobTitle?: string;
+  brandColors?: { primary?: string; secondary?: string; accent?: string };
 }): Promise<AuthResult> {
   const organizationName = input.organizationName.trim();
   const name = input.name.trim();
@@ -277,6 +280,15 @@ export async function createOrganizationAccount(input: {
     throw badRequest('Este e-mail já está cadastrado.');
   }
 
+  let brandColors: OrganizationBrandColors | undefined;
+  if (input.brandColors?.primary || input.brandColors?.secondary || input.brandColors?.accent) {
+    try {
+      brandColors = validateBrandColors(input.brandColors);
+    } catch (error) {
+      throw badRequest(error instanceof Error ? error.message : 'Cores inválidas.');
+    }
+  }
+
   const now = new Date().toISOString();
   const userId = newId('user');
   const organizationId = newId('org');
@@ -286,6 +298,7 @@ export async function createOrganizationAccount(input: {
     createdAt: now,
     createdBy: userId,
     effortUnitLabel: DEFAULT_EFFORT_UNIT_LABEL,
+    brandColors,
   });
 
   const user = db.insertUser({
@@ -296,6 +309,7 @@ export async function createOrganizationAccount(input: {
     role: 'manager',
     organizationId,
     jobTitle: input.jobTitle?.trim() || 'Gestor',
+    themePreference: brandColors ? 'organization' : 'light',
     maxCapacityHours: WEEKLY_WORK_HOURS,
     currentLoadHours: 0,
     createdAt: now,

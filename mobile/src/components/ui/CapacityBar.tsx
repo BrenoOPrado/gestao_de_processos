@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { getCapacityColor } from '@/config/theme';
-import { capacityBarStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 interface CapacityBarProps {
   percentage: number;
@@ -10,25 +9,27 @@ interface CapacityBarProps {
 }
 
 export function CapacityBar({ percentage, compact = false, label = 'Capacidade utilizada' }: CapacityBarProps) {
+  const { styles, getCapacityColor } = useAppTheme();
   const barColor = getCapacityColor(percentage);
+  const ui = styles.capacityBarStyles;
 
   return (
-    <View style={styles.wrapper}>
+    <View style={ui.wrapper}>
       {!compact && (
-        <View style={styles.header}>
-          <Text style={styles.label}>{label}</Text>
-          <Text style={[styles.value, { color: barColor }]}>{percentage}%</Text>
+        <View style={ui.header}>
+          <Text style={ui.label}>{label}</Text>
+          <Text style={[ui.value, { color: barColor }]}>{percentage}%</Text>
         </View>
       )}
-      <View style={styles.track}>
+      <View style={ui.track}>
         <View
-          style={[styles.fill, { width: `${Math.min(percentage, 100)}%`, backgroundColor: barColor }]}
+          style={[ui.fill, { width: `${Math.min(percentage, 100)}%`, backgroundColor: barColor }]}
         />
       </View>
       {compact && (
-        <View style={styles.compactFooter}>
-          <Text style={styles.compactLabel}>cap.</Text>
-          <Text style={[styles.compactValue, { color: barColor }]}>{percentage}%</Text>
+        <View style={ui.compactFooter}>
+          <Text style={ui.compactLabel}>cap.</Text>
+          <Text style={[ui.compactValue, { color: barColor }]}>{percentage}%</Text>
         </View>
       )}
     </View>

@@ -4,8 +4,7 @@ import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
-import { colors } from '@/config/theme';
-import { processDistributionModalStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 import { ProcessWithSteps } from '@/types';
 import { User } from '@/types';
 import {
@@ -48,6 +47,8 @@ export function ProcessDistributionModal({
   onDismiss,
   onSaved,
 }: ProcessDistributionModalProps) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.processDistributionModalStyles;
   const currentUser = useCurrentUser();
   const effort = useEffortUnit();
   const [draft, setDraft] = useState<Record<string, string[]>>({});
@@ -282,6 +283,8 @@ function StepAssigneeRow({
   onToggle: (assigneeId: string) => void;
   onViewMember: (memberId: string, colorIndex: number) => void;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.processDistributionModalStyles;
   const [expanded, setExpanded] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');

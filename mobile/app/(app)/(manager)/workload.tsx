@@ -5,16 +5,18 @@ import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
-import { colors, spacing } from '@/config/theme';
-import { managerWorkloadStyles as styles } from '@/config/styles';
+import { spacing } from '@/config/theme';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import { listDemoTeam, getUserWorkloadByProcess } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import type { User } from '@/types';
+import { useAppTheme } from '@/theme';
 
 export default function WorkloadScreen() {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerWorkloadStyles;
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const effort = useEffortUnit();
@@ -24,7 +26,7 @@ export default function WorkloadScreen() {
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
         <Text style={styles.title}>Motor de Sobrecarga</Text>
         <Text style={styles.subtitle}>
@@ -79,6 +81,8 @@ function WorkloadMemberCard({
   version: number;
   onPress: () => void;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerWorkloadStyles;
   const effort = useEffortUnit();
   const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
   const blocked = pct >= 95;

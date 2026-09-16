@@ -2,9 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { colors } from '@/config/theme';
 import { DATE_PLACEHOLDER, formatDate, parseDate } from '@/domain/date-format';
-import { dateInputFieldStyles as styles } from '@/config/styles';
+import { useAppTheme } from '@/theme';
 
 const webHiddenInputStyle: React.CSSProperties = {
   position: 'absolute',
@@ -12,15 +11,6 @@ const webHiddenInputStyle: React.CSSProperties = {
   width: 1,
   height: 1,
   pointerEvents: 'none',
-};
-
-const webDateInputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: 12,
-  fontSize: 16,
-  borderRadius: 8,
-  border: `1px solid ${colors.midGray}`,
-  fontFamily: 'inherit',
 };
 
 /** Apenas para o input type="date" do navegador (exige AAAA-MM-DD). */
@@ -52,6 +42,7 @@ export function DateInputField({
   onChange,
   placeholder = DATE_PLACEHOLDER,
 }: DateInputFieldProps) {
+  const { colors, styles, fontScale } = useAppTheme();
   const [showNativePicker, setShowNativePicker] = useState(false);
   const [showWebPicker, setShowWebPicker] = useState(false);
   const webInputRef = useRef<HTMLInputElement | null>(null);
@@ -126,14 +117,14 @@ export function DateInputField({
           <Modal
             visible
             onDismiss={() => setShowNativePicker(false)}
-            contentContainerStyle={styles.nativePickerModal}
+            contentContainerStyle={styles.dateInputFieldStyles.nativePickerModal}
           >
             <DateTimePicker
               value={selectedDate}
               mode="date"
               display="inline"
               onChange={handleNativeChange}
-              style={styles.iosPicker}
+              style={styles.dateInputFieldStyles.iosPicker}
             />
             <Button mode="contained" onPress={() => setShowNativePicker(false)}>
               Confirmar
@@ -147,15 +138,24 @@ export function DateInputField({
           <Modal
             visible={showWebPicker}
             onDismiss={() => setShowWebPicker(false)}
-            contentContainerStyle={styles.webPickerModal}
+            contentContainerStyle={styles.dateInputFieldStyles.webPickerModal}
           >
             <input
               type="date"
               value={webDateValue}
               onChange={(event) => onChange(fromBrowserDateValue(event.target.value))}
-              style={webDateInputStyle}
+              style={{
+                width: '100%',
+                padding: 12,
+                fontSize: Math.round(16 * fontScale),
+                borderRadius: 8,
+                border: `1px solid ${colors.border}`,
+                backgroundColor: colors.surfaceInput,
+                color: colors.nearBlack,
+                fontFamily: 'inherit',
+              }}
             />
-            <Button mode="contained" onPress={() => setShowWebPicker(false)} style={styles.webClose}>
+            <Button mode="contained" onPress={() => setShowWebPicker(false)} style={styles.dateInputFieldStyles.webClose}>
               Confirmar
             </Button>
           </Modal>

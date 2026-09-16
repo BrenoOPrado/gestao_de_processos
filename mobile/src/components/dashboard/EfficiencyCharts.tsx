@@ -2,21 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Platform } from 'react-native';
 import { BarChart, LineChart } from 'react-native-chart-kit';
 import { Card } from '@/components/ui/Card';
-import { colors, categoryColors, hexToRgba } from '@/config/theme';
-import { managerDashboardStyles as styles } from '@/config/styles';
+import { hexToRgba, washColor } from '@/config/theme';
 import { monthShort } from '@/domain/date-format';
 import { listMonthlyEfficiency } from '@/services/processes.service';
 import { useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useAppTheme } from '@/theme';
 
 type CategoryKey = 'general' | 'active' | 'reactive' | 'preventive';
-
-const CATEGORY_OPTIONS: { key: CategoryKey; label: string; color: string }[] = [
-  { key: 'general', label: 'Geral', color: colors.indigo },
-  { key: 'active', label: 'Ativa', color: categoryColors.active },
-  { key: 'reactive', label: 'Reativa', color: categoryColors.reactive },
-  { key: 'preventive', label: 'Preventiva', color: categoryColors.preventive },
-];
 
 function monthChipLabel(month: string): string {
   const [year] = month.split('-');
@@ -45,23 +38,28 @@ function chartCanvasWidth(slotCount: number, slotWidth: number): number {
   return Y_AXIS_GUTTER + Math.max(slotCount, 1) * slotWidth;
 }
 
-function buildChartConfig(accent: string) {
-  return {
-    backgroundGradientFrom: colors.white,
-    backgroundGradientTo: colors.white,
+export function EfficiencyCharts() {
+  const { colors, categoryColors, styles: __appStyles, isDark, fontScale } = useAppTheme();
+  const styles = __appStyles.managerDashboardStyles;
+  const CATEGORY_OPTIONS: { key: CategoryKey; label: string; color: string }[] = [
+    { key: 'general', label: 'Geral', color: colors.indigo },
+    { key: 'active', label: 'Ativa', color: categoryColors.active },
+    { key: 'reactive', label: 'Reativa', color: categoryColors.reactive },
+    { key: 'preventive', label: 'Preventiva', color: categoryColors.preventive },
+  ];
+  const buildChartConfig = (accent: string) => ({
+    backgroundGradientFrom: colors.surface,
+    backgroundGradientTo: colors.surface,
     decimalPlaces: 0,
     color: (opacity = 1) => hexToRgba(accent, opacity),
     labelColor: (opacity = 1) => hexToRgba(colors.darkGray, opacity),
-    propsForBackgroundLines: { stroke: `${colors.midGray}80` },
-    propsForLabels: { fontSize: 10 },
+    propsForBackgroundLines: { stroke: hexToRgba(colors.border, isDark ? 0.85 : 0.55) },
+    propsForLabels: { fontSize: Math.round(10 * fontScale) },
     barPercentage: 0.6,
     fillShadowGradient: accent,
-    fillShadowGradientOpacity: 0.6,
+    fillShadowGradientOpacity: isDark ? 0.28 : 0.55,
     paddingRight: Y_AXIS_GUTTER,
-  };
-}
-
-export function EfficiencyCharts() {
+  });
   const version = useProcessesStore((state) => state.version);
   const { data: monthly = [] } = useAsyncData(() => listMonthlyEfficiency(), [version]);
 
@@ -114,7 +112,13 @@ export function EfficiencyCharts() {
               <Pressable
                 key={month}
                 onPress={() => setSelectedMonth(month)}
-                style={[styles.chip, selected && styles.chipActive]}
+                style={({ pressed }) => [
+                  styles.chip,
+                  selected && styles.chipActive,
+                  pressed && !selected && { backgroundColor: colors.surfaceHover },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
               >
                 <Text style={[styles.chipText, selected && styles.chipTextActive]}>
                   {monthChipLabel(month)}
@@ -221,7 +225,13 @@ export function EfficiencyCharts() {
               <Pressable
                 key={collaborator.id}
                 onPress={() => setSelectedUserId(collaborator.id)}
-                style={[styles.chip, selected && styles.chipActive]}
+                style={({ pressed }) => [
+                  styles.chip,
+                  selected && styles.chipActive,
+                  pressed && !selected && { backgroundColor: colors.surfaceHover },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
               >
                 <Text style={[styles.chipText, selected && styles.chipTextActive]}>
                   {personLabel(collaborator.name)}
@@ -238,12 +248,18 @@ export function EfficiencyCharts() {
               <Pressable
                 key={option.key}
                 onPress={() => setCategory(option.key)}
-                style={[
+                style={({ pressed }) => [
                   styles.categoryChip,
-                  selected && { backgroundColor: option.color, borderColor: option.color },
+                  selected && {
+                    backgroundColor: washColor(option.color, '18', isDark),
+                    borderColor: option.color,
+                  },
+                  pressed && !selected && { backgroundColor: colors.surfaceHover },
                 ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
               >
-                <Text style={[styles.categoryChipText, selected && styles.categoryChipTextActive]}>
+                <Text style={[styles.categoryChipText, selected && { color: option.color }]}>
                   {option.label}
                 </Text>
               </Pressable>

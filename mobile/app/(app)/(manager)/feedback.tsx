@@ -6,8 +6,8 @@ import { useFocusEffect } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ActivityFeedbackModal } from '@/components/process/ActivityFeedbackModal';
-import { colors, spacing } from '@/config/theme';
-import { managerFeedbackStyles as styles } from '@/config/styles';
+import { spacing } from '@/config/theme';
+import { useAppTheme } from '@/theme';
 import {
   listPendingInheritedProblems,
   listProcessesPendingFeedback,
@@ -22,6 +22,8 @@ import { stepsEligibleForDeletionEvaluation, isDisregardCancellation } from '@/d
 import type { InheritedProblemClaim } from '@/types';
 
 export default function ManagerFeedbackScreen() {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerFeedbackStyles;
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const syncProcesses = useProcessesStore((state) => state.syncFromMock);
@@ -102,7 +104,7 @@ export default function ManagerFeedbackScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
         <Text style={styles.title}>Feedback e Validações</Text>
         <Text style={styles.subtitle}>
@@ -155,7 +157,7 @@ export default function ManagerFeedbackScreen() {
                   : 'Nota geral e atribuição de causa por etapa'}
             </Text>
             <Pressable onPress={() => setFeedbackProcessId(process.id)} style={styles.evaluateButton}>
-              <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.white} />
+              <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.onIndigo} />
               <Text style={styles.evaluateButtonText}>Avaliar</Text>
             </Pressable>
           </Card>
@@ -188,6 +190,8 @@ function PendingClaimCard({
   reporterName: string;
   onResolve: (claimId: string, decision: 'confirmed' | 'rejected') => void;
 }) {
+  const { colors, styles: __appStyles } = useAppTheme();
+  const styles = __appStyles.managerFeedbackStyles;
   const { data: process = null } = useAsyncData(
     () => getProcessWithSteps(claim.processId).catch(() => null),
     [claim.processId],
