@@ -20,9 +20,11 @@ import type {
   Process,
   ProcessDeletionConsent,
   OverloadAssignmentConsentView,
+  ProxyCompletionConsentView,
   ProcessFormValues,
   ProcessWithSteps,
   StepCauseAttribution,
+  StepComment,
   StepLabelInfo,
   Step,
   StepDistributionNode,
@@ -62,7 +64,21 @@ function buildUrl(path: string, query?: Query): string {
   return `${base}${base.includes('?') ? '&' : '?'}${params.join('&')}`;
 }
 
+let apiOffline = false;
+
+export function setApiOffline(value: boolean): void {
+  apiOffline = value;
+}
+
+export function isApiOffline(): boolean {
+  return apiOffline;
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET';
+  if (apiOffline && method !== 'GET') {
+    throw new ApiError(0, translate('errors.offlineBlocked'));
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
@@ -166,8 +182,6 @@ export const api = {
   auth: {
     login: (email: string, password: string) =>
       request<AuthResult>('/auth/login', { method: 'POST', body: { email, password } }),
-    demo: (role: 'manager' | 'employee' = 'manager') =>
-      request<AuthResult>('/auth/demo', { method: 'POST', body: { role } }),
     me: () => request<{ user: User; organization: Organization }>('/auth/me'),
     updateTheme: (themePreference: User['themePreference']) =>
       request<{ user: User; organization: Organization }>('/auth/me', {
@@ -224,10 +238,16 @@ export const api = {
         method: 'POST',
         body: { form, organizationId, managerId },
       }),
-    update: (id: string, form: ProcessFormValues, organizationId: string, managerId: string) =>
+    update: (
+      id: string,
+      form: ProcessFormValues,
+      organizationId: string,
+      managerId: string,
+      expectedUpdatedAt?: string,
+    ) =>
       request<Process>(`/processes/${id}`, {
         method: 'PUT',
-        body: { form, organizationId, managerId },
+        body: { form, organizationId, managerId, expectedUpdatedAt },
       }),
     activateReactive: (input: {
       templateId: string;
@@ -243,10 +263,10 @@ export const api = {
       request<{ valid: boolean; issues: Array<{ stepId: string; type: string; message: string }> }>(
         `/processes/${id}/distribution/validation`,
       ),
-    applyDistribution: (id: string, assignees: Record<string, string[]>) =>
+    applyDistribution: (id: string, assignees: Record<string, string[]>, expectedUpdatedAt?: string) =>
       request<ProcessWithSteps>(`/processes/${id}/distribution`, {
         method: 'PUT',
-        body: { assignees },
+        body: { assignees, expectedUpdatedAt },
       }),
     delete: (id: string, managerId: string, mode?: 'evaluate' | 'disregard') =>
       request<ProcessWithSteps>(`/processes/${id}/delete`, {
@@ -264,9 +284,26 @@ export const api = {
       input: {
         userId: string;
         actualHours: number;
+        expectedUpdatedAt?: string;
         inheritedProblem?: { attributedStepId: string; description: string };
       },
     ) => request<ProcessWithSteps>(`/steps/${stepId}/complete`, { method: 'POST', body: input }),
+    completeStepOnBehalf: (
+      stepId: string,
+      input: { onBehalfUserId: string; actualHours: number; expectedUpdatedAt?: string },
+    ) =>
+      request<ProcessWithSteps>(`/steps/${stepId}/complete-on-behalf`, { method: 'POST', body: input }),
+    listStepComments: (processId: string, stepId: string) =>
+      request<StepComment[]>(`/processes/${processId}/steps/${stepId}/comments`),
+    createStepComment: (processId: string, stepId: string, content: string) =>
+      request<StepComment[]>(`/processes/${processId}/steps/${stepId}/comments`, {
+        method: 'POST',
+        body: { content },
+      }),
+    updateStepComment: (commentId: string, content: string) =>
+      request<StepComment[]>(`/step-comments/${commentId}`, { method: 'PATCH', body: { content } }),
+    deleteStepComment: (commentId: string) =>
+      request<StepComment[]>(`/step-comments/${commentId}`, { method: 'DELETE' }),
   },
 
   team: {
@@ -311,6 +348,13 @@ export const api = {
       request<OverloadAssignmentConsentView>(`/overload-consents/${consentId}/respond`, {
         method: 'POST',
         body: { decision, message },
+      }),
+    proxyConsents: (userId: string) =>
+      request<ProxyCompletionConsentView[]>(`/users/${userId}/proxy-consents`),
+    respondProxyConsent: (consentId: string, decision: 'agreed' | 'disagreed') =>
+      request<ProxyCompletionConsentView>(`/proxy-consents/${consentId}/respond`, {
+        method: 'POST',
+        body: { decision },
       }),
   },
 

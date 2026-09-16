@@ -19,7 +19,7 @@ import {
   getEfficiencyPresentation,
   resolveUserPermissions,
 } from '@/types';
-import { listDemoTeam, getTeamEfficiency } from '@/services/processes.service';
+import { listTeam, getTeamEfficiency } from '@/services/processes.service';
 import { listManagementTeamEfficiency } from '@/services/management-review.service';
 import { api } from '@/services/api';
 import { copyText } from '@/utils/clipboard';
@@ -33,7 +33,7 @@ export default function TeamScreen() {
   const { t } = useI18n();
   const version = useProcessesStore((state) => state.version);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: team = [] } = useAsyncData(() => listTeam(), [version]);
   const { data: managementEfficiency } = useAsyncData(
     () => listManagementTeamEfficiency(),
     [version],

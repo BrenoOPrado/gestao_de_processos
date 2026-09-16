@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppThemeProvider, useAppTheme } from '@/theme';
 import { AppLocaleProvider } from '@/i18n';
+import { OfflineProvider } from '@/offline/OfflineProvider';
 
 function ThemedRootStack() {
   const { colors } = useAppTheme();
@@ -23,7 +24,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppLocaleProvider>
         <AppThemeProvider>
-          <ThemedRootStack />
+          <OfflineProvider>
+            <ThemedRootStack />
+          </OfflineProvider>
         </AppThemeProvider>
       </AppLocaleProvider>
     </SafeAreaProvider>

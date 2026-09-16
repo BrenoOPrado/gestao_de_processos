@@ -15,6 +15,7 @@ import {
   ProcessWithSteps,
   OverloadAssignmentConsentView,
   ManagementReviewPending,
+  ProxyCompletionConsentView,
   canCreateProcesses,
   canManageOwnProcesses,
 } from '@/types';
@@ -23,9 +24,11 @@ import {
   listActiveStepsForUser,
   getUserWorkloadByProcess,
   listRelatedProcessesForUser,
-  listDemoTeam,
+  listTeam,
   listOverloadConsentsForUser,
   respondOverloadConsent,
+  listProxyConsentsForUser,
+  respondProxyConsent,
 } from '@/services/processes.service';
 import { listPendingManagementReviews } from '@/services/management-review.service';
 import { getStepAssigneeIds } from '@/domain/step-assignees';
@@ -82,9 +85,13 @@ export default function EmployeeTasksScreen() {
     () => (user ? listRelatedProcessesForUser(user.id) : Promise.resolve([])),
     [user?.id, version],
   );
-  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: team = [] } = useAsyncData(() => listTeam(), [version]);
   const { data: overloadConsents = [] } = useAsyncData(
     () => (user ? listOverloadConsentsForUser(user.id) : Promise.resolve([])),
+    [user?.id, version],
+  );
+  const { data: proxyConsents = [] } = useAsyncData(
+    () => (user ? listProxyConsentsForUser(user.id) : Promise.resolve([])),
     [user?.id, version],
   );
   const { data: pendingReviews = [] } = useAsyncData(
@@ -123,6 +130,16 @@ export default function EmployeeTasksScreen() {
   const closeConsent = () => {
     setConsentTarget(null);
     setConsentDecision(null);
+  };
+
+  const handleProxyRespond = async (consent: ProxyCompletionConsentView, decision: 'agreed' | 'disagreed') => {
+    try {
+      await respondProxyConsent(consent.id, decision);
+      syncProcesses();
+      await refreshUser();
+    } catch (caught) {
+      setConsentError(caught instanceof Error ? caught.message : t('errors.consent'));
+    }
   };
 
   const handleOverloadRespond = async (message: string) => {
@@ -254,6 +271,39 @@ export default function EmployeeTasksScreen() {
                   style={styles.overloadDecline}
                 >
                   <Text style={styles.overloadDeclineText}>{t('common.decline')}</Text>
+                </Pressable>
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
+
+      {proxyConsents.length > 0 ? (
+        <View style={styles.overloadGroup}>
+          <Text style={styles.overloadTitle}>{t('tasks.proxyTitle')}</Text>
+          <Text style={styles.overloadHint}>{t('tasks.proxyHint')}</Text>
+          {proxyConsents.map((consent) => (
+            <Card key={consent.id} style={styles.overloadCard}>
+              <Text style={styles.overloadProcess}>{consent.processTitle}</Text>
+              <Text style={styles.overloadStep}>
+                {t('tasks.proxyBy', {
+                  name: consent.completedByName,
+                  step: consent.stepTitle,
+                  title: consent.processTitle,
+                })}
+              </Text>
+              <View style={styles.overloadActions}>
+                <Pressable
+                  onPress={() => void handleProxyRespond(consent, 'agreed')}
+                  style={styles.overloadAccept}
+                >
+                  <Text style={styles.overloadAcceptText}>{t('common.agree')}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => void handleProxyRespond(consent, 'disagreed')}
+                  style={styles.overloadDecline}
+                >
+                  <Text style={styles.overloadDeclineText}>{t('common.disagree')}</Text>
                 </Pressable>
               </View>
             </Card>

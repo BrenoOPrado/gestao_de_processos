@@ -18,3 +18,6 @@ export * from './domain/app-theme';
 export * from './domain/app-font-size';
 export * from './domain/app-language';
 export * from './domain/management-review';
+export * from './domain/edit-conflict';
+export * from './domain/step-comments';
+export * from './domain/monthly-history';

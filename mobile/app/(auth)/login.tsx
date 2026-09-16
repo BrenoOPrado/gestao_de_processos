@@ -18,10 +18,9 @@ export default function LoginScreen() {
   const { styles: allStyles } = useAppTheme();
   const styles = allStyles.loginScreenStyles;
   const { t } = useI18n();
-  const [email, setEmail] = useState('gestor@ascendra.demo');
-  const [password, setPassword] = useState('demo123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const login = useAuthStore((state) => state.login);
-  const enterDemo = useAuthStore((state) => state.enterDemo);
   const isLoading = useAuthStore((state) => state.isLoading);
   const error = useAuthStore((state) => state.error);
   const clearError = useAuthStore((state) => state.clearError);
@@ -30,16 +29,6 @@ export default function LoginScreen() {
     clearError();
     try {
       await login(email.trim(), password);
-      router.replace('/');
-    } catch {
-      // error handled in store
-    }
-  };
-
-  const handleDemo = async (role: 'manager' | 'employee') => {
-    clearError();
-    try {
-      await enterDemo(role);
       router.replace('/');
     } catch {
       // error handled in store
@@ -82,16 +71,6 @@ export default function LoginScreen() {
           <Button mode="contained" onPress={handleLogin} loading={isLoading} style={styles.button}>
             {t('auth.enter')}
           </Button>
-
-          <View style={styles.demoBox}>
-            <Text style={styles.demoTitle}>{t('auth.demoTitle')}</Text>
-            <Button mode="outlined" onPress={() => handleDemo('manager')} style={styles.demoButton}>
-              {t('auth.demoManager')}
-            </Button>
-            <Button mode="outlined" onPress={() => handleDemo('employee')} style={styles.demoButton}>
-              {t('auth.demoEmployee')}
-            </Button>
-          </View>
 
           <Link href="/(auth)/register" asChild>
             <Button mode="text">{t('auth.createOrganization')}</Button>

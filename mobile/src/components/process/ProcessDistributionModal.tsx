@@ -96,7 +96,7 @@ export function ProcessDistributionModal({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await applyDistribution(process.id, draft);
+      await applyDistribution(process.id, draft, process.updatedAt);
       onSaved?.();
       onDismiss();
     } catch (error) {

@@ -12,12 +12,13 @@ import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
 import { useCategoryFilterChipOptions, useScheduleFilterChipOptions } from '@/components/process/process-filter-options';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
+import { StepCommentsModal } from '@/components/process/StepCommentsModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
 import { useAppTheme } from '@/theme';
 import {
   listRelatedProcessesForUser,
   listReactiveTemplatesForUser,
-  listDemoTeam,
+  listTeam,
   getProcessDetailForUser,
   buildProcessAssigneeLabel,
   listDeletionConsentsForUser,
@@ -102,7 +103,7 @@ export default function EmployeeProcessesScreen() {
     () => (user ? listReactiveTemplatesForUser(user.id) : Promise.resolve([])),
     [user?.id, version],
   );
-  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: team = [] } = useAsyncData(() => listTeam(), [version]);
   const { data: consents = [] } = useAsyncData(
     () => (user ? listDeletionConsentsForUser(user.id) : Promise.resolve([])),
     [user?.id, version],
@@ -132,6 +133,7 @@ export default function EmployeeProcessesScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedProcessId, setSelectedProcessId] = useState<string | null>(null);
   const [completeStepId, setCompleteStepId] = useState<string | null>(null);
+  const [commentStep, setCommentStep] = useState<{ processId: string; stepId: string; title: string } | null>(null);
   const [activateTemplateId, setActivateTemplateId] = useState<string | null>(null);
   const [consentError, setConsentError] = useState<string | null>(null);
 
@@ -384,9 +386,18 @@ export default function EmployeeProcessesScreen() {
                   labels={labels}
                   teamById={teamById}
                   highlightStepIds={detail.userStepIds}
+                  currentUserId={user?.id}
                   readOnly={selectedIsCompleted || selectedIsCancelled}
                   showEstimates={false}
                   onCompleteStep={setCompleteStepId}
+                  onComments={(stepId) => {
+                    const step = detail.process.steps.find((item) => item.id === stepId);
+                    setCommentStep({
+                      processId: detail.process.id,
+                      stepId,
+                      title: step?.title ?? '',
+                    });
+                  }}
                 />
               </ScrollView>
             </>
@@ -407,6 +418,18 @@ export default function EmployeeProcessesScreen() {
           }}
         />
       )}
+
+      {user ? (
+        <StepCommentsModal
+          processId={commentStep?.processId ?? null}
+          stepId={commentStep?.stepId ?? null}
+          stepTitle={commentStep?.title}
+          currentUserId={user.id}
+          teamById={teamById}
+          visible={Boolean(commentStep)}
+          onDismiss={() => setCommentStep(null)}
+        />
+      ) : null}
 
       {activateTemplate && user && (
         <ActivateReactiveModal

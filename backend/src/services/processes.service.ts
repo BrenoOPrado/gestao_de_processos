@@ -17,14 +17,20 @@ import {
   canReceiveActivityEvaluation,
   cloneStepsForProcess,
   computeStepDisplayLabels,
+  editConflictMessage,
   getInitialActivationForCategory,
   getPreviousStepCandidates,
   getProcessAssigneeSummary,
   getStepAssigneeIds,
   getStepHoursPerAssignee,
+  hasEditConflict,
+  hasAssigneeCompletedStep,
   isProcessInWorkload,
   isReactiveTemplate,
+  isStepFullyCompletedByAssignees,
   isUserAssignedToStep,
+  upsertStepCompletion,
+  averageActualHours,
   parseEstimatedHours,
   processHasCompletedSteps,
   resolveDeletionMode,
@@ -39,8 +45,9 @@ import {
   type OverloadAssignmentConsentView,
   type OverloadConsentDecision,
 } from '@ascendra/shared';
+import { randomUUID } from 'crypto';
 import * as db from '../db';
-import { badRequest, forbidden, notFound } from '../errors';
+import { badRequest, conflict, forbidden, notFound } from '../errors';
 import { assigneesOfSteps, notifyRecipients, userDisplayName } from './notifications.service';
 import { efficiencyFromVerifiedRecords } from './integrity-query';
 import {
@@ -159,8 +166,12 @@ export function applyDistribution(
   assignees: Record<string, string[]>,
   organizationId: string,
   requestedBy: string,
+  expectedUpdatedAt?: string,
 ) {
   const process = assertProcessInOrganization(processId, organizationId);
+  if (hasEditConflict(expectedUpdatedAt, process.updatedAt)) {
+    throw conflict(editConflictMessage());
+  }
   const allAssigneeIds = Object.values(assignees).flat();
   assertAssigneesInOrganization(allAssigneeIds, organizationId);
 
@@ -531,6 +542,10 @@ function buildStepsFromForm(
       assigneeIds: assigneeIds.length > 0 ? assigneeIds : undefined,
       assigneeId: assigneeIds[0],
       dependsOn: existing?.dependsOn ?? [],
+      actualHours: existing?.actualHours,
+      completedAt: existing?.completedAt,
+      completedBy: existing?.completedBy,
+      completions: existing?.completions,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
@@ -596,13 +611,22 @@ function buildProcessFromForm(
 
 export function saveProcessForm(
   form: ProcessFormValues,
-  context: { organizationId: string; managerId: string; createdBy?: string; processId?: string },
+  context: {
+    organizationId: string;
+    managerId: string;
+    createdBy?: string;
+    processId?: string;
+    expectedUpdatedAt?: string;
+  },
 ): Process {
   const isUpdate = Boolean(context.processId);
   const processId = context.processId ?? generateProcessId();
   const existing = isUpdate ? db.findProcessById(processId) : undefined;
   if (isUpdate && (!existing || existing.organizationId !== context.organizationId)) {
     throw notFound('Processo não encontrado.');
+  }
+  if (isUpdate && hasEditConflict(context.expectedUpdatedAt, existing?.updatedAt)) {
+    throw conflict(editConflictMessage());
   }
 
   const assigneeIds = [
@@ -778,31 +802,32 @@ function maybeCompleteProcess(processId: string) {
   });
 }
 
-export function completeStep(input: {
+function assertCompletableStep(input: {
   stepId: string;
-  userId: string;
+  actorId: string;
   actualHours: number;
-  inheritedProblem?: {
-    attributedStepId: string;
-    description: string;
-  };
+  expectedUpdatedAt?: string;
 }) {
   const allSteps = db.listSteps();
   const step = allSteps.find((item) => item.id === input.stepId);
   if (!step) throw notFound('Etapa não encontrada.');
 
-  const actor = db.findUserById(input.userId);
+  const actor = db.findUserById(input.actorId);
   const process = db.findProcessById(step.processId);
   if (!actor || !process || process.organizationId !== actor.organizationId) {
     throw notFound('Etapa não encontrada.');
   }
 
-  if (!isUserAssignedToStep(step, input.userId)) {
-    throw forbidden('Você não é responsável por esta etapa.');
+  if (hasEditConflict(input.expectedUpdatedAt, step.updatedAt)) {
+    throw conflict(editConflictMessage());
   }
 
-  if (db.findPendingOverloadConsent(input.userId, input.stepId)) {
-    throw badRequest('Aceite ou recuse esta atribuição em Tarefas, com uma mensagem, antes de concluir a etapa.');
+  if (process.status === 'cancelled' || process.deletedAt) {
+    throw badRequest('Este processo foi cancelado e não aceita novas conclusões.');
+  }
+
+  if (input.actualHours <= 0) {
+    throw badRequest('Informe a quantidade realizada (maior que 0).');
   }
 
   const gate = canStartOrCompleteStep(
@@ -813,14 +838,94 @@ export function completeStep(input: {
     throw badRequest(gate.reason ?? 'Não é possível concluir esta etapa.');
   }
 
-  if (input.actualHours <= 0) {
-    throw badRequest('Informe a quantidade realizada (maior que 0).');
+  return { step, actor, process, allSteps };
+}
+
+function persistAssigneeCompletion(input: {
+  step: Step;
+  userId: string;
+  actualHours: number;
+  completedBy: string;
+  onBehalf?: boolean;
+}) {
+  const now = new Date().toISOString();
+  const completions = upsertStepCompletion(input.step, {
+    userId: input.userId,
+    actualHours: input.actualHours,
+    completedAt: now,
+    completedBy: input.completedBy,
+    onBehalf: input.onBehalf,
+  });
+  const fullyDone = isStepFullyCompletedByAssignees({ ...input.step, completions });
+  db.updateStep(input.step.id, {
+    completions,
+    actualHours: averageActualHours(completions),
+    completedAt: now,
+    completedBy: input.completedBy,
+    status: fullyDone ? 'completed' : 'in_progress',
+  });
+  if (fullyDone) maybeCompleteProcess(input.step.processId);
+  return { now, fullyDone };
+}
+
+function notifyStepCompletion(input: {
+  processId: string;
+  stepTitle: string;
+  actorId: string;
+  fullyDone: boolean;
+}) {
+  const process = db.findProcessById(input.processId);
+  if (!process) return;
+  const processSteps = db.listSteps(input.processId);
+  notifyRecipients([process.managerId, ...assigneesOfSteps(processSteps)], {
+    type: 'success',
+    title: 'Etapa concluída',
+    body: `${userDisplayName(input.actorId)} concluiu "${input.stepTitle}" em "${process.title}".`,
+    metadata: { processId: process.id, stepId: processSteps.find((item) => item.title === input.stepTitle)?.id ?? '' },
+    actorId: input.actorId,
+  });
+  if (process.status === 'completed' || input.fullyDone) {
+    const updatedProcess = db.findProcessById(input.processId);
+    if (updatedProcess?.status === 'completed') {
+      notifyRecipients([updatedProcess.managerId, ...assigneesOfSteps(processSteps)], {
+        type: 'success',
+        title: 'Processo concluído',
+        body: `"${updatedProcess.title}" foi concluído e aguarda avaliação.`,
+        metadata: { processId: updatedProcess.id },
+        actorId: input.actorId,
+      });
+    }
+  }
+}
+
+export function completeStep(input: {
+  stepId: string;
+  userId: string;
+  actualHours: number;
+  expectedUpdatedAt?: string;
+  inheritedProblem?: {
+    attributedStepId: string;
+    description: string;
+  };
+}) {
+  const { step, process, allSteps } = assertCompletableStep({
+    stepId: input.stepId,
+    actorId: input.userId,
+    actualHours: input.actualHours,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+  });
+
+  if (!isUserAssignedToStep(step, input.userId)) {
+    throw forbidden('Você não é responsável por esta etapa.');
+  }
+  if (hasAssigneeCompletedStep(step, input.userId)) {
+    throw badRequest('Você já concluiu esta etapa.');
+  }
+  if (db.findPendingOverloadConsent(input.userId, input.stepId)) {
+    throw badRequest('Aceite ou recuse esta atribuição em Tarefas, com uma mensagem, antes de concluir a etapa.');
   }
 
   const now = new Date().toISOString();
-  if (process.status === 'cancelled' || process.deletedAt) {
-    throw badRequest('Este processo foi cancelado e não aceita novas conclusões.');
-  }
 
   if (input.inheritedProblem) {
     if (!input.inheritedProblem.description.trim()) {
@@ -838,11 +943,18 @@ export function completeStep(input: {
       createdAt: now,
     };
 
+    const completions = upsertStepCompletion(step, {
+      userId: input.userId,
+      actualHours: input.actualHours,
+      completedAt: now,
+      completedBy: input.userId,
+    });
     db.updateStep(step.id, {
       status: 'completed_with_caveat',
       actualHours: input.actualHours,
       completedAt: now,
       completedBy: input.userId,
+      completions,
     });
 
     db.addInheritedProblem(claim);
@@ -865,36 +977,120 @@ export function completeStep(input: {
       actorId: input.userId,
     });
   } else {
-    db.updateStep(step.id, {
-      status: 'completed',
+    persistAssigneeCompletion({
+      step,
+      userId: input.userId,
       actualHours: input.actualHours,
-      completedAt: now,
       completedBy: input.userId,
     });
-    maybeCompleteProcess(step.processId);
   }
 
-  const processSteps = db.listSteps(step.processId);
-  notifyRecipients([process.managerId, ...assigneesOfSteps(processSteps)], {
-    type: 'success',
-    title: 'Etapa concluída',
-    body: `${userDisplayName(input.userId)} concluiu "${step.title}" em "${process.title}".`,
-    metadata: { processId: process.id, stepId: step.id },
+  notifyStepCompletion({
+    processId: step.processId,
+    stepTitle: step.title,
     actorId: input.userId,
+    fullyDone: isStepFullyCompletedByAssignees(db.listSteps(step.processId).find((item) => item.id === step.id) ?? step),
   });
 
-  const updatedProcess = db.findProcessById(step.processId);
-  if (updatedProcess?.status === 'completed') {
-    notifyRecipients([updatedProcess.managerId, ...assigneesOfSteps(processSteps)], {
-      type: 'success',
-      title: 'Processo concluído',
-      body: `"${updatedProcess.title}" foi concluído e aguarda avaliação.`,
-      metadata: { processId: updatedProcess.id },
-      actorId: input.userId,
-    });
+  return db.findProcessWithSteps(step.processId);
+}
+
+export function completeStepOnBehalf(input: {
+  stepId: string;
+  actorId: string;
+  onBehalfUserId: string;
+  actualHours: number;
+  expectedUpdatedAt?: string;
+}) {
+  const { step, actor, process } = assertCompletableStep({
+    stepId: input.stepId,
+    actorId: input.actorId,
+    actualHours: input.actualHours,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+  });
+
+  if (actor.role !== 'manager') {
+    throw forbidden('Somente o gestor pode concluir a etapa no lugar de um colaborador.');
+  }
+  if (!isUserAssignedToStep(step, input.onBehalfUserId)) {
+    throw badRequest('Esta pessoa não é responsável pela etapa.');
+  }
+  if (hasAssigneeCompletedStep(step, input.onBehalfUserId)) {
+    throw badRequest('Esta pessoa já concluiu esta etapa.');
   }
 
+  persistAssigneeCompletion({
+    step,
+    userId: input.onBehalfUserId,
+    actualHours: input.actualHours,
+    completedBy: input.actorId,
+    onBehalf: true,
+  });
+
+  const consent = db.addProxyConsent({
+    id: `proxy-${randomUUID()}`,
+    processId: process.id,
+    stepId: step.id,
+    userId: input.onBehalfUserId,
+    completedBy: input.actorId,
+    actualHours: input.actualHours,
+    decision: 'pending',
+    createdAt: new Date().toISOString(),
+  });
+
+  notifyRecipients([input.onBehalfUserId], {
+    type: 'proxy_completion',
+    title: 'Etapa concluída em seu nome',
+    body: `${userDisplayName(input.actorId)} concluiu "${step.title}" em "${process.title}" em seu nome. Concordar ou discordar.`,
+    metadata: { consentId: consent.id, processId: process.id, stepId: step.id },
+    actorId: input.actorId,
+  });
+
+  notifyStepCompletion({
+    processId: step.processId,
+    stepTitle: step.title,
+    actorId: input.actorId,
+    fullyDone: isStepFullyCompletedByAssignees(db.listSteps(step.processId).find((item) => item.id === step.id) ?? step),
+  });
+
   return db.findProcessWithSteps(step.processId);
+}
+
+export function listProxyConsentsForUser(userId: string) {
+  return db.listPendingProxyConsentsForUser(userId).map((consent) => {
+    const process = db.findProcessById(consent.processId);
+    const step = db.listSteps(consent.processId).find((item) => item.id === consent.stepId);
+    return {
+      ...consent,
+      processTitle: process?.title ?? consent.processId,
+      stepTitle: step?.title ?? consent.stepId,
+      completedByName: userDisplayName(consent.completedBy),
+    };
+  });
+}
+
+export function respondProxyCompletion(
+  consentId: string,
+  userId: string,
+  decision: 'agreed' | 'disagreed',
+) {
+  try {
+    const updated = db.respondProxyConsent(consentId, userId, decision);
+    const process = db.findProcessById(updated.processId);
+    notifyRecipients([updated.completedBy, process?.managerId].filter(Boolean) as string[], {
+      type: 'proxy_completion',
+      title: decision === 'agreed' ? 'Conclusão em seu nome aceita' : 'Conclusão em seu nome recusada',
+      body:
+        decision === 'agreed'
+          ? `${userDisplayName(userId)} concordou com a conclusão em seu nome em "${process?.title ?? updated.processId}".`
+          : `${userDisplayName(userId)} discordou da conclusão em seu nome em "${process?.title ?? updated.processId}". Essa etapa não terá impacto na avaliação.`,
+      metadata: { consentId, processId: updated.processId, stepId: updated.stepId },
+      actorId: userId,
+    });
+    return updated;
+  } catch (error) {
+    throw badRequest(error instanceof Error ? error.message : 'Não foi possível registrar a resposta.');
+  }
 }
 
 export function deleteProcess(

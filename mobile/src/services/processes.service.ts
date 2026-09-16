@@ -15,7 +15,7 @@ import { ProcessFormValues } from '@/domain/process-form';
 export const getProcessWithSteps = (id: string) => api.processes.get(id);
 export const getProcessById = (id: string) => api.processes.get(id);
 export const listProcessesWithProgress = () => api.processes.list();
-export const listDemoTeam = () => api.team.list();
+export const listTeam = () => api.team.list();
 export const getTeamEfficiency = (userId: string) => api.team.efficiency(userId);
 
 export const listMonthlyEfficiency = () => api.analytics.monthlyEfficiency();
@@ -52,13 +52,34 @@ export const completeStep = (input: {
   stepId: string;
   userId: string;
   actualHours: number;
+  expectedUpdatedAt?: string;
   inheritedProblem?: { attributedStepId: string; description: string };
 }) =>
   api.processes.completeStep(input.stepId, {
     userId: input.userId,
     actualHours: input.actualHours,
+    expectedUpdatedAt: input.expectedUpdatedAt,
     inheritedProblem: input.inheritedProblem,
   });
+
+export const completeStepOnBehalf = (input: {
+  stepId: string;
+  onBehalfUserId: string;
+  actualHours: number;
+  expectedUpdatedAt?: string;
+}) => api.processes.completeStepOnBehalf(input.stepId, input);
+
+export const listStepComments = (processId: string, stepId: string) =>
+  api.processes.listStepComments(processId, stepId);
+export const createStepComment = (processId: string, stepId: string, content: string) =>
+  api.processes.createStepComment(processId, stepId, content);
+export const updateStepComment = (commentId: string, content: string) =>
+  api.processes.updateStepComment(commentId, content);
+export const deleteStepComment = (commentId: string) => api.processes.deleteStepComment(commentId);
+
+export const listProxyConsentsForUser = (userId: string) => api.team.proxyConsents(userId);
+export const respondProxyConsent = (consentId: string, decision: 'agreed' | 'disagreed') =>
+  api.team.respondProxyConsent(consentId, decision);
 
 export const activateReactiveProcess = (input: {
   templateId: string;
@@ -71,14 +92,23 @@ export const activateReactiveProcess = (input: {
 
 export const saveProcessForm = (
   form: ProcessFormValues,
-  context: { organizationId: string; managerId: string; processId?: string },
+  context: { organizationId: string; managerId: string; processId?: string; expectedUpdatedAt?: string },
 ) =>
   context.processId
-    ? api.processes.update(context.processId, form, context.organizationId, context.managerId)
+    ? api.processes.update(
+        context.processId,
+        form,
+        context.organizationId,
+        context.managerId,
+        context.expectedUpdatedAt,
+      )
     : api.processes.create(form, context.organizationId, context.managerId);
 
-export const applyDistribution = (processId: string, assignees: Record<string, string[]>) =>
-  api.processes.applyDistribution(processId, assignees);
+export const applyDistribution = (
+  processId: string,
+  assignees: Record<string, string[]>,
+  expectedUpdatedAt?: string,
+) => api.processes.applyDistribution(processId, assignees, expectedUpdatedAt);
 
 export const deleteProcess = (
   processId: string,

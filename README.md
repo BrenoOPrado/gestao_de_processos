@@ -15,7 +15,7 @@ O projeto é um **monorepo** (npm workspaces) com o front-end (app mobile) separ
 | Navegação | Expo Router |
 | UI | React Native Paper |
 | Estado | Zustand |
-| Dados (API) | SQLite (seed de demonstração na primeira execução) |
+| Dados (API) | SQLite |
 | Auth | JWT emitido pela API |
 | PDF | expo-print + expo-sharing |
 
@@ -47,18 +47,18 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 │   └── src/
 │       ├── server.ts        # Bootstrap Fastify + CORS + rotas (prefixo /api)
 │       ├── config.ts        # Porta e CORS
-│       ├── db/              # Repositório SQLite (seed via mock na 1ª execução)
+│       ├── db/              # Repositório SQLite
 │       ├── services/        # Regras de negócio (processos, feedback, auth)
 │       └── routes/          # Endpoints REST
 │
-├── mock/                    # Dados de demonstração (seed do repositório da API)
+├── mock/                    # Working set em memória da API (hidratado pelo SQLite)
 ├── docs/                    # Documentação
 ```
 
 ### Fluxo de dados
 
 ```
-App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  SQLite (seed via mock na 1ª execução)
+App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  SQLite
    │                        │
    └── src/services/api.ts  └── usa @ascendra/shared (tipos + regras de domínio)
 ```
@@ -83,7 +83,6 @@ Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via 
 - **Organizações**: o mesmo app atende várias empresas; cada sessão só vê a própria (`organizationId` no JWT)
 - **Convites**: o gestor chama colaboradores/gestores por e-mail; a API envia o link (12 horas, uso único)
 - **Segurança**: senha com hash scrypt, sessão JWT, SQLite com `organization_id` e textos sensíveis cifrados (AES-GCM), eficiência do perfil assinada e recalculada no servidor
-- **Modo demo**: botões na tela de login com as contas de `mock/`
 
 ## Como executar
 
@@ -136,13 +135,9 @@ npm run typecheck:shared
 npm run typecheck:backend
 ```
 
-### Modo demonstração
+### Primeiro acesso
 
-Sem arquivo `.env`, use os botões na tela de login:
-- **Entrar como Gestor**
-- **Entrar como Funcionário**
-
-Não é necessário configurar nada além da API para testar.
+Na tela de login, crie uma organização (`Criar organização`) ou entre com uma conta já cadastrada. Não há contas de demonstração: o banco começa vazio até o primeiro cadastro.
 
 ## Design
 

@@ -3,9 +3,9 @@
  *
  * Colunas de identidade/tenant servem a isolamento, unicidade e FKs.
  * O documento de domínio fica em `payload` (JSON) para round-trip fiel —
- * as regras de negócio e o seed de demonstração não mudam de forma.
+ * as regras de negócio não mudam de forma.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS meta (
@@ -87,13 +87,6 @@ CREATE TABLE IF NOT EXISTS task_performances (
 );
 CREATE INDEX IF NOT EXISTS idx_task_performances_user ON task_performances(user_id);
 
-CREATE TABLE IF NOT EXISTS manager_evaluations (
-  id TEXT PRIMARY KEY,
-  organization_id TEXT NOT NULL,
-  payload TEXT NOT NULL CHECK (json_valid(payload))
-);
-CREATE INDEX IF NOT EXISTS idx_manager_evaluations_organization ON manager_evaluations(organization_id);
-
 CREATE TABLE IF NOT EXISTS monthly_history (
   id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL,
@@ -103,27 +96,23 @@ CREATE TABLE IF NOT EXISTS monthly_history (
 );
 CREATE INDEX IF NOT EXISTS idx_monthly_history_user_month ON monthly_history(user_id, month);
 
-CREATE TABLE IF NOT EXISTS comments (
+CREATE TABLE IF NOT EXISTS step_comments (
   id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL,
   process_id TEXT NOT NULL,
+  step_id TEXT NOT NULL,
   payload TEXT NOT NULL CHECK (json_valid(payload))
 );
-CREATE INDEX IF NOT EXISTS idx_comments_process ON comments(process_id);
+CREATE INDEX IF NOT EXISTS idx_step_comments_step ON step_comments(step_id);
 
-CREATE TABLE IF NOT EXISTS feedbacks (
+CREATE TABLE IF NOT EXISTS proxy_completion_consents (
   id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL,
+  process_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
   payload TEXT NOT NULL CHECK (json_valid(payload))
 );
-CREATE INDEX IF NOT EXISTS idx_feedbacks_user ON feedbacks(user_id);
-
-CREATE TABLE IF NOT EXISTS conflict_notifications (
-  id TEXT PRIMARY KEY,
-  organization_id TEXT NOT NULL,
-  payload TEXT NOT NULL CHECK (json_valid(payload))
-);
+CREATE INDEX IF NOT EXISTS idx_proxy_consents_user ON proxy_completion_consents(user_id);
 
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,

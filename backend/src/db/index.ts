@@ -1,8 +1,8 @@
 /**
  * Camada de acesso a dados (repositório).
  *
- * Os serviços dependem só destas funções. A implementação de trabalho continua
- * no domínio do seed (`mock/`); SQLite é a fonte durável, com o mesmo contrato.
+ * Os serviços dependem só destas funções. O working set em memória fica em
+ * `mock/`; o SQLite é a fonte durável, com o mesmo contrato.
  */
 export { initDatabase, persistWorkingDatabase, closeDatabase, getDatabaseInfo } from './sqlite';
 export {
@@ -79,4 +79,13 @@ export {
   findManagementReviewResponse,
   insertManagementReviewResponse,
   updateMockProcessFields as updateProcessFields,
+  touchMockProcess as touchProcess,
+  listMockStepComments as listStepComments,
+  addMockStepComment as addStepComment,
+  replaceMockStepComment as replaceStepComment,
+  findMockStepComment as findStepComment,
+  listPendingProxyConsentsForUser,
+  findMockProxyConsent as findProxyConsent,
+  addMockProxyConsent as addProxyConsent,
+  respondMockProxyConsent as respondProxyConsent,
 } from '@mock';

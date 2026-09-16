@@ -1,5 +1,5 @@
 import {
-  OVERLOAD_BLOCK_THRESHOLD,
+  OVERLOAD_CONSENT_THRESHOLD,
   OVERLOAD_WARNING_THRESHOLD,
   TaskCategory,
   CapacityStatus,
@@ -193,7 +193,7 @@ export function calculateCapacityPercentage(
 }
 
 export function getCapacityStatus(percentage: number): CapacityStatus {
-  if (percentage >= OVERLOAD_BLOCK_THRESHOLD) return 'overloaded';
+  if (percentage >= OVERLOAD_CONSENT_THRESHOLD) return 'overloaded';
   if (percentage >= OVERLOAD_WARNING_THRESHOLD) return 'warning';
   return 'available';
 }
@@ -207,7 +207,7 @@ export function validateAssignment(
     projectedLoadHours,
     capacity.maxCapacityHours,
   );
-  const requiresConsent = projectedPercentage >= OVERLOAD_BLOCK_THRESHOLD;
+  const requiresConsent = projectedPercentage >= OVERLOAD_CONSENT_THRESHOLD;
 
   return {
     allowed: true,
@@ -259,21 +259,3 @@ export function tasksRemainingForProfile(completedTasks: number): number {
   return Math.max(MIN_TASKS_FOR_PROFILE - completedTasks, 0);
 }
 
-export function suggestBestAssignee(
-  candidates: Array<{
-    userId: string;
-    capacityPercentage: number;
-    efficiencyByCategory: Record<TaskCategory, number>;
-  }>,
-  category: TaskCategory,
-): string | null {
-  const available = candidates.filter((c) => c.capacityPercentage < OVERLOAD_BLOCK_THRESHOLD);
-  if (available.length === 0) return null;
-
-  return available
-    .sort((a, b) => {
-      const effDiff = b.efficiencyByCategory[category] - a.efficiencyByCategory[category];
-      if (effDiff !== 0) return effDiff;
-      return a.capacityPercentage - b.capacityPercentage;
-    })[0].userId;
-}

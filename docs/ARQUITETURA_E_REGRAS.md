@@ -21,13 +21,6 @@ O **Ascendra** é uma aplicação multiplataforma (Expo / React Native) para ges
 - Exportar o perfil de eficiência em PDF (dados não sensíveis, apenas do próprio colaborador)
 - Acompanhar a evolução mensal da equipe e do colaborador (Dashboard)
 
-### Contas de demonstração
-
-| Papel        | E-mail                  | Senha        |
-|-------------|-------------------------|--------------|
-| Gestor      | `gestor@ascendra.demo`  | `demo123456` |
-| Colaborador | (ver `mock/data/users.mock.ts`) | `demo123456` |
-
 ---
 
 ## 2. Stack tecnológica
@@ -43,7 +36,7 @@ O projeto é um **monorepo (npm workspaces)** com front-end e back-end separados
 | UI                        | React Native Paper, componentes em `src/components`    |
 | Estado global (app)       | Zustand (`src/stores`)                                 |
 | Cliente HTTP (app)        | `src/services/api.ts` (tipado sobre `fetch`)           |
-| Dados (API)               | SQLite (repositório em `backend/src/db`; seed via `mock/`) |
+| Dados (API)               | SQLite (repositório em `backend/src/db`) |
 | Auth                      | JWT emitido pela API (`AUTH_SECRET`)                   |
 
 ---
@@ -351,7 +344,7 @@ Prioridade: **senha** → **sigilo do feedback** → **integridade da eficiênci
 
 **Isolamento entre organizações (tenant).** O `organizationId` do **JWT** é a parede: toda listagem e todo acesso por id filtram por ele. Recurso de outra empresa responde **404** (não confirma existência). O cliente nunca escolhe a organização no body.
 
-**Senha.** Guardada só como hash **scrypt** (parâmetros OWASP, nativo no Node). Comparação em tempo constante. Sessão **JWT HMAC-SHA256** no cabeçalho `Authorization: Bearer`. No Android o token fica no SecureStore (Keystore); na web, em `sessionStorage`. Após 5 logins falhos o e-mail é bloqueado por 15 minutos. A API recusa rotas sem token válido. O `managerId` / `userId` / `organizationId` de escrita sai **do token**, não do body. Contas novas exigem senha de no mínimo 12 caracteres (as contas demo seguem `demo123456`).
+**Senha.** Guardada só como hash **scrypt** (parâmetros OWASP, nativo no Node). Comparação em tempo constante. Sessão **JWT HMAC-SHA256** no cabeçalho `Authorization: Bearer`. No Android o token fica no SecureStore (Keystore); na web, em `sessionStorage`. Após 5 logins falhos o e-mail é bloqueado por 15 minutos. A API recusa rotas sem token válido. O `managerId` / `userId` / `organizationId` de escrita sai **do token**, não do body. Contas novas exigem senha de no mínimo 12 caracteres.
 
 **Convites.** O gestor informa o e-mail e o papel. O servidor gera um token aleatório, persiste só o hash e **envia o link por SMTP** para esse endereço. TTL 12 h, uso único. Token errado, expirado ou já usado: a pessoa precisa pedir um novo envio. Sem `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` o envio é recusado.
 
@@ -620,7 +613,7 @@ Gestão de Processos → Excluir → DeleteProcessModal
 
 ## 10. Persistência
 
-A API usa **SQLite** como fonte durável. Os serviços continuam falando só com `backend/src/db` — as mesmas funções de antes. O seed de `mock/` entra **somente se o arquivo estiver vazio**, então o resultado da demonstração na primeira subida é o mesmo de hoje.
+A API usa **SQLite** como fonte durável. Os serviços continuam falando só com `backend/src/db` — as mesmas funções de antes. Um banco vazio permanece vazio até o primeiro cadastro.
 
 ```
 serviços  →  backend/src/db (contrato)  →  working set (mock/index.ts)
@@ -632,7 +625,7 @@ Arquivo padrão (fora do OneDrive, para não corromper o banco nem vazar o arqui
 - Windows: `%LOCALAPPDATA%\Ascendra\ascendra.sqlite`
 - Linux/macOS: `~/.local/share/ascendra/ascendra.sqlite`
 - Override: `DATABASE_PATH` em `backend/.env`
-- Recriar o seed: `DATABASE_RESET=1`
+- Recriar vazio: `DATABASE_RESET=1`
 
 ### Segurança em repouso
 
@@ -749,7 +742,6 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | Método | Rota | Descrição |
 |--------|------|-----------|
 | POST | `/auth/login` | Login por e-mail/senha → `{ user, token, organization }` (público) |
-| POST | `/auth/demo` | Sessão demo por papel → `{ user, token, organization }` (público) |
 | POST | `/auth/register/organization` | Cria organização + primeiro gestor (público) |
 | GET  | `/invites/:id/preview` | Prévia do convite (`?token=`) (público) |
 | POST | `/auth/register/invite` | Aceita convite e cria a conta (público) |
@@ -878,7 +870,6 @@ Padrão único do projeto:
 | Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |
 | Repositório (dados)   | `backend/src/db/` (SQLite) + working set em `mock/` |
-| Dados demo            | `mock/data/*.mock.ts` |
 
 ---
 

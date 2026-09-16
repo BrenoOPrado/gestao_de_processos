@@ -76,7 +76,7 @@ Se aparecer aviso ao rodar `npm run start:tunnel` ou `start:mobile`:
 
 ## Na tela de login
 
-Use **Entrar como Gestor** ou **Entrar como Funcionário** (modo demonstração).
+Crie uma organização (`Criar organização`) ou entre com uma conta já cadastrada.
 
 ---
 

@@ -15,7 +15,7 @@ import {
   resolveInheritedProblem,
   listInheritedProblemsForProcess,
 } from '@/services/feedback.service';
-import { getProcessWithSteps, listDemoTeam } from '@/services/processes.service';
+import { getProcessWithSteps, listTeam } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
@@ -44,7 +44,7 @@ export default function ManagerFeedbackScreen() {
     () => (user ? listProcessesPendingFeedback(user.id) : Promise.resolve([])),
     [user?.id, version],
   );
-  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: team = [] } = useAsyncData(() => listTeam(), [version]);
   const nameById = useMemo(
     () => Object.fromEntries(team.map((member) => [member.id, member.name])),
     [team],

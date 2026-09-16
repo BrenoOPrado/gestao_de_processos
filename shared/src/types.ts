@@ -19,7 +19,7 @@ export interface OrganizationBrandColors {
 
 export type TaskCategory = 'active' | 'reactive' | 'preventive';
 
-export type ProcessStatus = 'draft' | 'pending' | 'approved' | 'in_progress' | 'completed' | 'cancelled';
+export type ProcessStatus = 'draft' | 'pending' | 'in_progress' | 'completed' | 'cancelled';
 
 export type StepStatus =
   | 'pending'
@@ -62,7 +62,9 @@ export type NotificationType =
   | 'step_issue'
   | 'deletion'
   | 'feedback'
-  | 'management_review';
+  | 'management_review'
+  | 'comment'
+  | 'proxy_completion';
 
 export type CapacityStatus = 'available' | 'warning' | 'overloaded';
 
@@ -168,6 +170,11 @@ export interface Step {
   completedAt?: string;
   completedBy?: string;
   /**
+   * Conclusões por responsável. A etapa só fica `completed` quando todos os
+   * `assigneeIds` tiverem um registro aqui.
+   */
+  completions?: StepAssigneeCompletion[];
+  /**
    * Quando `false`, a etapa não tem estimativa numérica: não entra na urgência
    * do processo, na carga e na avaliação de eficiência. Padrão: `true`.
    */
@@ -228,6 +235,45 @@ export const FEEDBACK_PENALTY_FACTOR = 3;
 export const FEEDBACK_SCORE_MIN = 0;
 export const FEEDBACK_SCORE_MAX = 10;
 
+export interface StepAssigneeCompletion {
+  userId: string;
+  actualHours: number;
+  completedAt: string;
+  completedBy: string;
+  onBehalf?: boolean;
+  withCaveat?: boolean;
+}
+
+export type ProxyCompletionDecision = 'pending' | 'agreed' | 'disagreed';
+
+export interface ProxyCompletionConsent {
+  id: string;
+  processId: string;
+  stepId: string;
+  userId: string;
+  completedBy: string;
+  actualHours: number;
+  decision: ProxyCompletionDecision;
+  createdAt: string;
+  respondedAt?: string;
+}
+
+export const COMMENT_EDIT_WINDOW_MS = 3 * 60 * 60 * 1000;
+
+export interface StepComment {
+  id: string;
+  processId: string;
+  stepId: string;
+  authorId: string;
+  content: string;
+  createdAt: string;
+  editedAt?: string;
+  deletedAt?: string;
+}
+
+export const EDIT_CONFLICT_MESSAGE =
+  'Este item foi editado. Verifique as mudanças antes de outra edição.';
+
 export interface Assignment {
   id: string;
   stepId: string;
@@ -284,16 +330,6 @@ export interface MonthlyEfficiencyEntry {
   reactive: number;
   preventive: number;
   completedTasks: number;
-}
-
-export interface ManagerEvaluation {
-  id: string;
-  managerId: string;
-  employeeId: string;
-  month: string;
-  criteria: EvaluationCriterion[];
-  averageScore: number;
-  createdAt: string;
 }
 
 /** Frequência da avaliação coletiva da gestão. `manual` só dispara pelo botão do gestor. */
@@ -415,20 +451,6 @@ export interface ManagementReviewTeamEfficiency {
   responseCount: number;
 }
 
-export interface EvaluationCriterion {
-  name: string;
-  score: number;
-}
-
-export interface ConflictNotification {
-  id: string;
-  entityType: 'process' | 'step' | 'assignment' | 'user';
-  entityId: string;
-  involvedUserIds: string[];
-  detectedAt: string;
-  resolved: boolean;
-}
-
 export interface AppNotification {
   id: string;
   recipientId: string;
@@ -438,23 +460,6 @@ export interface AppNotification {
   read: boolean;
   createdAt: string;
   metadata?: Record<string, string>;
-}
-
-export interface Comment {
-  id: string;
-  processId: string;
-  authorId: string;
-  content: string;
-  createdAt: string;
-}
-
-export interface Feedback {
-  id: string;
-  userId: string;
-  processId?: string;
-  content: string;
-  type: 'difficulty' | 'suggestion';
-  createdAt: string;
 }
 
 /** Registro de processo/etapa concluída por um indivíduo, agrupável por categoria. */
@@ -627,13 +632,16 @@ export interface OverloadAssignmentConsentView extends OverloadAssignmentConsent
   stepTitle: string;
 }
 
+export interface ProxyCompletionConsentView extends ProxyCompletionConsent {
+  processTitle: string;
+  stepTitle: string;
+  completedByName: string;
+}
+
 export const DELETION_RESTORE_DAYS = 7;
 export const MIN_TASKS_FOR_PROFILE = 10;
 export const OVERLOAD_WARNING_THRESHOLD = 75;
 export const OVERLOAD_CONSENT_THRESHOLD = 95;
-/** @deprecated Use OVERLOAD_CONSENT_THRESHOLD */
-export const OVERLOAD_BLOCK_THRESHOLD = OVERLOAD_CONSENT_THRESHOLD;
 export const OVERLOAD_CONSENT_MIN_MESSAGE = 10;
-export const CONFLICT_DETECTION_WINDOW_MS = 60_000;
 /** Capacidade semanal padrão, na unidade de esforço da organização. */
 export const WEEKLY_WORK_HOURS = 40;

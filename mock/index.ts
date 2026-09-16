@@ -1,4 +1,4 @@
-import { Process, Step, TaskCategory, User, WEEKLY_WORK_HOURS, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, EMPTY_USER_PERMISSIONS, ManagementReviewTopic, ManagementReviewSettings, ManagementReviewCycle, ManagementReviewResponse } from '@/types';
+import { Process, Step, TaskCategory, User, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, ManagementReviewTopic, ManagementReviewSettings, ManagementReviewCycle, ManagementReviewResponse, StepComment, ProxyCompletionConsent, ProxyCompletionDecision, MonthlyHistory, EfficiencyProfile } from '@/types';
 import {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
@@ -6,6 +6,8 @@ import {
   calculateUserLoadHours,
   calculateWeightedStepHours,
   calculateStepWeight,
+  isProfileAvailable,
+  tasksRemainingForProfile,
 } from '@/domain/workload-engine';
 import {
   IndividualProcessRecord,
@@ -14,24 +16,10 @@ import {
   MockUser,
   ProcessWithSteps,
 } from './types';
-import { MOCK_ORGANIZATION } from './data/organization.mock';
-import { MOCK_USERS } from './data/users.mock';
-import { MOCK_PROCESSES } from './data/processes.mock';
-import { MOCK_STEPS } from './data/steps.mock';
-import { MOCK_INDIVIDUAL_RECORDS } from './data/individual-records.mock';
-import { MOCK_TASK_PERFORMANCES } from './data/task-performances.mock';
-import { MOCK_MONTHLY_HISTORY, buildMonthlyHistoryFromRecords } from './data/monthly-history.mock';
-import { MOCK_NOTIFICATIONS } from './data/notifications.mock';
-import { MOCK_INHERITED_PROBLEMS } from './data/inherited-problems.mock';
-import { MOCK_ACTIVITY_FEEDBACKS } from './data/activity-feedbacks.mock';
-import {
-  MOCK_MANAGEMENT_REVIEW_CYCLES,
-  MOCK_MANAGEMENT_REVIEW_RESPONSES,
-  MOCK_MANAGEMENT_REVIEW_SETTINGS,
-  MOCK_MANAGEMENT_REVIEW_TOPICS,
-} from './data/management-reviews.mock';
 import { resolveProcessDeadline, isProcessInWorkload } from '@/domain/process-instance';
 import { getStepAssigneeIds } from '@/domain/step-assignees';
+import { hasAssigneeCompletedStep } from '@/domain/step-completion';
+import { currentYearMonth, upsertCurrentMonthHistory } from '@/domain/monthly-history';
 import {
   computeRestoreUntil,
   isPendingDeletion,
@@ -55,39 +43,6 @@ export interface UserProcessLoad {
   stepCount: number;
 }
 
-function hydrateProcesses(steps: Step[]): Process[] {
-  const referenceDate = new Date('2026-06-30');
-
-  return MOCK_PROCESSES.map((process) => {
-    const processSteps = steps.filter((s) => s.processId === process.id);
-    const totalEstimatedHours = calculateProcessEstimatedHours(processSteps);
-    const effectiveDeadline = resolveProcessDeadline(process, referenceDate);
-    const urgency = isProcessInWorkload(process)
-      ? calculateProcessUrgency({
-          deadline: effectiveDeadline,
-          steps: processSteps,
-          referenceDate,
-        })
-      : 0;
-
-    return {
-      ...process,
-      createdBy: process.createdBy ?? process.managerId,
-      urgency,
-      totalEstimatedHours,
-    };
-  });
-}
-
-function hydrateUsers(steps: Step[], processUrgencyById: Record<string, number>): MockUser[] {
-  return MOCK_USERS.map((user) => ({
-    ...user,
-    permissions: user.role === 'manager' ? user.permissions : { ...EMPTY_USER_PERMISSIONS, ...user.permissions },
-    maxCapacityHours: WEEKLY_WORK_HOURS,
-    currentLoadHours: calculateUserLoadHours(steps, user.id, processUrgencyById),
-  }));
-}
-
 function buildProcessWithSteps(process: Process, steps: Step[]): ProcessWithSteps {
   const processSteps = steps.filter((s) => s.processId === process.id);
   const progressPercentage = calculateProcessProgress(processSteps);
@@ -95,39 +50,31 @@ function buildProcessWithSteps(process: Process, steps: Step[]): ProcessWithStep
   return { ...process, steps: processSteps, progressPercentage };
 }
 
-const HYDRATED_PROCESSES = hydrateProcesses(MOCK_STEPS);
-const PROCESS_URGENCY_MAP = Object.fromEntries(
-  HYDRATED_PROCESSES.map((process) => [process.id, process.urgency]),
-);
-const HYDRATED_USERS = hydrateUsers(MOCK_STEPS, PROCESS_URGENCY_MAP);
-
-/** Working set em memória, persistido no SQLite. */
+/** Working set em memória, persistido no SQLite. Sem seed de demonstração. */
 export const MOCK_DATABASE: MockDatabase = {
-  organizations: [MOCK_ORGANIZATION],
+  organizations: [],
   invites: [],
-  users: HYDRATED_USERS,
-  processes: HYDRATED_PROCESSES,
-  steps: MOCK_STEPS,
+  users: [],
+  processes: [],
+  steps: [],
   assignments: [],
-  individualRecords: MOCK_INDIVIDUAL_RECORDS,
-  taskPerformances: MOCK_TASK_PERFORMANCES,
-  managerEvaluations: [],
-  monthlyHistory: MOCK_MONTHLY_HISTORY,
-  comments: [],
-  feedbacks: [],
-  conflictNotifications: [],
-  notifications: MOCK_NOTIFICATIONS,
-  inheritedProblems: [...MOCK_INHERITED_PROBLEMS],
-  activityFeedbacks: [...MOCK_ACTIVITY_FEEDBACKS],
+  individualRecords: [],
+  taskPerformances: [],
+  monthlyHistory: [],
+  stepComments: [],
+  proxyCompletionConsents: [],
+  notifications: [],
+  inheritedProblems: [],
+  activityFeedbacks: [],
   deletionConsents: [],
   overloadConsents: [],
-  managementReviewTopics: [...MOCK_MANAGEMENT_REVIEW_TOPICS],
-  managementReviewSettings: [...MOCK_MANAGEMENT_REVIEW_SETTINGS],
-  managementReviewCycles: [...MOCK_MANAGEMENT_REVIEW_CYCLES],
-  managementReviewResponses: [...MOCK_MANAGEMENT_REVIEW_RESPONSES],
+  managementReviewTopics: [],
+  managementReviewSettings: [],
+  managementReviewCycles: [],
+  managementReviewResponses: [],
 };
 
-// ─── Consultas (simulam repositório / API) ───────────────────────────────────
+// ─── Consultas (repositório em memória, persistido no SQLite) ─────────────────
 
 export function getMockUsers(): MockUser[] {
   return MOCK_DATABASE.users;
@@ -160,7 +107,6 @@ export function getMockUserByEmail(email: string): MockUser | undefined {
 }
 
 export function getMockProcesses(): Process[] {
-  ensureMockDatabaseSeeded();
   return MOCK_DATABASE.processes;
 }
 
@@ -203,6 +149,7 @@ export function getMockActiveStepsByAssignee(userId: string): Step[] {
     }
     const process = getMockProcessById(step.processId);
     if (!process || process.status === 'cancelled' || process.status === 'completed') return false;
+    if (hasAssigneeCompletedStep(step, userId)) return false;
     return true;
   });
 }
@@ -335,23 +282,85 @@ export function getMockMonthlyHistory() {
 
 // ─── Mutações em memória (criação/edição de processos) ───────────────────────
 
-const REFERENCE_DATE = new Date('2026-06-30');
+function monthEndIso(month: string): string {
+  const [year, monthPart] = month.split('-');
+  const lastDay = new Date(Number(year), Number(monthPart), 0).getDate();
+  return `${month}-${String(lastDay).padStart(2, '0')}T23:59:59Z`;
+}
 
-function ensureMockDatabaseSeeded(): void {
-  if (MOCK_DATABASE.processes.length > 0) return;
+function recordsUpToMonth(records: IndividualProcessRecord[], month: string): IndividualProcessRecord[] {
+  return records.filter((record) => record.completedAt <= monthEndIso(month));
+}
 
-  MOCK_DATABASE.processes = hydrateProcesses(
-    MOCK_DATABASE.steps.length > 0 ? MOCK_DATABASE.steps : MOCK_STEPS,
+function efficiencyFromRecords(
+  userId: string,
+  records: IndividualProcessRecord[],
+): Record<TaskCategory, number> {
+  const userRecords = records.filter((record) => record.userId === userId);
+  const categoryAvgWeight = (category: TaskCategory) => {
+    const weights = records
+      .filter((record) => record.category === category)
+      .map((record) => record.estimatedHours);
+    if (weights.length === 0) return 1;
+    return weights.reduce((sum, weight) => sum + weight, 0) / weights.length;
+  };
+  const buildForCategory = (category: TaskCategory): number => {
+    const categoryRecords = userRecords.filter((record) => record.category === category);
+    if (categoryRecords.length === 0) return 0;
+    const raw = computeWeightedEfficiency(
+      categoryRecords.map((record) => ({
+        score: record.evaluationScore,
+        weightHours: record.estimatedHours,
+      })),
+    );
+    const userAvgWeight =
+      categoryRecords.reduce((sum, record) => sum + record.estimatedHours, 0) / categoryRecords.length;
+    return computeNormalizedEfficiency(raw, userAvgWeight, categoryAvgWeight(category));
+  };
+  return {
+    active: buildForCategory('active'),
+    reactive: buildForCategory('reactive'),
+    preventive: buildForCategory('preventive'),
+  };
+}
+
+function buildMonthlyHistoryFromRecords(
+  records: IndividualProcessRecord[],
+  userIds: string[],
+  months: readonly string[],
+): MonthlyHistory[] {
+  return userIds.flatMap((userId) =>
+    months.map((month) => {
+      const scoped = recordsUpToMonth(records, month).filter((record) => record.userId === userId);
+      const byCategory = efficiencyFromRecords(userId, recordsUpToMonth(records, month));
+      const profile: EfficiencyProfile = {
+        userId,
+        activeEfficiency: byCategory.active,
+        reactiveEfficiency: byCategory.reactive,
+        preventiveEfficiency: byCategory.preventive,
+        totalCompletedTasks: scoped.length,
+        isAvailable: isProfileAvailable(scoped.length),
+        tasksRemaining: tasksRemainingForProfile(scoped.length),
+        periodStart: month,
+        periodEnd: month,
+        updatedAt: monthEndIso(month),
+      };
+      return {
+        id: `history-${userId}-${month}`,
+        userId,
+        month,
+        completedSteps: scoped.map((record) => record.stepId),
+        efficiencyProfile: profile,
+        assignmentsCount: scoped.length,
+        createdAt: monthEndIso(month),
+      };
+    }),
   );
-  if (MOCK_DATABASE.steps.length === 0) {
-    MOCK_DATABASE.steps = [...MOCK_STEPS];
-  }
-  rehydrateDatabase();
 }
 
 function rehydrateDatabase(): void {
   const steps = MOCK_DATABASE.steps;
-  const referenceDate = REFERENCE_DATE;
+  const referenceDate = new Date();
   MOCK_DATABASE.processes = MOCK_DATABASE.processes.map((process) => {
     const processSteps = steps.filter((s) => s.processId === process.id);
     const totalEstimatedHours = calculateProcessEstimatedHours(processSteps);
@@ -424,11 +433,9 @@ export function applyPersistedDatabase(snapshot: MockDatabase): void {
   MOCK_DATABASE.assignments = snapshot.assignments;
   MOCK_DATABASE.individualRecords = snapshot.individualRecords;
   MOCK_DATABASE.taskPerformances = snapshot.taskPerformances;
-  MOCK_DATABASE.managerEvaluations = snapshot.managerEvaluations;
   MOCK_DATABASE.monthlyHistory = snapshot.monthlyHistory;
-  MOCK_DATABASE.comments = snapshot.comments;
-  MOCK_DATABASE.feedbacks = snapshot.feedbacks;
-  MOCK_DATABASE.conflictNotifications = snapshot.conflictNotifications;
+  MOCK_DATABASE.stepComments = snapshot.stepComments ?? [];
+  MOCK_DATABASE.proxyCompletionConsents = snapshot.proxyCompletionConsents ?? [];
   MOCK_DATABASE.notifications = snapshot.notifications;
   MOCK_DATABASE.inheritedProblems = snapshot.inheritedProblems;
   MOCK_DATABASE.activityFeedbacks = snapshot.activityFeedbacks;
@@ -509,6 +516,7 @@ export function updateMockStep(stepId: string, patch: Partial<Step>): Step {
     ...patch,
     updatedAt: new Date().toISOString(),
   };
+  touchMockProcess(MOCK_DATABASE.steps[index].processId);
   rehydrateDatabase();
   return MOCK_DATABASE.steps[index];
 }
@@ -639,8 +647,18 @@ function applyActivityFeedbackToMetrics(feedback: ActivityFeedback): void {
       const assignee = MOCK_DATABASE.users.find((user) => user.id === userId);
       if (!assignee || !canReceiveActivityEvaluation(assignee)) return;
       if (derived.weightHours <= 0) return;
+      const disagreed = MOCK_DATABASE.proxyCompletionConsents.some(
+        (consent) =>
+          consent.processId === feedback.processId &&
+          consent.stepId === derived.stepId &&
+          consent.userId === userId &&
+          consent.decision === 'disagreed',
+      );
+      if (disagreed) return;
       const recordId = `rec-fb-${feedback.id}-${derived.stepId}-${userId}`;
       if (MOCK_DATABASE.individualRecords.some((record) => record.id === recordId)) return;
+
+      const completion = step.completions?.find((item) => item.userId === userId);
 
       MOCK_DATABASE.individualRecords.push({
         id: recordId,
@@ -650,7 +668,7 @@ function applyActivityFeedbackToMetrics(feedback: ActivityFeedback): void {
         category: feedback.category,
         title: step.title,
         estimatedHours: derived.weightHours,
-        actualHours: step.actualHours ?? derived.weightHours,
+        actualHours: completion?.actualHours ?? step.actualHours ?? derived.weightHours,
         evaluationScore: derived.score,
         completedAt: feedback.createdAt,
         feedbackImpact: derived.impact,
@@ -679,10 +697,13 @@ function refreshMonthlyHistoryProfiles(): void {
   const employeeIds = MOCK_DATABASE.users
     .filter((user) => user.role === 'employee')
     .map((user) => user.id);
-  MOCK_DATABASE.monthlyHistory = buildMonthlyHistoryFromRecords(
+  const month = currentYearMonth();
+  const current = buildMonthlyHistoryFromRecords(
     MOCK_DATABASE.individualRecords.filter((record) => !record.disregarded),
     employeeIds,
+    [month],
   );
+  MOCK_DATABASE.monthlyHistory = upsertCurrentMonthHistory(MOCK_DATABASE.monthlyHistory, current, month);
 }
 
 export function getMockActivityFeedbacks(processId?: string) {
@@ -1082,11 +1103,85 @@ export function insertManagementReviewResponse(
   return response;
 }
 
+export function touchMockProcess(processId: string): void {
+  const index = MOCK_DATABASE.processes.findIndex((item) => item.id === processId);
+  if (index < 0) return;
+  MOCK_DATABASE.processes[index] = {
+    ...MOCK_DATABASE.processes[index],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function listMockStepComments(processId: string, stepId: string): StepComment[] {
+  return MOCK_DATABASE.stepComments
+    .filter((item) => item.processId === processId && item.stepId === stepId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export function addMockStepComment(comment: StepComment): StepComment {
+  MOCK_DATABASE.stepComments.push(comment);
+  return comment;
+}
+
+export function replaceMockStepComment(comment: StepComment): StepComment {
+  const index = MOCK_DATABASE.stepComments.findIndex((item) => item.id === comment.id);
+  if (index < 0) throw new Error('Comentário não encontrado.');
+  MOCK_DATABASE.stepComments[index] = comment;
+  return comment;
+}
+
+export function findMockStepComment(id: string): StepComment | undefined {
+  return MOCK_DATABASE.stepComments.find((item) => item.id === id);
+}
+
+export function listPendingProxyConsentsForUser(userId: string): ProxyCompletionConsent[] {
+  return MOCK_DATABASE.proxyCompletionConsents.filter(
+    (item) => item.userId === userId && item.decision === 'pending',
+  );
+}
+
+export function findMockProxyConsent(id: string): ProxyCompletionConsent | undefined {
+  return MOCK_DATABASE.proxyCompletionConsents.find((item) => item.id === id);
+}
+
+export function addMockProxyConsent(consent: ProxyCompletionConsent): ProxyCompletionConsent {
+  MOCK_DATABASE.proxyCompletionConsents.push(consent);
+  return consent;
+}
+
+export function respondMockProxyConsent(
+  consentId: string,
+  userId: string,
+  decision: Exclude<ProxyCompletionDecision, 'pending'>,
+): ProxyCompletionConsent {
+  const index = MOCK_DATABASE.proxyCompletionConsents.findIndex((item) => item.id === consentId);
+  if (index < 0) throw new Error('Solicitação não encontrada.');
+  const consent = MOCK_DATABASE.proxyCompletionConsents[index];
+  if (consent.userId !== userId) throw new Error('Esta solicitação não pertence a você.');
+  if (consent.decision !== 'pending') throw new Error('Você já respondeu esta solicitação.');
+
+  MOCK_DATABASE.proxyCompletionConsents[index] = {
+    ...consent,
+    decision,
+    respondedAt: new Date().toISOString(),
+  };
+
+  if (decision === 'disagreed') {
+    MOCK_DATABASE.individualRecords = MOCK_DATABASE.individualRecords.map((record) =>
+      record.processId === consent.processId && record.stepId === consent.stepId && record.userId === userId
+        ? { ...record, disregarded: true }
+        : record,
+    );
+    refreshMonthlyHistoryProfiles();
+  }
+
+  return MOCK_DATABASE.proxyCompletionConsents[index];
+}
+
 export {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
   calculateProcessUrgency,
   calculateUserLoadHours,
   calculateWeightedStepHours,
-  MOCK_NOTIFICATIONS,
 };

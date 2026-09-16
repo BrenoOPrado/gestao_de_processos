@@ -7,7 +7,7 @@ import { CapacityBar } from '@/components/ui/CapacityBar';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
 import { spacing } from '@/config/theme';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
-import { listDemoTeam, getUserWorkloadByProcess } from '@/services/processes.service';
+import { listTeam, getUserWorkloadByProcess } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
@@ -22,7 +22,7 @@ export default function WorkloadScreen() {
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const effort = useEffortUnit();
-  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: team = [] } = useAsyncData(() => listTeam(), [version]);
   const visibleTeam = team.filter((member) => member.id !== user?.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);

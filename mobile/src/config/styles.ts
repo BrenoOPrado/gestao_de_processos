@@ -393,6 +393,32 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     marginTop: 4,
   },
   completeButtonText: { fontSize: 12, fontWeight: '700', color: colors.onGreen },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  commentsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.indigo,
+    flexGrow: 1,
+  },
+  commentsButtonText: { fontSize: 12, fontWeight: '700', color: colors.indigo },
+  proxyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginTop: 4,
+  },
+  proxyButtonText: { fontSize: 12, fontWeight: '700', color: colors.indigo },
 });
 
 // ─── Process: ActivateReactiveModal ──────────────────────────────────────────
@@ -540,6 +566,33 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
   },
   prevChipActive: { borderColor: colors.indigo, backgroundColor: wash(colors.indigo, '10') },
   prevChipText: { fontSize: 11, color: colors.darkGray },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  btn: { flex: 1 },
+});
+
+  const stepCommentsModalStyles = sheet({
+  shell: {
+    margin: 20,
+    backgroundColor: colors.surfaceOverlay,
+    borderRadius: 16,
+    padding: 20,
+    gap: 10,
+    maxHeight: '90%',
+  },
+  title: { fontSize: 18, fontWeight: '700', color: colors.nearBlack },
+  subtitle: { fontSize: 12, color: colors.muted },
+  list: { maxHeight: 280 },
+  empty: { fontSize: 12, color: colors.muted, marginVertical: 8 },
+  error: { fontSize: 11, color: colors.red, marginBottom: 6 },
+  item: { gap: 4, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+  author: { fontSize: 12, fontWeight: '700', color: colors.nearBlack },
+  body: { fontSize: 13, color: colors.darkGray },
+  deleted: { fontSize: 12, fontStyle: 'italic', color: colors.muted },
+  meta: { fontSize: 10, color: colors.muted },
+  itemActions: { flexDirection: 'row', gap: 12, marginTop: 4 },
+  action: { fontSize: 12, fontWeight: '700', color: colors.indigo },
+  actionDanger: { fontSize: 12, fontWeight: '700', color: colors.red },
+  hint: { fontSize: 11, color: colors.muted },
   actions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   btn: { flex: 1 },
 });
@@ -967,6 +1020,17 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     justifyContent: 'center',
     backgroundColor: colors.canvas,
   },
+  offlineBanner: {
+    backgroundColor: colors.gold,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+  },
+  offlineBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.nearBlack,
+    textAlign: 'center',
+  },
 });
 
 // ─── Screen: app/(auth)/login ───
@@ -995,22 +1059,6 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
   form: { gap: spacing.sm },
   input: { marginTop: spacing.sm },
   button: { marginTop: spacing.md },
-  demoBox: {
-    marginTop: spacing.lg,
-    padding: spacing.lg,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
-  },
-  demoTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.darkGray,
-    textAlign: 'center',
-  },
-  demoButton: { borderColor: colors.indigo },
 });
 
 // ─── Screen: app/(auth)/register ───
@@ -2335,6 +2383,7 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     activateReactiveModalStyles,
     activityFeedbackModalStyles,
     completeStepModalStyles,
+    stepCommentsModalStyles,
     overloadConsentModalStyles,
     collaboratorWorkloadModalStyles,
     processDistributionModalStyles,

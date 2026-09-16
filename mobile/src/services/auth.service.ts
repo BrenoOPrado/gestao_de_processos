@@ -48,9 +48,3 @@ export async function loginUser(email: string, password: string): Promise<AuthSe
 export async function logoutUser(): Promise<void> {
   await persistAuthToken(null);
 }
-
-export async function getDemoSession(role: User['role'] = 'manager'): Promise<AuthSession> {
-  const { user, token, organization } = await api.auth.demo(role === 'manager' ? 'manager' : 'employee');
-  await persistAuthToken(token);
-  return sessionFromProfile(user, organization);
-}

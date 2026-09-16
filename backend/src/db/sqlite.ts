@@ -24,11 +24,9 @@ const WIPE_TABLES = [
   'activity_feedbacks',
   'inherited_problems',
   'notifications',
-  'conflict_notifications',
-  'feedbacks',
-  'comments',
+  'proxy_completion_consents',
+  'step_comments',
   'monthly_history',
-  'manager_evaluations',
   'task_performances',
   'individual_records',
   'assignments',
@@ -37,6 +35,13 @@ const WIPE_TABLES = [
   'invites',
   'users',
   'organizations',
+] as const;
+
+const DISCARDED_TABLES = [
+  'manager_evaluations',
+  'comments',
+  'feedbacks',
+  'conflict_notifications',
 ] as const;
 
 export function resolveDatabasePath(): string {
@@ -135,8 +140,7 @@ function decryptClone<T>(item: T, fields: string[]): T {
 function forStorage(snapshot: MockDatabase): MockDatabase {
   return {
     ...snapshot,
-    comments: snapshot.comments.map((item) => encryptClone(item, ['content'])),
-    feedbacks: snapshot.feedbacks.map((item) => encryptClone(item, ['content'])),
+    stepComments: snapshot.stepComments.map((item) => encryptClone(item, ['content'])),
     inheritedProblems: snapshot.inheritedProblems.map((item) =>
       encryptClone(item, ['description', 'managerNote']),
     ),
@@ -147,8 +151,7 @@ function forStorage(snapshot: MockDatabase): MockDatabase {
 function fromStorage(snapshot: MockDatabase): MockDatabase {
   return {
     ...snapshot,
-    comments: snapshot.comments.map((item) => decryptClone(item, ['content'])),
-    feedbacks: snapshot.feedbacks.map((item) => decryptClone(item, ['content'])),
+    stepComments: snapshot.stepComments.map((item) => decryptClone(item, ['content'])),
     inheritedProblems: snapshot.inheritedProblems.map((item) =>
       decryptClone(item, ['description', 'managerNote']),
     ),
@@ -250,14 +253,6 @@ function insertAll(db: SqliteDatabase, snapshot: MockDatabase): void {
     ]);
   }
 
-  for (const evaluation of stored.managerEvaluations) {
-    run('INSERT INTO manager_evaluations (id, organization_id, payload) VALUES (?, ?, ?)', [
-      evaluation.id,
-      orgOfUser(users, evaluation.managerId) || orgOfUser(users, evaluation.employeeId),
-      stringifyPayload(evaluation),
-    ]);
-  }
-
   for (const entry of stored.monthlyHistory) {
     run(
       'INSERT INTO monthly_history (id, organization_id, user_id, month, payload) VALUES (?, ?, ?, ?, ?)',
@@ -265,30 +260,30 @@ function insertAll(db: SqliteDatabase, snapshot: MockDatabase): void {
     );
   }
 
-  for (const comment of stored.comments) {
-    run('INSERT INTO comments (id, organization_id, process_id, payload) VALUES (?, ?, ?, ?)', [
-      comment.id,
-      orgOfProcess(processes, comment.processId) || orgOfUser(users, comment.authorId),
-      comment.processId,
-      stringifyPayload(comment),
-    ]);
+  for (const comment of stored.stepComments) {
+    run(
+      'INSERT INTO step_comments (id, organization_id, process_id, step_id, payload) VALUES (?, ?, ?, ?, ?)',
+      [
+        comment.id,
+        orgOfProcess(processes, comment.processId) || orgOfUser(users, comment.authorId),
+        comment.processId,
+        comment.stepId,
+        stringifyPayload(comment),
+      ],
+    );
   }
 
-  for (const feedback of stored.feedbacks) {
-    run('INSERT INTO feedbacks (id, organization_id, user_id, payload) VALUES (?, ?, ?, ?)', [
-      feedback.id,
-      orgOfUser(users, feedback.userId),
-      feedback.userId,
-      stringifyPayload(feedback),
-    ]);
-  }
-
-  for (const conflict of stored.conflictNotifications) {
-    run('INSERT INTO conflict_notifications (id, organization_id, payload) VALUES (?, ?, ?)', [
-      conflict.id,
-      orgOfUser(users, conflict.involvedUserIds[0]),
-      stringifyPayload(conflict),
-    ]);
+  for (const consent of stored.proxyCompletionConsents) {
+    run(
+      'INSERT INTO proxy_completion_consents (id, organization_id, process_id, user_id, payload) VALUES (?, ?, ?, ?, ?)',
+      [
+        consent.id,
+        orgOfProcess(processes, consent.processId) || orgOfUser(users, consent.userId),
+        consent.processId,
+        consent.userId,
+        stringifyPayload(consent),
+      ],
+    );
   }
 
   for (const notification of stored.notifications) {
@@ -384,6 +379,13 @@ function loadAll(db: SqliteDatabase): MockDatabase {
   const payload = <T>(sql: string): T[] =>
     (db.prepare(sql).all() as Array<{ payload: string }>).map((row) => parsePayload<T>(row.payload));
 
+  const payloadIfExists = <T>(table: string): T[] => {
+    const row = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`).get(table) as
+      | { name: string }
+      | undefined;
+    return row ? payload<T>(`SELECT payload FROM ${table}`) : [];
+  };
+
   return fromStorage({
     organizations: payload('SELECT payload FROM organizations'),
     invites: payload('SELECT payload FROM invites'),
@@ -393,11 +395,9 @@ function loadAll(db: SqliteDatabase): MockDatabase {
     assignments: payload('SELECT payload FROM assignments'),
     individualRecords: payload('SELECT payload FROM individual_records'),
     taskPerformances: payload('SELECT payload FROM task_performances'),
-    managerEvaluations: payload('SELECT payload FROM manager_evaluations'),
     monthlyHistory: payload('SELECT payload FROM monthly_history'),
-    comments: payload('SELECT payload FROM comments'),
-    feedbacks: payload('SELECT payload FROM feedbacks'),
-    conflictNotifications: payload('SELECT payload FROM conflict_notifications'),
+    stepComments: payloadIfExists('step_comments'),
+    proxyCompletionConsents: payloadIfExists('proxy_completion_consents'),
     notifications: payload('SELECT payload FROM notifications'),
     inheritedProblems: payload('SELECT payload FROM inherited_problems'),
     activityFeedbacks: payload('SELECT payload FROM activity_feedbacks'),
@@ -424,6 +424,12 @@ function replaceSnapshot(db: SqliteDatabase, snapshot: MockDatabase): void {
   save();
 }
 
+function dropDiscardedTables(db: SqliteDatabase): void {
+  for (const table of DISCARDED_TABLES) {
+    db.exec(`DROP TABLE IF EXISTS ${table}`);
+  }
+}
+
 export function persistWorkingDatabase(): void {
   if (!sqlite) return;
   sanitizeMockNotifications();
@@ -444,6 +450,7 @@ export function initDatabase(): { path: string; seeded: boolean } {
   }
 
   sqlite = openSqlite(databaseFilePath);
+  dropDiscardedTables(sqlite);
   const version = Number(readMeta(sqlite, 'schema_version') ?? 0);
   if (version > SCHEMA_VERSION) {
     throw new Error(
@@ -452,9 +459,10 @@ export function initDatabase(): { path: string; seeded: boolean } {
   }
 
   if (countOrganizations(sqlite) === 0) {
-    seededOnOpen = true;
     lastSnapshotHash = '';
-    return { path: databaseFilePath, seeded: true };
+    persistWorkingDatabase();
+    seededOnOpen = false;
+    return { path: databaseFilePath, seeded: false };
   }
 
   applyPersistedDatabase(loadAll(sqlite));

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { Stack, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -7,6 +7,8 @@ import { AccountMenu } from '@/components/layout/AccountMenu';
 import { NotificationsPanel } from '@/components/layout/NotificationsPanel';
 import { useAuthStore, useNotificationStore, useProcessesStore } from '@/stores';
 import { useAppTheme } from '@/theme';
+import { useI18n } from '@/i18n';
+import { useOffline } from '@/offline/OfflineProvider';
 
 /** Só o inbox faz polling; o restante atualiza em foco/ação. */
 const NOTIFICATION_POLL_MS = 4000;
@@ -20,6 +22,8 @@ export default function AppLayout() {
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const { colors, styles: allStyles } = useAppTheme();
   const styles = allStyles.appLayoutStyles;
+  const { t } = useI18n();
+  const { offline } = useOffline();
 
   useEffect(() => {
     void refreshUser();
@@ -85,6 +89,11 @@ export default function AppLayout() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {offline ? (
+        <View style={styles.offlineBanner}>
+          <Text style={styles.offlineBannerText}>{t('offline.banner')}</Text>
+        </View>
+      ) : null}
       <AppHeader
         onNotificationsPress={onNotificationsPress}
         accountMenuOpen={showAccountMenu}

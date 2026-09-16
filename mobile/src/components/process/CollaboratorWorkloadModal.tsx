@@ -11,7 +11,7 @@ import { useAppTheme } from '@/theme';
 import {
   getUserWorkloadDetail,
   listAvailableTeamMembers,
-  listDemoTeam,
+  listTeam,
 } from '@/services/processes.service';
 import { useProcessDistributionStore } from '@/stores/process-distribution.store';
 import { useAsyncData } from '@/hooks/useApi';
@@ -36,7 +36,7 @@ export function CollaboratorWorkloadModal({
   const { t } = useI18n();
   const effort = useEffortUnit();
   const requestOpenProcess = useProcessDistributionStore((state) => state.requestOpenProcess);
-  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [userId]);
+  const { data: team = [] } = useAsyncData(() => listTeam(), [userId]);
 
   const member = team.find((item) => item.id === userId);
 

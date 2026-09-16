@@ -2,16 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Button, Modal, Portal, TextInput, Checkbox } from 'react-native-paper';
 import { Step } from '@/types';
-import { completeStep, getPreviousStepsForReport } from '@/services/processes.service';
+import { completeStep, completeStepOnBehalf, getPreviousStepsForReport } from '@/services/processes.service';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import { useAppTheme } from '@/theme';
 import { formatStepLabel, translateKnownError, useI18n } from '@/i18n';
+import { useOffline } from '@/offline/OfflineProvider';
 
 interface CompleteStepModalProps {
   step: Step | null;
   userId: string;
+  onBehalfUserId?: string;
   teamById: Record<string, string>;
   visible: boolean;
   onDismiss: () => void;
@@ -21,15 +23,17 @@ interface CompleteStepModalProps {
 export function CompleteStepModal({
   step,
   userId,
+  onBehalfUserId,
   teamById,
   visible,
   onDismiss,
   onCompleted,
 }: CompleteStepModalProps) {
-  const { colors, styles: __appStyles } = useAppTheme();
+  const { styles: __appStyles } = useAppTheme();
   const styles = __appStyles.completeStepModalStyles;
   const { t } = useI18n();
   const effort = useEffortUnit();
+  const { offline } = useOffline();
   const [actualHours, setActualHours] = useState('');
   const [reportProblem, setReportProblem] = useState(false);
   const [attributedStepId, setAttributedStepId] = useState('');
@@ -58,20 +62,30 @@ export function CompleteStepModal({
   }, [step, previousSteps, t]);
 
   const handleSubmit = async () => {
-    if (!step) return;
+    if (!step || offline) return;
     try {
-      await completeStep({
-        stepId: step.id,
-        userId,
-        actualHours: Number(actualHours.replace(',', '.')),
-        inheritedProblem:
-          reportProblem && attributedStepId
-            ? {
-                attributedStepId,
-                description: problemDescription,
-              }
-            : undefined,
-      });
+      if (onBehalfUserId) {
+        await completeStepOnBehalf({
+          stepId: step.id,
+          onBehalfUserId,
+          actualHours: Number(actualHours.replace(',', '.')),
+          expectedUpdatedAt: step.updatedAt,
+        });
+      } else {
+        await completeStep({
+          stepId: step.id,
+          userId,
+          actualHours: Number(actualHours.replace(',', '.')),
+          expectedUpdatedAt: step.updatedAt,
+          inheritedProblem:
+            reportProblem && attributedStepId
+              ? {
+                  attributedStepId,
+                  description: problemDescription,
+                }
+              : undefined,
+        });
+      }
       onCompleted?.();
       onDismiss();
     } catch (error) {
@@ -84,8 +98,12 @@ export function CompleteStepModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.shell}>
-        <Text style={styles.title}>{t('complete.title')}</Text>
-        <Text style={styles.subtitle}>{stepLabel}</Text>
+        <Text style={styles.title}>{onBehalfUserId ? t('complete.titleOnBehalf') : t('complete.title')}</Text>
+        <Text style={styles.subtitle}>
+          {onBehalfUserId
+            ? t('complete.subtitleOnBehalf', { name: teamById[onBehalfUserId] ?? onBehalfUserId, step: stepLabel })
+            : stepLabel}
+        </Text>
 
         <ScrollView nestedScrollEnabled>
           {errors.map((error) => (
@@ -104,7 +122,7 @@ export function CompleteStepModal({
           />
           <Text style={styles.hint}>{t('complete.actualHint')}</Text>
 
-          {previousSteps.length > 0 && (
+          {previousSteps.length > 0 && !onBehalfUserId && (
             <Pressable
               onPress={() => setReportProblem((value) => !value)}
               style={styles.problemToggle}
@@ -114,7 +132,7 @@ export function CompleteStepModal({
             </Pressable>
           )}
 
-          {reportProblem && previousSteps.length > 0 && (
+          {reportProblem && previousSteps.length > 0 && !onBehalfUserId && (
             <View style={styles.problemBox}>
               <Text style={styles.fieldLabel}>{t('complete.previousProblem')}</Text>
               {previousSteps.map((prev) => {
@@ -150,7 +168,7 @@ export function CompleteStepModal({
           <Button mode="outlined" onPress={onDismiss} style={styles.btn}>
             {t('common.cancel')}
           </Button>
-          <Button mode="contained" onPress={handleSubmit} style={styles.btn}>
+          <Button mode="contained" onPress={handleSubmit} style={styles.btn} disabled={offline}>
             {t('common.complete')}
           </Button>
         </View>

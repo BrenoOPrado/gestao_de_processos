@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { ProcessFormValues } from '@ascendra/shared';
 import * as processes from '../services/processes.service';
+import * as comments from '../services/comments.service';
 import { getActor } from '../security/auth-guard';
 import { forbidden, notFound } from '../errors';
 import {
@@ -15,6 +16,7 @@ interface SaveProcessBody {
   form: ProcessFormValues;
   organizationId?: string;
   managerId?: string;
+  expectedUpdatedAt?: string;
 }
 
 export async function processesRoutes(app: FastifyInstance) {
@@ -58,6 +60,7 @@ export async function processesRoutes(app: FastifyInstance) {
         managerId: user.id,
         createdBy: user.id,
         processId: request.params.id,
+        expectedUpdatedAt: request.body.expectedUpdatedAt,
       });
     },
   );
@@ -95,7 +98,7 @@ export async function processesRoutes(app: FastifyInstance) {
     return processes.validateProcessDistribution(request.params.id, user.organizationId);
   });
 
-  app.put<{ Params: { id: string }; Body: { assignees: Record<string, string[]> } }>(
+  app.put<{ Params: { id: string }; Body: { assignees: Record<string, string[]>; expectedUpdatedAt?: string } }>(
     '/processes/:id/distribution',
     async (request) => {
       const user = loadActorUser(request);
@@ -106,6 +109,7 @@ export async function processesRoutes(app: FastifyInstance) {
         request.body?.assignees ?? {},
         user.organizationId,
         user.id,
+        request.body?.expectedUpdatedAt,
       );
     },
   );
@@ -145,6 +149,7 @@ export async function processesRoutes(app: FastifyInstance) {
     Body: {
       userId?: string;
       actualHours: number;
+      expectedUpdatedAt?: string;
       inheritedProblem?: { attributedStepId: string; description: string };
     };
   }>('/steps/:stepId/complete', async (request) => {
@@ -156,7 +161,63 @@ export async function processesRoutes(app: FastifyInstance) {
       stepId: request.params.stepId,
       userId: actor.userId,
       actualHours: request.body.actualHours,
+      expectedUpdatedAt: request.body.expectedUpdatedAt,
       inheritedProblem: request.body.inheritedProblem,
+    });
+  });
+
+  app.post<{
+    Params: { stepId: string };
+    Body: { onBehalfUserId: string; actualHours: number; expectedUpdatedAt?: string };
+  }>('/steps/:stepId/complete-on-behalf', async (request) => {
+    const actor = getActor(request);
+    return processes.completeStepOnBehalf({
+      stepId: request.params.stepId,
+      actorId: actor.userId,
+      onBehalfUserId: request.body.onBehalfUserId,
+      actualHours: request.body.actualHours,
+      expectedUpdatedAt: request.body.expectedUpdatedAt,
+    });
+  });
+
+  app.get<{ Params: { processId: string; stepId: string } }>(
+    '/processes/:processId/steps/:stepId/comments',
+    async (request) => {
+      const actor = getActor(request);
+      return comments.listStepComments(request.params.processId, request.params.stepId, actor.userId);
+    },
+  );
+
+  app.post<{ Params: { processId: string; stepId: string }; Body: { content: string } }>(
+    '/processes/:processId/steps/:stepId/comments',
+    async (request) => {
+      const actor = getActor(request);
+      return comments.createStepComment({
+        processId: request.params.processId,
+        stepId: request.params.stepId,
+        userId: actor.userId,
+        content: request.body.content,
+      });
+    },
+  );
+
+  app.patch<{ Params: { commentId: string }; Body: { content: string } }>(
+    '/step-comments/:commentId',
+    async (request) => {
+      const actor = getActor(request);
+      return comments.updateStepComment({
+        commentId: request.params.commentId,
+        userId: actor.userId,
+        content: request.body.content,
+      });
+    },
+  );
+
+  app.delete<{ Params: { commentId: string } }>('/step-comments/:commentId', async (request) => {
+    const actor = getActor(request);
+    return comments.deleteStepComment({
+      commentId: request.params.commentId,
+      userId: actor.userId,
     });
   });
 }

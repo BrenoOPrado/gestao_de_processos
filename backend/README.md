@@ -47,16 +47,16 @@ src/
 ├── server.ts     Bootstrap Fastify + CORS + registro de rotas (prefixo /api)
 ├── config.ts     PORT / CORS_ORIGIN
 ├── errors.ts     HttpError → status HTTP
-├── db/           Repositório SQLite (schema, load/save; seed via mock)
+├── db/           Repositório SQLite (schema, load/save)
 ├── services/     Regras de negócio (auth, processes, feedback)
 └── routes/       Endpoints REST
 ```
 
 ## Dados
 
-O repositório usa **SQLite**. Na primeira execução o arquivo é criado com o seed de `mock/` (as mesmas contas e números da demonstração). Depois disso, criações, edições e respostas sobrevivem ao restart da API.
+O repositório usa **SQLite**. Na primeira execução o arquivo é criado vazio; organizações, usuários e processos entram pelo cadastro e pelo uso da API. Depois disso, criações, edições e respostas sobrevivem ao restart da API.
 
-O arquivo padrão fica em `%LOCALAPPDATA%/Ascendra/ascendra.sqlite` (Windows) ou `~/.local/share/ascendra/ascendra.sqlite`. Defina `DATABASE_PATH` para outro lugar. `DATABASE_RESET=1` apaga o arquivo e volta ao seed.
+O arquivo padrão fica em `%LOCALAPPDATA%/Ascendra/ascendra.sqlite` (Windows) ou `~/.local/share/ascendra/ascendra.sqlite`. Defina `DATABASE_PATH` para outro lugar. `DATABASE_RESET=1` apaga o arquivo e começa de novo, sem dados.
 
 Senhas entram com hash scrypt; feedback, justificativas e textos sensíveis ficam cifrados no disco (`DATA_SECRET`). Cada tabela de negócio tem `organization_id`.
 

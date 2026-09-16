@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { User, AppNotification, Organization, AppThemePreference, AppFontSizePreference, AppLanguagePreference } from '@/types';
-import { AuthSession, getDemoSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
+import { AuthSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
 import { api } from '@/services/api';
 import { loadPersistedAuthToken, persistAuthToken, getAuthToken } from '@/services/session-token';
 import { translate } from '@/i18n/catalog';
@@ -14,13 +14,11 @@ interface AuthState {
   session: AuthSession | null;
   isLoading: boolean;
   isReady: boolean;
-  isDemoMode: boolean;
   error: string | null;
   initialize: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   createOrganization: (input: CreateOrganizationInput) => Promise<void>;
   acceptInvite: (input: AcceptInviteInput) => Promise<void>;
-  enterDemo: (role?: 'manager' | 'employee') => Promise<void>;
   refreshUser: () => Promise<void>;
   updateThemePreference: (themePreference: AppThemePreference) => Promise<void>;
   updateFontSizePreference: (fontSizePreference: AppFontSizePreference) => Promise<void>;
@@ -33,25 +31,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   isLoading: false,
   isReady: false,
-  isDemoMode: false,
   error: null,
 
   initialize: async () => {
     await loadPersistedAuthToken();
     if (!getAuthToken()) {
-      set({ session: null, isDemoMode: false, isReady: true });
+      set({ session: null, isReady: true });
       return;
     }
     try {
       const { user, organization } = await api.auth.me();
       set({
         session: { profile: user, organization },
-        isDemoMode: false,
         isReady: true,
       });
     } catch {
       await persistAuthToken(null);
-      set({ session: null, isDemoMode: false, isReady: true });
+      set({ session: null, isReady: true });
     }
   },
 
@@ -59,7 +55,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const session = await loginUser(email, password);
-      set({ session, isLoading: false, isDemoMode: false });
+      set({ session, isLoading: false });
     } catch (error) {
       set({
         isLoading: false,
@@ -73,7 +69,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const session = await createOrganizationAccount(input);
-      set({ session, isLoading: false, isDemoMode: false });
+      set({ session, isLoading: false });
     } catch (error) {
       set({
         isLoading: false,
@@ -87,25 +83,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const session = await acceptInvite(input);
-      set({ session, isLoading: false, isDemoMode: false });
+      set({ session, isLoading: false });
     } catch (error) {
       set({
         isLoading: false,
         error: error instanceof Error ? error.message : translate('auth.inviteFailed'),
-      });
-      throw error;
-    }
-  },
-
-  enterDemo: async (role = 'manager') => {
-    set({ isLoading: true, error: null });
-    try {
-      const session = await getDemoSession(role);
-      set({ session, isDemoMode: true, isLoading: false, error: null });
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: error instanceof Error ? error.message : translate('auth.demoFailed'),
       });
       throw error;
     }

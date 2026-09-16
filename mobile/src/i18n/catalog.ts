@@ -217,7 +217,6 @@ const KNOWN_ERROR_KEYS: Record<string, string> = {
   'Adicione pelo menos uma etapa ao processo.': 'form.errNeedStep',
   'Informe o título do processo.': 'form.errInstanceTitle',
   'E-mail ou senha inválidos.': 'errors.invalidCredentials',
-  'Usuário de demonstração não encontrado.': 'errors.demoUserMissing',
   'Usuário não encontrado.': 'errors.userMissing',
   'Não encontrado.': 'errors.notFound',
   'O gestor já possui acesso completo à gestão de processos.': 'errors.managerHasFullAccess',
@@ -246,6 +245,15 @@ const KNOWN_ERROR_KEYS: Record<string, string> = {
   'Gestores não pedem nem recebem avaliação de eficiência.': 'errors.managersNoEval',
   'Este processo foi restaurado pelo gestor.': 'errors.restoredByManager',
   'Não é permitido concluir etapa em nome de outro usuário.': 'errors.completeForOther',
+  'Você já concluiu esta etapa.': 'errors.alreadyCompleted',
+  'Esta pessoa não é responsável pela etapa.': 'errors.notAssignee',
+  'Esta pessoa já concluiu esta etapa.': 'errors.alreadyCompletedOther',
+  'Somente o gestor pode concluir a etapa no lugar de um colaborador.': 'errors.managerProxyOnly',
+  'Escreva um comentário.': 'errors.commentRequired',
+  'Este comentário não pode mais ser editado.': 'errors.commentLocked',
+  'Este comentário não pode mais ser apagado.': 'errors.commentDeleteLocked',
+  'Este item foi editado. Verifique as mudanças antes de outra edição.': 'errors.editConflict',
+  'Sem conexão. Você pode consultar, mas não alterar nada.': 'errors.offlineBlocked',
   'Só é possível atribuir pessoas da mesma organização.': 'errors.sameOrgOnly',
   'O gestor não liberou a criação de processos para você.': 'errors.createForbidden',
   'Você não pode editar este processo.': 'errors.editForbidden',
@@ -408,6 +416,10 @@ const NOTIFICATION_TITLES: Record<string, string> = {
   'Desconsideração aceita': 'notifications.inbox.disregardAccepted',
   'Edição simultânea detectada': 'notifications.inbox.simultaneousEdit',
   'Perfil de eficiência disponível': 'notifications.inbox.profileReady',
+  'Novo comentário': 'notifications.inbox.newComment',
+  'Etapa concluída em seu nome': 'notifications.inbox.proxyCompletion',
+  'Conclusão em seu nome aceita': 'notifications.inbox.proxyAgreed',
+  'Conclusão em seu nome recusada': 'notifications.inbox.proxyDisagreed',
 };
 
 function titleOrProcess(t: Translate, value: string): string {
@@ -487,6 +499,19 @@ const NOTIFICATION_BODY_PATTERNS: Array<[RegExp, NotificationBodyBuilder]> = [
     (t, m) => t('notifications.inbox.completedStatsBody', { title: m[1], actual: m[2], estimate: m[3], score: m[4] }),
   ],
   [/^Você completou 10\+ tarefas\. Perfil disponível para exportação\.$/, (t) => t('notifications.inbox.profileReadyBody')],
+  [/^(.+) comentou em "(.+)" de "(.+)"\.$/, (t, m) => t('notifications.inbox.commentBody', { name: m[1], step: m[2], title: m[3] })],
+  [
+    /^(.+) concluiu "(.+)" em "(.+)" em seu nome\. Concordar ou discordar\.$/,
+    (t, m) => t('notifications.inbox.proxyBody', { name: m[1], step: m[2], title: m[3] }),
+  ],
+  [
+    /^(.+) concordou com a conclusão em seu nome em "(.+)"\.$/,
+    (t, m) => t('notifications.inbox.proxyAgreedBody', { name: m[1], title: m[2] }),
+  ],
+  [
+    /^(.+) discordou da conclusão em seu nome em "(.+)"\. Essa etapa não terá impacto na avaliação\.$/,
+    (t, m) => t('notifications.inbox.proxyDisagreedBody', { name: m[1], title: m[2] }),
+  ],
 ];
 
 export function translateNotificationTitle(t: Translate, title: string): string {

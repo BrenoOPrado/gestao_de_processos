@@ -1,14 +1,12 @@
 import {
   Assignment,
-  Comment,
-  ConflictNotification,
-  Feedback,
-  ManagerEvaluation,
   MonthlyHistory,
   Organization,
   OrganizationInvite,
   Process,
+  ProxyCompletionConsent,
   Step,
+  StepComment,
   TaskCategory,
   TaskPerformance,
   User,
@@ -23,7 +21,7 @@ import {
   ManagementReviewResponse,
 } from '@/types';
 
-/** Usuário mock com senha em texto plano (apenas desenvolvimento). */
+/** Usuário persistido, incluindo o hash da senha. */
 export interface MockUser extends User {
   password: string;
 }
@@ -68,11 +66,9 @@ export interface MockDatabase {
   assignments: Assignment[];
   individualRecords: IndividualProcessRecord[];
   taskPerformances: TaskPerformance[];
-  managerEvaluations: ManagerEvaluation[];
   monthlyHistory: MonthlyHistory[];
-  comments: Comment[];
-  feedbacks: Feedback[];
-  conflictNotifications: ConflictNotification[];
+  stepComments: StepComment[];
+  proxyCompletionConsents: ProxyCompletionConsent[];
   notifications: AppNotification[];
   inheritedProblems: InheritedProblemClaim[];
   activityFeedbacks: ActivityFeedback[];

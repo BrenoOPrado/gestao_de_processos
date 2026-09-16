@@ -4,7 +4,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Step } from '@/types';
 import { StepLabelInfo } from '@/domain/step-labels';
 import { getStepAssigneeIds, hasStepTimeEstimate } from '@/domain/step-assignees';
-import { isStepCurrentlyActionable } from '@/domain/step-completion';
+import {
+  hasAssigneeCompletedStep,
+  isStepCurrentlyActionable,
+  remainingAssigneesForStep,
+} from '@/domain/step-completion';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import { useAppTheme } from '@/theme';
 import {
@@ -15,13 +19,17 @@ import {
   statusLabel,
   useI18n,
 } from '@/i18n';
+import { useOffline } from '@/offline/OfflineProvider';
 
 interface ProcessStepsTimelineProps {
   steps: Step[];
   labels: Map<string, StepLabelInfo>;
   teamById: Record<string, string>;
   highlightStepIds?: string[];
+  currentUserId?: string;
   onCompleteStep?: (stepId: string) => void;
+  onCompleteOnBehalf?: (stepId: string, userId: string) => void;
+  onComments?: (stepId: string) => void;
   readOnly?: boolean;
   /** Tempo estimado das etapas. O colaborador não vê; o gestor vê. */
   showEstimates?: boolean;
@@ -32,7 +40,10 @@ export function ProcessStepsTimeline({
   labels,
   teamById,
   highlightStepIds = [],
+  currentUserId,
   onCompleteStep,
+  onCompleteOnBehalf,
+  onComments,
   readOnly = true,
   showEstimates = true,
 }: ProcessStepsTimelineProps) {
@@ -40,6 +51,7 @@ export function ProcessStepsTimeline({
   const styles = __appStyles.processStepsTimelineStyles;
   const { t } = useI18n();
   const effort = useEffortUnit();
+  const { offline } = useOffline();
   const statusColors: Record<Step['status'], string> = {
     pending: colors.muted,
     assigned: colors.indigo,
@@ -61,11 +73,21 @@ export function ProcessStepsTimeline({
         const highlighted = highlightStepIds.includes(step.id);
         const assignees = formatAssigneeNamesI18n(t, getStepAssigneeIds(step), teamById);
         const depHint = label ? formatStepDependencyHintI18n(t, label) : null;
+        const assignedToMe = Boolean(currentUserId && getStepAssigneeIds(step).includes(currentUserId));
+        const iCompleted = Boolean(currentUserId && hasAssigneeCompletedStep(step, currentUserId));
+        const remaining = remainingAssigneesForStep(step);
+        const actionable = isStepCurrentlyActionable(step, steps);
         const canComplete =
           !readOnly &&
+          !offline &&
           Boolean(onCompleteStep) &&
-          highlighted &&
-          isStepCurrentlyActionable(step, steps);
+          assignedToMe &&
+          !iCompleted &&
+          actionable;
+        const proxyTargets =
+          !readOnly && !offline && onCompleteOnBehalf && actionable
+            ? remaining.filter((id) => id !== currentUserId)
+            : [];
 
         return (
           <View
@@ -105,16 +127,46 @@ export function ProcessStepsTimeline({
                 </Text>
               ) : null}
             </View>
+            {getStepAssigneeIds(step).length > 1 ? (
+              <Text style={styles.meta}>
+                {t('timeline.sharedProgress', {
+                  done: getStepAssigneeIds(step).length - remaining.length,
+                  total: getStepAssigneeIds(step).length,
+                })}
+              </Text>
+            ) : null}
             {step.deadline ? (
               <Text style={styles.meta}>{t('timeline.deadline', { date: formatDeadlineLabel(t, step.deadline) })}</Text>
             ) : null}
 
-            {canComplete ? (
-              <Pressable onPress={() => onCompleteStep?.(step.id)} style={styles.completeButton}>
-                <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.onGreen} />
-                <Text style={styles.completeButtonText}>{t('timeline.complete')}</Text>
+            <View style={styles.actionsRow}>
+              {onComments ? (
+                <Pressable onPress={() => onComments(step.id)} style={styles.commentsButton}>
+                  <MaterialCommunityIcons name="comment-outline" size={16} color={colors.indigo} />
+                  <Text style={styles.commentsButtonText}>{t('timeline.comments')}</Text>
+                </Pressable>
+              ) : null}
+
+              {canComplete ? (
+                <Pressable onPress={() => onCompleteStep?.(step.id)} style={styles.completeButton}>
+                  <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.onGreen} />
+                  <Text style={styles.completeButtonText}>{t('timeline.complete')}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+
+            {proxyTargets.map((userId) => (
+              <Pressable
+                key={`${step.id}-${userId}`}
+                onPress={() => onCompleteOnBehalf?.(step.id, userId)}
+                style={styles.proxyButton}
+              >
+                <MaterialCommunityIcons name="account-check-outline" size={16} color={colors.indigo} />
+                <Text style={styles.proxyButtonText}>
+                  {t('timeline.completeOnBehalf', { name: teamById[userId] ?? userId })}
+                </Text>
               </Pressable>
-            ) : null}
+            ))}
           </View>
         );
       })}

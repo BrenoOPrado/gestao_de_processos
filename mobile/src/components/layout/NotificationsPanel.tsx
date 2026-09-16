@@ -2,10 +2,12 @@ import React, { memo, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppNotification } from '@/types';
-import { useNotificationStore } from '@/stores';
+import { useNotificationStore, useProcessesStore } from '@/stores';
 import { useAppTheme } from '@/theme';
 import { useI18n, translateNotification } from '@/i18n';
 import { washColor } from '@/config/theme';
+import { respondProxyConsent } from '@/services/processes.service';
+import { useOffline } from '@/offline/OfflineProvider';
 
 interface NotificationsPanelProps {
   visible: boolean;
@@ -22,6 +24,8 @@ const NOTIFICATION_ICON_NAMES: Record<AppNotification['type'], keyof typeof Mate
   deletion: 'delete-clock-outline',
   feedback: 'star-outline',
   management_review: 'account-star-outline',
+  comment: 'comment-outline',
+  proxy_completion: 'account-check-outline',
 };
 
 function NotificationsPanelComponent({ visible, onClose }: NotificationsPanelProps) {
@@ -38,6 +42,8 @@ function NotificationsPanelComponent({ visible, onClose }: NotificationsPanelPro
       deletion: { name: NOTIFICATION_ICON_NAMES.deletion, color: colors.red },
       feedback: { name: NOTIFICATION_ICON_NAMES.feedback, color: colors.gold },
       management_review: { name: NOTIFICATION_ICON_NAMES.management_review, color: colors.gold },
+      comment: { name: NOTIFICATION_ICON_NAMES.comment, color: colors.indigo },
+      proxy_completion: { name: NOTIFICATION_ICON_NAMES.proxy_completion, color: colors.gold },
     }),
     [colors.gold, colors.red, colors.green, colors.indigo],
   );
@@ -46,7 +52,10 @@ function NotificationsPanelComponent({ visible, onClose }: NotificationsPanelPro
   const markAllRead = useNotificationStore((state) => state.markAllRead);
   const dismiss = useNotificationStore((state) => state.dismiss);
   const dismissAll = useNotificationStore((state) => state.dismissAll);
+  const refresh = useNotificationStore((state) => state.refresh);
+  const syncProcesses = useProcessesStore((state) => state.syncFromMock);
   const { t } = useI18n();
+  const { offline } = useOffline();
 
   if (!visible) return null;
 
@@ -109,6 +118,34 @@ function NotificationsPanelComponent({ visible, onClose }: NotificationsPanelPro
                 <Text style={[styles.itemBody, notification.read && styles.itemBodyRead]}>
                   {copy.body}
                 </Text>
+                {notification.type === 'proxy_completion' && notification.metadata?.consentId && !offline ? (
+                  <View style={styles.headerActions}>
+                    <Pressable
+                      onPress={() => {
+                        void respondProxyConsent(notification.metadata!.consentId, 'agreed')
+                          .then(() => {
+                            syncProcesses();
+                            return refresh();
+                          })
+                          .catch(() => undefined);
+                      }}
+                    >
+                      <Text style={styles.markRead}>{t('common.agree')}</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        void respondProxyConsent(notification.metadata!.consentId, 'disagreed')
+                          .then(() => {
+                            syncProcesses();
+                            return refresh();
+                          })
+                          .catch(() => undefined);
+                      }}
+                    >
+                      <Text style={styles.clearAll}>{t('common.disagree')}</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
               <Pressable
                 onPress={() => void dismiss(notification.id)}

@@ -119,6 +119,23 @@ export async function teamRoutes(app: FastifyInstance) {
     return listVerifiedRecordsForUser(request.params.userId).map(publicRecord);
   });
 
+  app.get<{ Params: { userId: string } }>('/users/:userId/proxy-consents', async (request) => {
+    requireSelfOrManager(request, request.params.userId);
+    return processes.listProxyConsentsForUser(request.params.userId);
+  });
+
+  app.post<{
+    Params: { consentId: string };
+    Body: { decision: 'agreed' | 'disagreed' };
+  }>('/proxy-consents/:consentId/respond', async (request) => {
+    const actor = getActor(request);
+    return processes.respondProxyCompletion(
+      request.params.consentId,
+      actor.userId,
+      request.body.decision,
+    );
+  });
+
   app.get('/analytics/monthly-efficiency', async (request) => {
     const actor = requireManager(request);
     return processes.listMonthlyEfficiency(actor.organizationId);

@@ -183,6 +183,7 @@ export function ProcessFormModal({
         organizationId,
         managerId,
         processId: mode === 'edit' ? processId : undefined,
+        expectedUpdatedAt: mode === 'edit' ? editingProcess?.updatedAt : undefined,
       });
       onSaved?.(saved.id);
       onDismiss();

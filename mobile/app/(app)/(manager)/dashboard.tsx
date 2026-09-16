@@ -7,7 +7,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { EfficiencyCharts } from '@/components/dashboard/EfficiencyCharts';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
-import { listDemoTeam } from '@/services/processes.service';
+import { listTeam } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useAppTheme } from '@/theme';
@@ -19,7 +19,7 @@ export default function DashboardScreen() {
   const { t } = useI18n();
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
-  const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
+  const { data: team = [] } = useAsyncData(() => listTeam(), [version]);
   const employees = useMemo(() => team.filter((member) => member.role === 'employee'), [team]);
   const statusTeam = useMemo(() => team.filter((member) => member.id !== user?.id), [team, user?.id]);
   const stamp = useMemo(() => formatDashboardStamp(t), [t]);

@@ -1,4 +1,5 @@
-import { Step, StepStatus } from '../types';
+import { Step, StepAssigneeCompletion, StepStatus } from '../types';
+import { getStepAssigneeIds } from './step-assignees';
 import { computeStepLevels } from './process-distribution';
 
 const DONE_STATUSES = new Set<StepStatus>(['completed']);
@@ -77,4 +78,36 @@ export function getIncompletePrerequisites(target: Step, allSteps: Step[]): Step
   return Array.from(collected.values()).sort(
     (a, b) => (levels.get(a.id) ?? 0) - (levels.get(b.id) ?? 0),
   );
+}
+
+export function getStepCompletions(step: Step): StepAssigneeCompletion[] {
+  return step.completions ?? [];
+}
+
+export function hasAssigneeCompletedStep(step: Step, userId: string): boolean {
+  return getStepCompletions(step).some((item) => item.userId === userId);
+}
+
+export function remainingAssigneesForStep(step: Step): string[] {
+  const done = new Set(getStepCompletions(step).map((item) => item.userId));
+  return getStepAssigneeIds(step).filter((id) => !done.has(id));
+}
+
+export function isStepFullyCompletedByAssignees(step: Step): boolean {
+  const assignees = getStepAssigneeIds(step);
+  if (assignees.length === 0) return false;
+  return remainingAssigneesForStep(step).length === 0;
+}
+
+export function upsertStepCompletion(
+  step: Step,
+  completion: StepAssigneeCompletion,
+): StepAssigneeCompletion[] {
+  return [...getStepCompletions(step).filter((item) => item.userId !== completion.userId), completion];
+}
+
+export function averageActualHours(completions: StepAssigneeCompletion[]): number {
+  if (completions.length === 0) return 0;
+  const total = completions.reduce((sum, item) => sum + item.actualHours, 0);
+  return Number((total / completions.length).toFixed(2));
 }

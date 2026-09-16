@@ -15,14 +15,6 @@ export async function authRoutes(app: FastifyInstance) {
     },
   );
 
-  app.post<{ Body: { role?: 'manager' | 'employee' } }>(
-    '/auth/demo',
-    { config: { public: true } },
-    async (request) => {
-      return auth.demoSession(request.body?.role ?? 'manager');
-    },
-  );
-
   app.post<{
     Body: {
       organizationName?: string;

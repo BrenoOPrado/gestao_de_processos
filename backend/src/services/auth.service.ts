@@ -59,16 +59,6 @@ export async function authenticate(email: string, password: string): Promise<Aut
   return toAuthResult(db.toPublicUser(stored));
 }
 
-export function demoSession(role: 'manager' | 'employee' = 'manager'): AuthResult {
-  const id = role === 'manager' ? 'user-manager' : 'user-nayra';
-  const user = db.findUserById(id) ?? db.findUserById('user-manager');
-  if (!user) {
-    throw notFound('Usuário de demonstração não encontrado.');
-  }
-  const publicUser = db.toPublicUser(user);
-  return toAuthResult(publicUser);
-}
-
 export function getUser(id: string): User {
   const user = db.findUserById(id);
   if (!user) {

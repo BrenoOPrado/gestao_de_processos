@@ -16,6 +16,7 @@
     "backend:build": "npm --workspace @ascendra/backend run build",
     "backend:start": "npm --workspace @ascendra/backend run start",
     "typecheck:shared": "npm --workspace @ascendra/shared run typecheck",
-    "typecheck:backend": "npm --workspace @ascendra/backend run typecheck"
+    "typecheck:backend": "npm --workspace @ascendra/backend run typecheck",
+    "test": "npm --workspace @ascendra/shared test"
   }
 }
