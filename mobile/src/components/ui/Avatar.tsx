@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { View, Text } from 'react-native';
 import { useAppTheme } from '@/theme';
 import { contrastText } from '@/config/theme';
@@ -11,7 +11,7 @@ interface AvatarProps {
 
 const SIZES = { sm: 28, md: 36, lg: 48 };
 
-export function Avatar({ name, colorIndex = 0, size = 'md' }: AvatarProps) {
+function AvatarComponent({ name, colorIndex = 0, size = 'md' }: AvatarProps) {
   const { styles, avatarColors } = useAppTheme();
   const dimension = SIZES[size];
   const backgroundColor = avatarColors[colorIndex % avatarColors.length];
@@ -38,3 +38,5 @@ export function Avatar({ name, colorIndex = 0, size = 'md' }: AvatarProps) {
     </View>
   );
 }
+
+export const Avatar = memo(AvatarComponent);

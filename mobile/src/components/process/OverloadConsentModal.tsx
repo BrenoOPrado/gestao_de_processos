@@ -7,6 +7,7 @@ import {
   validateOverloadConsentMessage,
 } from '@/types';
 import { useAppTheme } from '@/theme';
+import { translateKnownError, useI18n } from '@/i18n';
 
 interface OverloadConsentModalProps {
   consent: OverloadAssignmentConsentView | null;
@@ -29,6 +30,7 @@ export function OverloadConsentModal({
 }: OverloadConsentModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.overloadConsentModalStyles;
+  const { t } = useI18n();
   const [message, setMessage] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const accepting = decision === 'accepted';
@@ -54,28 +56,27 @@ export function OverloadConsentModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.shell}>
-        <Text style={styles.title}>{accepting ? 'Aceitar atribuição' : 'Recusar atribuição'}</Text>
+        <Text style={styles.title}>{accepting ? t('overload.acceptTitle') : t('overload.declineTitle')}</Text>
         <Text style={styles.subtitle}>
           {consent.processTitle} · {consent.stepTitle}
         </Text>
         <Text style={styles.hint}>
-          Explique o motivo em pelo menos {OVERLOAD_CONSENT_MIN_MESSAGE} caracteres. O gestor
-          recebe esta mensagem.
+          {t('overload.hint', { count: OVERLOAD_CONSENT_MIN_MESSAGE })}
         </Text>
         <TextInput
           mode="outlined"
           value={message}
           onChangeText={setMessage}
-          placeholder={accepting ? 'Por que você aceita esta carga extra?' : 'Por que você recusa?'}
+          placeholder={accepting ? t('overload.acceptPlaceholder') : t('overload.declinePlaceholder')}
           multiline
           numberOfLines={4}
           outlineColor={colors.border}
           activeOutlineColor={colors.indigo}
         />
-        {displayError ? <Text style={styles.error}>{displayError}</Text> : null}
+        {displayError ? <Text style={styles.error}>{translateKnownError(t, displayError)}</Text> : null}
         <View style={styles.actions}>
           <Button mode="outlined" onPress={onDismiss} style={styles.btn} disabled={submitting}>
-            Cancelar
+            {t('common.cancel')}
           </Button>
           <Button
             mode="contained"
@@ -85,7 +86,7 @@ export function OverloadConsentModal({
             disabled={submitting}
             buttonColor={accepting ? colors.indigo : colors.red}
           >
-            Confirmar
+            {t('common.confirm')}
           </Button>
         </View>
       </Modal>

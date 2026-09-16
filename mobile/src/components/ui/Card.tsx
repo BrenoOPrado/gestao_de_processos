@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { memo, type ReactNode } from 'react';
 import { View, ViewStyle, StyleProp } from 'react-native';
 import { useAppTheme } from '@/theme';
 
@@ -8,7 +8,7 @@ interface CardProps {
   borderColor?: string;
 }
 
-export function Card({ children, style, borderColor }: CardProps) {
+function CardComponent({ children, style, borderColor }: CardProps) {
   const { colors, styles } = useAppTheme();
   return (
     <View style={[styles.cardStyles.card, { borderColor: borderColor ?? colors.border }, style]}>
@@ -16,3 +16,5 @@ export function Card({ children, style, borderColor }: CardProps) {
     </View>
   );
 }
+
+export const Card = memo(CardComponent);

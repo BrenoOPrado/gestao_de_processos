@@ -11,7 +11,11 @@ import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useAppTheme } from '@/theme';
 import {
-  CATEGORY_LABELS,
+  countLabel,
+  translateKnownError,
+  useI18n,
+} from '@/i18n';
+import {
   EfficiencyProfile,
   EMPTY_CATEGORY_EFFICIENCY,
   IndividualProcessRecord,
@@ -21,11 +25,15 @@ import {
   getEfficiencyPresentation,
 } from '@/types';
 
-const IMPACT_LABELS = {
-  neutral: 'Condizente com a nota geral',
-  positive: 'Impacto positivo',
-  negative: 'Impacto negativo',
+const IMPACT_KEYS = {
+  neutral: 'profile.impactNeutral',
+  positive: 'profile.impactPositive',
+  negative: 'profile.impactNegative',
 } as const;
+
+function impactLabel(t: (key: string) => string, impact: keyof typeof IMPACT_KEYS): string {
+  return t(IMPACT_KEYS[impact]);
+}
 
 const HISTORY_CATEGORIES: TaskCategory[] = ['active', 'reactive', 'preventive'];
 
@@ -56,7 +64,7 @@ function averageScore(records: IndividualProcessRecord[]): number {
   return total / totalWeight;
 }
 
-function buildMotive(records: IndividualProcessRecord[]): string {
+function buildMotive(records: IndividualProcessRecord[], t: (key: string) => string): string {
   const comments = records
     .map((record) => record.feedbackComment?.trim())
     .filter((comment): comment is string => Boolean(comment));
@@ -67,15 +75,16 @@ function buildMotive(records: IndividualProcessRecord[]): string {
   const impacts = records
     .map((record) => record.feedbackImpact)
     .filter((impact): impact is NonNullable<typeof impact> => Boolean(impact));
-  if (impacts.length === 0) return 'Sem justificativa registrada';
+  if (impacts.length === 0) return t('profile.noJustification');
 
   const unique = [...new Set(impacts)];
-  return unique.map((impact) => IMPACT_LABELS[impact]).join(' · ');
+  return unique.map((impact) => impactLabel(t, impact)).join(' · ');
 }
 
 function buildProcessHistory(
   records: IndividualProcessRecord[],
   processes: ProcessWithSteps[],
+  t: (key: string) => string,
 ): ProcessHistoryItem[] {
   const processById = Object.fromEntries(processes.map((process) => [process.id, process]));
   const grouped = new Map<string, IndividualProcessRecord[]>();
@@ -97,7 +106,7 @@ function buildProcessHistory(
         actedSteps,
         totalSteps: process?.steps.length ?? actedSteps,
         score: averageScore(items),
-        motive: buildMotive(items),
+        motive: buildMotive(items, t),
         completedAt: items.reduce(
           (latest, item) => (item.completedAt > latest ? item.completedAt : latest),
           items[0].completedAt,
@@ -110,6 +119,7 @@ function buildProcessHistory(
 export default function ProfileScreen() {
   const { colors, styles: __appStyles, categoryColors } = useAppTheme();
   const styles = __appStyles.profileScreenStyles;
+  const { t, language } = useI18n();
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const [exporting, setExporting] = useState(false);
@@ -133,13 +143,13 @@ export default function ProfileScreen() {
   );
 
   const historyByCategory = useMemo(() => {
-    const items = buildProcessHistory(auditRecords, allProcesses);
+    const items = buildProcessHistory(auditRecords, allProcesses, t);
     return {
       active: items.filter((item) => item.category === 'active'),
       reactive: items.filter((item) => item.category === 'reactive'),
       preventive: items.filter((item) => item.category === 'preventive'),
     };
-  }, [auditRecords, allProcesses]);
+  }, [auditRecords, allProcesses, t]);
 
   const profile: EfficiencyProfile | null = useMemo(() => {
     if (!user) return null;
@@ -170,11 +180,11 @@ export default function ProfileScreen() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      await exportEfficiencyProfilePdf({ user, profile });
+      await exportEfficiencyProfilePdf({ user, profile, language });
     } catch (error) {
       Alert.alert(
-        'Não foi possível gerar o PDF',
-        error instanceof Error ? error.message : 'Tente novamente em instantes.',
+        t('errors.pdf'),
+        error instanceof Error ? translateKnownError(t, error.message) : t('errors.pdfRetry'),
       );
     } finally {
       setExporting(false);
@@ -202,27 +212,27 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={[styles.scoreCard, { borderColor: `${avgBand.color}55` }]}>
-        <Text style={styles.scoreLabel}>EFICIÊNCIA GLOBAL</Text>
-        <Text style={[styles.scoreValue, { color: avgBand.color }]}>{avgBand.label}</Text>
+        <Text style={styles.scoreLabel}>{t('profile.globalLabel')}</Text>
+        <Text style={[styles.scoreValue, { color: avgBand.color }]}>{t(`domain.efficiency.${avgBand.band}`)}</Text>
         <Text style={styles.scoreHint}>
-          Baseado em {profile.totalCompletedTasks} etapas avaliadas
+          {t('profile.basedOn', { count: profile.totalCompletedTasks })}
         </Text>
       </Card>
 
-      <Text style={styles.sectionTitle}>EFICIÊNCIA POR CATEGORIA</Text>
+      <Text style={styles.sectionTitle}>{t('profile.byCategory')}</Text>
       {categories.map(({ key, value }) => {
         const band = getEfficiencyPresentation(value);
         return (
           <Card key={key} style={[styles.catCard, { borderColor: `${band.color}44` }]}>
             <View style={styles.catHeader}>
-              <Text style={styles.catName}>{CATEGORY_LABELS[key]}</Text>
-              <Text style={[styles.catValue, { color: band.color }]}>{band.label}</Text>
+              <Text style={styles.catName}>{t(`domain.category.${key}`)}</Text>
+              <Text style={[styles.catValue, { color: band.color }]}>{t(`domain.efficiency.${band.band}`)}</Text>
             </View>
           </Card>
         );
       })}
 
-      <Text style={styles.sectionTitle}>HISTÓRICO</Text>
+      <Text style={styles.sectionTitle}>{t('profile.history')}</Text>
       {HISTORY_CATEGORIES.map((key) => {
         const items = historyByCategory[key];
         const open = openHistory[key];
@@ -232,9 +242,9 @@ export default function ProfileScreen() {
             <Pressable onPress={() => toggleHistory(key)} style={styles.historyToggle}>
               <View style={[styles.historyDot, { backgroundColor: color }]} />
               <View style={styles.historyToggleCopy}>
-                <Text style={styles.historyToggleTitle}>{CATEGORY_LABELS[key]}</Text>
+                <Text style={styles.historyToggleTitle}>{t(`domain.category.${key}`)}</Text>
                 <Text style={styles.historyToggleHint}>
-                  {items.length} processo{items.length === 1 ? '' : 's'}
+                  {countLabel(t, 'counts.processOne', 'counts.processMany', items.length)}
                 </Text>
               </View>
               <MaterialCommunityIcons
@@ -248,7 +258,7 @@ export default function ProfileScreen() {
               (items.length === 0 ? (
                 <Card style={styles.historyEmptyCard}>
                   <Text style={styles.historyEmptyText}>
-                    Nenhum processo avaliado nesta categoria.
+                    {t('profile.emptyCategory')}
                   </Text>
                 </Card>
               ) : (
@@ -256,12 +266,12 @@ export default function ProfileScreen() {
                   <Card key={item.processId} style={styles.historyCard}>
                     <Text style={styles.historyProcessTitle}>{item.title}</Text>
                     <Text style={styles.historyProcessMeta}>
-                      {item.actedSteps}/{item.totalSteps} etapas
+                      {t('profile.stepsRatio', { acted: item.actedSteps, total: item.totalSteps })}
                     </Text>
                     <Text style={[styles.historyProcessScore, { color }]}>
-                      Nota: {item.score.toFixed(1)}/10
+                      {t('profile.score', { score: item.score.toFixed(1) })}
                     </Text>
-                    <Text style={styles.historyProcessMotive}>Motivo: {item.motive}</Text>
+                    <Text style={styles.historyProcessMotive}>{t('profile.motive', { text: item.motive })}</Text>
                   </Card>
                 ))
               ))}
@@ -273,19 +283,19 @@ export default function ProfileScreen() {
         <View style={styles.exportHeader}>
           <MaterialCommunityIcons name="file-document-outline" size={20} color={colors.indigo} />
           <View>
-            <Text style={styles.exportTitle}>Exportar Perfil de Eficiência</Text>
-            <Text style={styles.exportSubtitle}>PDF portátil · Dados não sensíveis</Text>
+            <Text style={styles.exportTitle}>{t('export.title')}</Text>
+            <Text style={styles.exportSubtitle}>{t('profile.exportSubtitle')}</Text>
           </View>
         </View>
         <Button mode="contained" onPress={handleExport} loading={exporting} icon="download">
-          Gerar PDF Portátil
+          {t('profile.generatePdf')}
         </Button>
       </Card>
 
       <View style={styles.securityBanner}>
         <MaterialCommunityIcons name="shield-check-outline" size={14} color={colors.green} />
         <Text style={styles.securityText}>
-          Exportação exclusiva do usuário · Sem avaliações internas do gestor
+          {t('profile.exportSecurity')}
         </Text>
       </View>
     </ScrollView>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -11,37 +11,48 @@ import { listDemoTeam } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useAppTheme } from '@/theme';
+import { formatDashboardStamp, greetingKey, useI18n } from '@/i18n';
 
 export default function DashboardScreen() {
   const { colors, styles: __appStyles, getCapacityColor } = useAppTheme();
   const styles = __appStyles.managerDashboardStyles;
+  const { t } = useI18n();
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
-  const employees = team.filter((member) => member.role === 'employee');
-  const statusTeam = team.filter((member) => member.id !== user?.id);
+  const employees = useMemo(() => team.filter((member) => member.role === 'employee'), [team]);
+  const statusTeam = useMemo(() => team.filter((member) => member.id !== user?.id), [team, user?.id]);
+  const stamp = useMemo(() => formatDashboardStamp(t), [t]);
+  const greeting = t(greetingKey(), { name: user?.name.split(' ')[0] ?? '' });
 
-  const capacities = employees.map((member) =>
-    calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours),
+  const { avgCap, overloaded, warning } = useMemo(() => {
+    const capacities = employees.map((member) =>
+      calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours),
+    );
+    return {
+      avgCap: capacities.length
+        ? Math.round(capacities.reduce((a, b) => a + b, 0) / capacities.length)
+        : 0,
+      overloaded: capacities.filter((p) => p >= 95).length,
+      warning: capacities.filter((p) => p >= 75 && p < 95).length,
+    };
+  }, [employees]);
+
+  const kpis = useMemo(
+    () => [
+      { label: t('dashboard.avgLoad'), value: `${avgCap}%`, color: getCapacityColor(avgCap), icon: 'pulse' as const },
+      { label: t('dashboard.overloaded'), value: String(overloaded), color: colors.red, icon: 'alert-outline' as const },
+      { label: t('dashboard.warning'), value: String(warning), color: colors.gold, icon: 'lock-outline' as const },
+      { label: t('dashboard.collaborators'), value: String(employees.length), color: colors.indigo, icon: 'account-group-outline' as const },
+    ],
+    [t, avgCap, overloaded, warning, employees.length, getCapacityColor, colors.red, colors.gold, colors.indigo],
   );
-  const avgCap = capacities.length
-    ? Math.round(capacities.reduce((a, b) => a + b, 0) / capacities.length)
-    : 0;
-  const overloaded = capacities.filter((p) => p >= 95).length;
-  const warning = capacities.filter((p) => p >= 75 && p < 95).length;
-
-  const kpis = [
-    { label: 'Carga Média', value: `${avgCap}%`, color: getCapacityColor(avgCap), icon: 'pulse' as const },
-    { label: 'Sobrecarregados', value: String(overloaded), color: colors.red, icon: 'alert-outline' as const },
-    { label: 'Em Alerta', value: String(warning), color: colors.gold, icon: 'lock-outline' as const },
-    { label: 'Colaboradores', value: String(employees.length), color: colors.indigo, icon: 'account-group-outline' as const },
-  ];
 
   return (
     <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
-        <Text style={styles.date}>SEG, 30 JUN 2026 · 09:41</Text>
-        <Text style={styles.greeting}>Bom dia, {user?.name.split(' ')[0]}</Text>
+        <Text style={styles.date}>{stamp}</Text>
+        <Text style={styles.greeting}>{greeting}</Text>
         <Text style={styles.role}>{user?.jobTitle}</Text>
       </View>
 
@@ -59,9 +70,9 @@ export default function DashboardScreen() {
 
       <View>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>STATUS DA EQUIPE</Text>
+          <Text style={styles.sectionTitle}>{t('dashboard.teamStatus')}</Text>
           <Pressable onPress={() => router.push('/(app)/(manager)/workload')}>
-            <Text style={styles.link}>Motor de carga →</Text>
+            <Text style={styles.link}>{t('dashboard.loadEngine')}</Text>
           </Pressable>
         </View>
 

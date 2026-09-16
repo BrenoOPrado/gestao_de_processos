@@ -2,12 +2,19 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Step } from '@/types';
-import { StepLabelInfo, formatStepDependencyHint } from '@/domain/step-labels';
-import { getStepAssigneeIds, formatAssigneeNames, hasStepTimeEstimate } from '@/domain/step-assignees';
+import { StepLabelInfo } from '@/domain/step-labels';
+import { getStepAssigneeIds, hasStepTimeEstimate } from '@/domain/step-assignees';
 import { isStepCurrentlyActionable } from '@/domain/step-completion';
-import { formatDeadline } from '@/domain/date-format';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import { useAppTheme } from '@/theme';
+import {
+  formatAssigneeNamesI18n,
+  formatDeadlineLabel,
+  formatStepDependencyHintI18n,
+  formatStepLabel,
+  statusLabel,
+  useI18n,
+} from '@/i18n';
 
 interface ProcessStepsTimelineProps {
   steps: Step[];
@@ -20,15 +27,6 @@ interface ProcessStepsTimelineProps {
   showEstimates?: boolean;
 }
 
-const STATUS_LABELS: Record<Step['status'], string> = {
-  pending: 'Pendente',
-  assigned: 'Atribuída',
-  in_progress: 'Em andamento',
-  completed: 'Concluída',
-  completed_with_caveat: 'Concluída com ressalva',
-  blocked: 'Bloqueada',
-};
-
 export function ProcessStepsTimeline({
   steps,
   labels,
@@ -40,6 +38,7 @@ export function ProcessStepsTimeline({
 }: ProcessStepsTimelineProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.processStepsTimelineStyles;
+  const { t } = useI18n();
   const effort = useEffortUnit();
   const statusColors: Record<Step['status'], string> = {
     pending: colors.muted,
@@ -60,8 +59,8 @@ export function ProcessStepsTimeline({
       {sorted.map((step) => {
         const label = labels.get(step.id);
         const highlighted = highlightStepIds.includes(step.id);
-        const assignees = formatAssigneeNames(getStepAssigneeIds(step), teamById);
-        const depHint = label ? formatStepDependencyHint(label) : null;
+        const assignees = formatAssigneeNamesI18n(t, getStepAssigneeIds(step), teamById);
+        const depHint = label ? formatStepDependencyHintI18n(t, label) : null;
         const canComplete =
           !readOnly &&
           Boolean(onCompleteStep) &&
@@ -78,10 +77,10 @@ export function ProcessStepsTimeline({
             ]}
           >
             <View style={styles.header}>
-              <Text style={styles.label}>{label?.displayLabel ?? step.title}</Text>
+              <Text style={styles.label}>{label ? formatStepLabel(t, label.shortLabel) : step.title}</Text>
               <View style={[styles.statusBadge, { backgroundColor: `${statusColors[step.status]}18` }]}>
                 <Text style={[styles.statusText, { color: statusColors[step.status] }]}>
-                  {STATUS_LABELS[step.status]}
+                  {statusLabel(t, step.status)}
                 </Text>
               </View>
             </View>
@@ -98,7 +97,7 @@ export function ProcessStepsTimeline({
                   <MaterialCommunityIcons name="clock-outline" size={11} />{' '}
                   {hasStepTimeEstimate(step)
                     ? `${effort.formatEstimate(step.estimatedHours)}${step.actualHours ? ` · ${effort.formatActual(step.actualHours)}` : ''}`
-                    : 'Sem estimativa'}
+                    : t('timeline.noEstimate')}
                 </Text>
               ) : step.actualHours ? (
                 <Text style={styles.meta}>
@@ -107,13 +106,13 @@ export function ProcessStepsTimeline({
               ) : null}
             </View>
             {step.deadline ? (
-              <Text style={styles.meta}>Prazo: {formatDeadline(step.deadline)}</Text>
+              <Text style={styles.meta}>{t('timeline.deadline', { date: formatDeadlineLabel(t, step.deadline) })}</Text>
             ) : null}
 
             {canComplete ? (
               <Pressable onPress={() => onCompleteStep?.(step.id)} style={styles.completeButton}>
                 <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.onGreen} />
-                <Text style={styles.completeButtonText}>Concluir etapa</Text>
+                <Text style={styles.completeButtonText}>{t('timeline.complete')}</Text>
               </Pressable>
             ) : null}
           </View>

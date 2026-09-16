@@ -1,0 +1,32 @@
+export {
+  AppLocaleProvider,
+  useI18n,
+} from '@/i18n/LocaleProvider';
+export {
+  translateSchedule,
+  countLabel,
+  isNoDeadline,
+  formatDeadlineLabel,
+  monthShortLabel,
+  formatMonthYearLabel,
+  formatDashboardStamp,
+  greetingKey,
+  describeGrantedAccess,
+  formatStepLabel,
+  formatStepDependencyHintI18n,
+  formatAssigneeNamesI18n,
+  formatMemberYou,
+  formatPeopleCount,
+  formatRestoreCountdownI18n,
+  statusLabel,
+  formatStepExecutionModeI18n,
+  translateKnownError,
+  translateAssigneeSummary,
+  translateReviewPrompt,
+  translateNotification,
+  translateNotificationTitle,
+  translateNotificationBody,
+  createTranslator,
+  translate,
+} from '@/i18n/catalog';
+export type { Translate } from '@/i18n/catalog';

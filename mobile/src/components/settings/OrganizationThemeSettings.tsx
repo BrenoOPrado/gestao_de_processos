@@ -8,6 +8,7 @@ import { useAuthStore, useCurrentOrganization, useCurrentUser } from '@/stores';
 import { api } from '@/services/api';
 import { canEditOrganizationTheme, hasOrganizationBrandColors, validateBrandColors } from '@/types';
 import { deriveOrgPalette, lightPalette, contrastText } from '@/config/theme';
+import { translateKnownError, useI18n } from '@/i18n';
 
 const DEFAULTS = {
   primary: lightPalette.indigo,
@@ -17,6 +18,7 @@ const DEFAULTS = {
 
 export function OrganizationThemeSettings() {
   const { styles } = useAppTheme();
+  const { t } = useI18n();
   const ui = styles.settingsScreenStyles;
   const profileStyles = styles.profileScreenStyles;
   const user = useCurrentUser();
@@ -54,7 +56,7 @@ export function OrganizationThemeSettings() {
       await api.organizations.update({ brandColors });
       await refreshUser();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível salvar o tema.');
+      setError(caught instanceof Error ? caught.message : t('settings.orgThemeSaveError'));
     } finally {
       setSaving(false);
     }
@@ -62,15 +64,13 @@ export function OrganizationThemeSettings() {
 
   return (
     <View style={ui.stackLg}>
-      <Text style={profileStyles.effortTitle}>Tema da organização</Text>
+      <Text style={profileStyles.effortTitle}>{t('settings.orgTheme')}</Text>
       {canEdit ? (
         <>
-          <Text style={ui.optionHint}>
-            Puxe as barras R, G e B de cada cor. O espectro muda conforme você ajusta os canais.
-          </Text>
-          <ColorSwatchField label="Cor principal" value={primary} onChange={setPrimary} />
-          <ColorSwatchField label="Cor secundária" value={secondary} onChange={setSecondary} />
-          <ColorSwatchField label="Cor de destaque" value={accent} onChange={setAccent} />
+          <Text style={ui.optionHint}>{t('settings.orgThemeHint')}</Text>
+          <ColorSwatchField label={t('color.primary')} value={primary} onChange={setPrimary} />
+          <ColorSwatchField label={t('color.secondary')} value={secondary} onChange={setSecondary} />
+          <ColorSwatchField label={t('color.accent')} value={accent} onChange={setAccent} />
           {preview ? (
             <View style={ui.stack}>
               <View
@@ -88,28 +88,28 @@ export function OrganizationThemeSettings() {
               </View>
               <View style={ui.previewRow}>
                 <View style={[ui.previewChip, { backgroundColor: preview.indigo }]}>
-                  <Text style={[ui.previewChipText, { color: contrastText(preview.indigo) }]}>Principal</Text>
+                  <Text style={[ui.previewChipText, { color: contrastText(preview.indigo) }]}>{t('settings.previewPrimary')}</Text>
                 </View>
                 <View style={[ui.previewChip, { backgroundColor: preview.purple }]}>
-                  <Text style={[ui.previewChipText, { color: contrastText(preview.purple) }]}>Secundária</Text>
+                  <Text style={[ui.previewChipText, { color: contrastText(preview.purple) }]}>{t('settings.previewSecondary')}</Text>
                 </View>
                 <View style={[ui.previewChip, { backgroundColor: preview.green }]}>
-                  <Text style={[ui.previewChipText, { color: contrastText(preview.green) }]}>Destaque</Text>
+                  <Text style={[ui.previewChipText, { color: contrastText(preview.green) }]}>{t('settings.previewAccent')}</Text>
                 </View>
               </View>
             </View>
           ) : null}
-          {error ? <Text style={profileStyles.effortError}>{error}</Text> : null}
+          {error ? <Text style={profileStyles.effortError}>{translateKnownError(t, error)}</Text> : null}
           <Button mode="contained" onPress={() => void handleSave()} loading={saving} disabled={saving || !preview}>
-            Confirmar
+            {t('common.confirm')}
           </Button>
         </>
       ) : (
         <Card>
           <Text style={profileStyles.effortReadonly}>
             {hasOrganizationBrandColors(organization)
-              ? 'O tema da organização já foi definido pelo gestor que criou a conta.'
-              : 'Somente o gestor que criou a organização pode definir as cores.'}
+              ? t('settings.orgThemeDefined')
+              : t('settings.orgThemeOnlyCreator')}
           </Text>
         </Card>
       )}

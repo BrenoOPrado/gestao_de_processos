@@ -16,4 +16,5 @@ export * from './domain/overload-consent';
 export * from './domain/effort-unit';
 export * from './domain/app-theme';
 export * from './domain/app-font-size';
+export * from './domain/app-language';
 export * from './domain/management-review';

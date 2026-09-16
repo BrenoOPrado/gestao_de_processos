@@ -5,13 +5,11 @@ import { Modal, Portal, SegmentedButtons, TextInput } from 'react-native-paper';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAppTheme } from '@/theme';
+import { translateKnownError, useI18n } from '@/i18n';
 import {
-  CATEGORY_LABELS,
   EMPTY_CATEGORY_EFFICIENCY,
   EMPTY_USER_PERMISSIONS,
   INVITE_STATUS_COLORS,
-  INVITE_STATUS_LABELS,
-  PROCESS_PERMISSION_LABELS,
   OrganizationInviteView,
   TaskCategory,
   User,
@@ -32,6 +30,7 @@ import { useAsyncData } from '@/hooks/useApi';
 export default function TeamScreen() {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerTeamStyles;
+  const { t } = useI18n();
   const version = useProcessesStore((state) => state.version);
   const [inviteOpen, setInviteOpen] = useState(false);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [version]);
@@ -49,15 +48,13 @@ export default function TeamScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.titleRow}>
           <View style={styles.titleBlock}>
-            <Text style={styles.title}>Eficiência da Equipe</Text>
-            <Text style={styles.subtitle}>
-              Perfis de eficiência e acessos de criação, edição e exclusão de processos
-            </Text>
+            <Text style={styles.title}>{t('team.title')}</Text>
+            <Text style={styles.subtitle}>{t('team.subtitle')}</Text>
           </View>
           <Pressable
             onPress={() => setInviteOpen(true)}
             style={styles.inviteIconButton}
-            accessibilityLabel="Convidar pessoas"
+            accessibilityLabel={t('team.invitePeople')}
           >
             <MaterialCommunityIcons name="account-plus" size={22} color={colors.onIndigo} />
           </Pressable>
@@ -82,6 +79,7 @@ export default function TeamScreen() {
 function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerTeamStyles;
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('employee');
   const [sending, setSending] = useState(false);
@@ -114,7 +112,7 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
       setEmail('');
       setTick((value) => value + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível enviar o convite.');
+      setError(err instanceof Error ? err.message : t('errors.invite'));
     } finally {
       setSending(false);
     }
@@ -128,17 +126,15 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
       setLastLink(created.acceptUrl ?? null);
       setTick((value) => value + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível reenviar o convite.');
+      setError(err instanceof Error ? err.message : t('errors.inviteResend'));
     }
   };
 
   const handleCopy = async (url: string) => {
     const copied = await copyText(url);
     Alert.alert(
-      copied ? 'Link copiado' : 'Copie o link',
-      copied
-        ? 'O convite vale 12 horas e só pode ser usado uma vez. Se perder, envie novamente.'
-        : 'Selecione o texto abaixo e copie. O convite vale 12 horas e só pode ser usado uma vez.',
+      copied ? t('team.copiedTitle') : t('team.copyTitle'),
+      copied ? t('team.copiedBody') : t('team.copyBody'),
     );
   };
 
@@ -149,19 +145,16 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
           <View style={styles.inviteModalBody}>
             <View style={styles.inviteModalHeader}>
             <View style={styles.titleBlock}>
-              <Text style={styles.inviteTitle}>Convidar para a organização</Text>
-              <Text style={styles.inviteHint}>
-                Informe o e-mail, escolha o papel e envie o convite. O link vale 12 horas e só pode
-                ser usado uma vez.
-              </Text>
+              <Text style={styles.inviteTitle}>{t('team.inviteTitle')}</Text>
+              <Text style={styles.inviteHint}>{t('team.inviteHint')}</Text>
             </View>
-            <Pressable onPress={onDismiss} style={styles.inviteClose} accessibilityLabel="Fechar">
+            <Pressable onPress={onDismiss} style={styles.inviteClose} accessibilityLabel={t('common.close')}>
               <MaterialCommunityIcons name="close" size={20} color={colors.darkGray} />
             </Pressable>
           </View>
 
           <TextInput
-            label="E-mail"
+            label={t('auth.email')}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -173,35 +166,32 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
             value={role}
             onValueChange={(value) => setRole(value as UserRole)}
             buttons={[
-              { value: 'employee', label: 'Colaborador' },
-              { value: 'manager', label: 'Gestor' },
+              { value: 'employee', label: t('domain.role.employee') },
+              { value: 'manager', label: t('domain.role.manager') },
             ]}
           />
 
-          {error ? <Text style={styles.inviteError}>{error}</Text> : null}
+          {error ? <Text style={styles.inviteError}>{translateKnownError(t, error)}</Text> : null}
 
           <Pressable
             onPress={handleCreate}
             disabled={sending || !email.trim()}
             style={[styles.inviteSubmit, (sending || !email.trim()) && styles.inviteSubmitDisabled]}
           >
-            <Text style={styles.inviteSubmitText}>{sending ? 'Enviando…' : 'Enviar convite'}</Text>
+            <Text style={styles.inviteSubmitText}>{sending ? t('team.sending') : t('team.sendInvite')}</Text>
           </Pressable>
 
           {lastSentTo ? (
             <View style={styles.linkBox}>
-              <Text style={styles.linkLabel}>Convite enviado para {lastSentTo}</Text>
-              <Text style={styles.linkText}>
-                Peça para conferir a caixa de entrada e o spam. O link vale 12 horas e só pode ser
-                usado uma vez.
-              </Text>
+              <Text style={styles.linkLabel}>{t('team.sentTo', { email: lastSentTo })}</Text>
+              <Text style={styles.linkText}>{t('team.sentHint')}</Text>
               {lastLink ? (
                 <>
                   <Text selectable style={styles.linkText}>
                     {lastLink}
                   </Text>
                   <Pressable onPress={() => handleCopy(lastLink)} style={styles.copyButton}>
-                    <Text style={styles.copyButtonText}>Copiar link</Text>
+                    <Text style={styles.copyButtonText}>{t('team.copyLink')}</Text>
                   </Pressable>
                 </>
               ) : null}
@@ -215,13 +205,13 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
                   <View style={styles.inviteRowInfo}>
                     <Text style={styles.inviteEmail}>{invite.email}</Text>
                     <Text style={[styles.inviteStatus, { color: INVITE_STATUS_COLORS[invite.status] }]}>
-                      {invite.role === 'manager' ? 'Gestor' : 'Colaborador'} ·{' '}
-                      {INVITE_STATUS_LABELS[invite.status]}
+                      {t(`domain.role.${invite.role}`)} ·{' '}
+                      {t(`domain.inviteStatus.${invite.status}`)}
                     </Text>
                   </View>
                   {invite.status !== 'used' ? (
                     <Pressable onPress={() => handleResend(invite)} style={styles.resendButton}>
-                      <Text style={styles.resendText}>Enviar novamente</Text>
+                      <Text style={styles.resendText}>{t('team.resend')}</Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -248,6 +238,7 @@ function TeamMemberCard({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerTeamStyles;
+  const { t } = useI18n();
   const notifyChange = useProcessesStore((state) => state.notifyChange);
   const { data: effMap = EMPTY_CATEGORY_EFFICIENCY } = useAsyncData(
     () =>
@@ -279,7 +270,7 @@ function TeamMemberCard({
       notifyChange();
     } catch (err) {
       setPermissions(resolved);
-      setAccessError(err instanceof Error ? err.message : 'Não foi possível atualizar o acesso.');
+      setAccessError(err instanceof Error ? err.message : t('errors.access'));
     } finally {
       setSavingKey(null);
     }
@@ -295,11 +286,11 @@ function TeamMemberCard({
             {member.role === 'employee' ? (
               <View style={styles.avgBlock}>
                 {avgBand.band === 'none' ? (
-                  <Text style={[styles.avgBandLabel, { color: avgBand.color }]}>{avgBand.label}</Text>
+                  <Text style={[styles.avgBandLabel, { color: avgBand.color }]}>{t(`domain.efficiency.${avgBand.band}`)}</Text>
                 ) : (
                   <>
                     <Text style={[styles.avg, { color: avgBand.color }]}>{avg}%</Text>
-                    <Text style={[styles.avgBandLabel, { color: avgBand.color }]}>{avgBand.label}</Text>
+                    <Text style={[styles.avgBandLabel, { color: avgBand.color }]}>{t(`domain.efficiency.${avgBand.band}`)}</Text>
                   </>
                 )}
               </View>
@@ -307,7 +298,7 @@ function TeamMemberCard({
               <View style={styles.avgBlock}>
                 {managementBand.band === 'none' ? (
                   <Text style={[styles.avgBandLabel, { color: managementBand.color }]}>
-                    {managementBand.label}
+                    {t(`domain.efficiency.${managementBand.band}`)}
                   </Text>
                 ) : (
                   <>
@@ -315,7 +306,7 @@ function TeamMemberCard({
                       {managementEfficiency}%
                     </Text>
                     <Text style={[styles.avgBandLabel, { color: managementBand.color }]}>
-                      {managementBand.label}
+                      {t(`domain.efficiency.${managementBand.band}`)}
                     </Text>
                   </>
                 )}
@@ -336,17 +327,15 @@ function TeamMemberCard({
                 style={[styles.catBox, { backgroundColor: `${band.color}12`, borderColor: `${band.color}30` }]}
               >
                 <Text style={[styles.catValue, { color: band.color }]}>
-                  {band.band === 'none' ? band.label : `${effMap[cat]}%`}
+                  {band.band === 'none' ? t(`domain.efficiency.${band.band}`) : `${effMap[cat]}%`}
                 </Text>
-                <Text style={styles.catLabel}>{CATEGORY_LABELS[cat]}</Text>
+                <Text style={styles.catLabel}>{t(`domain.category.${cat}`)}</Text>
               </View>
             );
           })}
         </View>
       ) : (
-        <Text style={styles.managerEvalHint}>
-          Eficiência em gestão — avaliação coletiva anônima dos colaboradores.
-        </Text>
+        <Text style={styles.managerEvalHint}>{t('team.managerEvalHint')}</Text>
       )}
 
       {member.role === 'employee' ? (
@@ -354,10 +343,10 @@ function TeamMemberCard({
           <Pressable
             onPress={() => setAccessOpen((open) => !open)}
             style={styles.accessToggle}
-            accessibilityLabel="Acessos do colaborador"
+            accessibilityLabel={t('team.memberAccess')}
           >
             <MaterialCommunityIcons name="shield-account-outline" size={18} color={colors.indigo} />
-            <Text style={styles.accessTitle}>Acessos do colaborador</Text>
+            <Text style={styles.accessTitle}>{t('team.memberAccess')}</Text>
             <MaterialCommunityIcons
               name={accessOpen ? 'chevron-up' : 'chevron-down'}
               size={20}
@@ -366,11 +355,8 @@ function TeamMemberCard({
           </Pressable>
           {accessOpen ? (
             <View style={styles.accessOptions}>
-              <Text style={styles.accessHint}>
-                Liberar permite que esta pessoa gerencie só o que ela mesma criar. Sem acesso, a aba
-                Gestão fica só para consulta dos processos que ela já tenha criado.
-              </Text>
-              {(Object.keys(PROCESS_PERMISSION_LABELS) as (keyof UserPermissions)[]).map((key) => {
+              <Text style={styles.accessHint}>{t('team.accessHint')}</Text>
+              {(Object.keys(EMPTY_USER_PERMISSIONS) as (keyof UserPermissions)[]).map((key) => {
                 const enabled = permissions[key];
                 return (
                   <Pressable
@@ -384,11 +370,11 @@ function TeamMemberCard({
                       size={20}
                       color={enabled ? colors.indigo : colors.muted}
                     />
-                    <Text style={styles.accessLabel}>{PROCESS_PERMISSION_LABELS[key]}</Text>
+                    <Text style={styles.accessLabel}>{t(`domain.permission.${key}`)}</Text>
                   </Pressable>
                 );
               })}
-              {accessError ? <Text style={styles.inviteError}>{accessError}</Text> : null}
+              {accessError ? <Text style={styles.inviteError}>{translateKnownError(t, accessError)}</Text> : null}
             </View>
           ) : null}
         </View>

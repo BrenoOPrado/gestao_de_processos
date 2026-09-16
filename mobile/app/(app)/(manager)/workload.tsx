@@ -13,10 +13,12 @@ import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import type { User } from '@/types';
 import { useAppTheme } from '@/theme';
+import { countLabel, useI18n } from '@/i18n';
 
 export default function WorkloadScreen() {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerWorkloadStyles;
+  const { t } = useI18n();
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const effort = useEffortUnit();
@@ -28,17 +30,17 @@ export default function WorkloadScreen() {
   return (
     <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
-        <Text style={styles.title}>Motor de Sobrecarga</Text>
+        <Text style={styles.title}>{t('workload.title')}</Text>
         <Text style={styles.subtitle}>
-          Capacidade semanal de {effort.weeklyCapacity()} · toque na pessoa para ver processos e etapas
+          {t('workload.subtitle', { capacity: effort.weeklyCapacity() })}
         </Text>
       </View>
 
       <View style={styles.legend}>
         {[
-          [colors.green, 'Disponível (<75%)'],
-          [colors.gold, 'Alerta (75–94%)'],
-          [colors.red, 'Sobrecarga (≥95%) — exige aceite'],
+          [colors.green, t('workload.available')],
+          [colors.gold, t('workload.warning')],
+          [colors.red, t('workload.overload')],
         ].map(([color, label]) => (
           <View key={label} style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: color as string }]} />
@@ -83,6 +85,7 @@ function WorkloadMemberCard({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerWorkloadStyles;
+  const { t } = useI18n();
   const effort = useEffortUnit();
   const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
   const blocked = pct >= 95;
@@ -110,13 +113,13 @@ function WorkloadMemberCard({
               {blocked && (
                 <View style={styles.blockedBadge}>
                   <MaterialCommunityIcons name="lock-outline" size={10} color={colors.red} />
-                  <Text style={styles.blockedText}>SOBRECARGA</Text>
+                  <Text style={styles.blockedText}>{t('workload.overloadBadge')}</Text>
                 </View>
               )}
               {warning && !blocked && (
                 <View style={styles.warningBadge}>
                   <MaterialCommunityIcons name="alert-outline" size={10} color={colors.gold} />
-                  <Text style={styles.warningText}>ALERTA</Text>
+                  <Text style={styles.warningText}>{t('workload.warningBadge')}</Text>
                 </View>
               )}
             </View>
@@ -127,8 +130,12 @@ function WorkloadMemberCard({
 
         <CapacityBar percentage={pct} />
         <Text style={styles.loadSummary}>
-          {effort.format(member.currentLoadHours)} efetivos / {effort.weeklyCapacity(member.maxCapacityHours)} semanais · {processLoads.length} processo
-          {processLoads.length === 1 ? '' : 's'} · {totalSteps} etapa{totalSteps === 1 ? '' : 's'}
+          {t('workload.summary', {
+            load: effort.format(member.currentLoadHours),
+            capacity: effort.weeklyCapacity(member.maxCapacityHours),
+            processes: countLabel(t, 'counts.processOne', 'counts.processMany', processLoads.length),
+            steps: countLabel(t, 'counts.stepOne', 'counts.stepMany', totalSteps),
+          })}
         </Text>
         {processLoads.length > 0 && (
           <View style={styles.processLoads}>
@@ -138,17 +145,17 @@ function WorkloadMemberCard({
                   {load.processTitle}
                 </Text>
                 <Text style={styles.processLoadHours}>
-                  {load.stepCount} etapa{load.stepCount === 1 ? '' : 's'} · {effort.format(load.weightedHours)}
+                  {countLabel(t, 'counts.stepOne', 'counts.stepMany', load.stepCount)} · {effort.format(load.weightedHours)}
                 </Text>
               </View>
             ))}
             {processLoads.length > 3 && (
-              <Text style={styles.moreProcesses}>+{processLoads.length - 3} processo(s)</Text>
+              <Text style={styles.moreProcesses}>{t('counts.processExtra', { count: processLoads.length - 3 })}</Text>
             )}
           </View>
         )}
 
-        <Text style={styles.viewHint}>Ver processos e etapas atribuídas</Text>
+        <Text style={styles.viewHint}>{t('workload.viewHint')}</Text>
       </Card>
     </Pressable>
   );

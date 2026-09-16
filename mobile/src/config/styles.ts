@@ -41,7 +41,44 @@ function scaleTypographicStyles<T extends StyleSheet.NamedStyles<T>>(styles: T, 
   return next as T;
 }
 
+const appStylesCache = new Map<string, object>();
+
+function appStylesCacheKey(colors: ColorPalette, fontScale: number): string {
+  return [
+    fontScale,
+    colors.canvas,
+    colors.surface,
+    colors.surfaceRaised,
+    colors.surfaceOverlay,
+    colors.surfaceInput,
+    colors.surfaceHover,
+    colors.indigo,
+    colors.purple,
+    colors.gold,
+    colors.green,
+    colors.nearBlack,
+    colors.darkGray,
+    colors.muted,
+    colors.disabled,
+    colors.border,
+    colors.borderStrong,
+    colors.track,
+    colors.scrim,
+    colors.red,
+    colors.onIndigo,
+    colors.onGreen,
+    colors.onRed,
+    colors.white,
+    colors.gradientStart,
+    colors.gradientEnd,
+  ].join('|');
+}
+
 export function createAppStyles(colors: ColorPalette, fontScale = 1) {
+  const cacheKey = appStylesCacheKey(colors, fontScale);
+  const cached = appStylesCache.get(cacheKey);
+  if (cached) return cached as never;
+
   const wash = (hex: string, alpha: string) => washColor(hex, alpha, isDarkPalette(colors));
   const sheet = <T extends StyleSheet.NamedStyles<T>>(styles: T): T =>
     StyleSheet.create(scaleTypographicStyles(styles, fontScale)) as T;
@@ -2223,7 +2260,69 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     sampleLarge: { fontSize: 22, fontWeight: '700', color: colors.nearBlack },
   });
 
-  return {
+  const languageSwitcherStyles = sheet({
+    backdrop: {
+      ...StyleSheet.absoluteFill,
+      zIndex: 60,
+      elevation: 6,
+    },
+    cluster: {
+      position: 'absolute',
+      zIndex: 61,
+      elevation: 8,
+      alignItems: 'flex-end',
+    },
+    button: {
+      minHeight: 44,
+      minWidth: 44,
+      padding: 8,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceInput,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    buttonOpen: {
+      borderColor: colors.indigo,
+      backgroundColor: wash(colors.indigo, '14'),
+    },
+    buttonPressed: {
+      backgroundColor: colors.surfaceHover,
+    },
+    menu: {
+      marginTop: spacing.xs,
+      minWidth: 208,
+      backgroundColor: colors.surfaceOverlay,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.xs,
+      elevation: 8,
+    },
+    item: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 12,
+      minHeight: 44,
+    },
+    itemPressed: {
+      backgroundColor: colors.surfaceHover,
+    },
+    itemLabel: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.nearBlack,
+    },
+    itemLabelActive: {
+      color: colors.indigo,
+    },
+  });
+
+  const created = {
     avatarStyles,
     cardStyles,
     capacityBarStyles,
@@ -2255,8 +2354,15 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     managementReviewStyles,
     settingsScreenStyles,
     fontSizePreviewStyles,
+    languageSwitcherStyles,
     screenFill: { flex: 1, backgroundColor: colors.canvas },
   };
+  if (appStylesCache.size >= 6) {
+    const oldest = appStylesCache.keys().next().value;
+    if (oldest !== undefined) appStylesCache.delete(oldest);
+  }
+  appStylesCache.set(cacheKey, created);
+  return created;
 }
 
 export type AppStyles = ReturnType<typeof createAppStyles>;

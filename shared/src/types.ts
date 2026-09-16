@@ -4,6 +4,10 @@ export type AppThemePreference = 'light' | 'dark' | 'organization';
 
 export type AppFontSizePreference = 'normal' | 'medium' | 'large';
 
+export type AppLanguagePreference = 'system' | 'pt' | 'en';
+
+export type AppLanguageCode = 'pt' | 'en';
+
 export interface OrganizationBrandColors {
   /** Marca, botões, categoria ativa. */
   primary: string;
@@ -98,6 +102,8 @@ export interface User {
   themePreference?: AppThemePreference;
   /** Tamanho de letra escolhido pelo usuário. */
   fontSizePreference?: AppFontSizePreference;
+  /** Idioma da interface. `system` segue o aparelho. */
+  languagePreference?: AppLanguagePreference;
   createdAt: string;
   updatedAt: string;
 }

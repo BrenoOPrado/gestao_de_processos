@@ -5,30 +5,35 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAppTheme } from '@/theme';
-import { ProcessWithSteps } from '@/types';
-import { User } from '@/types';
+import { ProcessWithSteps, User } from '@/types';
 import {
   analyzeProcessSteps,
   applyAssigneesToStep,
   validateDistribution,
   StepDistributionNode,
-  formatStepExecutionMode,
 } from '@/domain/process-distribution';
-import { computeStepDisplayLabels, formatStepDependencyHint } from '@/domain/step-labels';
+import { computeStepDisplayLabels } from '@/domain/step-labels';
 import {
-  formatAssigneeNames,
   getStepAssigneeIds,
   filterTeamBySearch,
   getTeamMemberColorIndex,
   getProcessCollaborators,
   hasStepTimeEstimate,
   sortAssignableMembers,
-  formatAssignableMemberName,
 } from '@/domain/step-assignees';
 import { applyDistribution } from '@/services/processes.service';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
 import { useCurrentUser } from '@/stores';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
+import {
+  formatAssigneeNamesI18n,
+  formatMemberYou,
+  formatStepDependencyHintI18n,
+  formatStepExecutionModeI18n,
+  formatStepLabel,
+  translateKnownError,
+  useI18n,
+} from '@/i18n';
 
 interface ProcessDistributionModalProps {
   process: ProcessWithSteps;
@@ -49,6 +54,7 @@ export function ProcessDistributionModal({
 }: ProcessDistributionModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.processDistributionModalStyles;
+  const { t } = useI18n();
   const currentUser = useCurrentUser();
   const effort = useEffortUnit();
   const [draft, setDraft] = useState<Record<string, string[]>>({});
@@ -95,8 +101,8 @@ export function ProcessDistributionModal({
       onDismiss();
     } catch (error) {
       Alert.alert(
-        'Não foi possível salvar a distribuição',
-        error instanceof Error ? error.message : String(error),
+        t('errors.saveDistribution'),
+        error instanceof Error ? translateKnownError(t, error.message) : String(error),
       );
     } finally {
       setSaving(false);
@@ -136,7 +142,7 @@ export function ProcessDistributionModal({
               {overloadIssues.slice(0, 3).map((issue) => (
                 <View key={`${issue.type}-${issue.stepId}`} style={styles.alertRow}>
                   <MaterialCommunityIcons name="alert-circle-outline" size={14} color={colors.red} />
-                  <Text style={styles.alertText}>{issue.message}</Text>
+                  <Text style={styles.alertText}>{translateKnownError(t, issue.message)}</Text>
                 </View>
               ))}
             </Card>
@@ -149,19 +155,13 @@ export function ProcessDistributionModal({
           nestedScrollEnabled
           showsVerticalScrollIndicator
         >
-          <Text style={styles.sectionLabel}>Distribuir etapas</Text>
-          <Text style={styles.hint}>
-            Você pode atribuir etapas a colaboradores e a gestores, inclusive a si mesmo. Se a
-            carga de um colaborador passar de 95%, essa pessoa precisa aceitar ou recusar, com
-            uma mensagem.
-          </Text>
+          <Text style={styles.sectionLabel}>{t('distribution.section')}</Text>
+          <Text style={styles.hint}>{t('distribution.hint')}</Text>
 
           <View style={styles.teamQuickAccess}>
-            <Text style={styles.teamQuickLabel}>Ver carga por pessoa neste processo</Text>
+            <Text style={styles.teamQuickLabel}>{t('distribution.byPerson')}</Text>
             {processCollaborators.length === 0 ? (
-              <Text style={styles.teamQuickEmpty}>
-                Nenhuma pessoa atribuída a este processo ainda.
-              </Text>
+              <Text style={styles.teamQuickEmpty}>{t('distribution.noneAssigned')}</Text>
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.teamChips}>
                 {processCollaborators.map((member) => {
@@ -198,9 +198,7 @@ export function ProcessDistributionModal({
                   color={group.mode === 'parallel' ? colors.indigo : colors.darkGray}
                 />
                 <Text style={styles.groupTitle}>
-                  {group.mode === 'parallel'
-                    ? 'Podem ser feitas em paralelo'
-                    : 'Sequência de dependências'}
+                  {group.mode === 'parallel' ? t('distribution.parallel') : t('distribution.sequential')}
                 </Text>
               </View>
 
@@ -212,8 +210,13 @@ export function ProcessDistributionModal({
                   <StepAssigneeRow
                     key={node.step.id}
                     node={node}
-                    displayLabel={stepLabels.get(node.step.id)?.displayLabel}
-                    dependencyHint={formatStepDependencyHint(
+                    displayLabel={
+                      stepLabels.get(node.step.id)?.shortLabel
+                        ? formatStepLabel(t, stepLabels.get(node.step.id)?.shortLabel)
+                        : undefined
+                    }
+                    dependencyHint={formatStepDependencyHintI18n(
+                      t,
                       stepLabels.get(node.step.id) ?? {
                         displayLabel: '',
                         shortLabel: '',
@@ -238,7 +241,7 @@ export function ProcessDistributionModal({
 
         <View style={styles.actions}>
           <Button mode="outlined" onPress={handleCancel} style={styles.actionButton} disabled={saving}>
-            Cancelar
+            {t('common.cancel')}
           </Button>
           <Button
             mode="contained"
@@ -247,7 +250,7 @@ export function ProcessDistributionModal({
             loading={saving}
             disabled={saving}
           >
-            Salvar
+            {t('common.save')}
           </Button>
         </View>
       </Modal>
@@ -285,6 +288,7 @@ function StepAssigneeRow({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.processDistributionModalStyles;
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -354,30 +358,30 @@ function StepAssigneeRow({
             />
           </View>
           <Text style={styles.stepMeta}>
-            {hasStepTimeEstimate(node.step) ? effort.format(node.step.estimatedHours) : 'Sem estimativa'} ·{' '}
-            {isCompleted ? 'concluída' : formatStepExecutionMode(node.mode)}
+            {hasStepTimeEstimate(node.step) ? effort.format(node.step.estimatedHours) : t('distribution.noEstimate')} ·{' '}
+            {isCompleted ? t('distribution.completedLower') : formatStepExecutionModeI18n(t, node.mode)}
             {dependencyHint ? ` · ${dependencyHint}` : ''}
-            {node.step.description ? ' · toque para ver como realizar' : ''}
+            {node.step.description ? t('distribution.tapHow') : ''}
           </Text>
         </View>
 
         {isCompleted && (
           <View style={styles.completedBadge}>
-            <Text style={styles.completedBadgeText}>Concluída</Text>
+            <Text style={styles.completedBadgeText}>{t('distribution.completed')}</Text>
           </View>
         )}
         {isUnassigned && (
           <View style={styles.unassignedBadge}>
-            <Text style={styles.unassignedBadgeText}>Sem responsável</Text>
+            <Text style={styles.unassignedBadgeText}>{t('distribution.noneAssignee')}</Text>
           </View>
         )}
       </Pressable>
 
       {showDescription && (
         <View style={styles.stepDescriptionBox}>
-          <Text style={styles.stepDescriptionLabel}>Como realizar</Text>
+          <Text style={styles.stepDescriptionLabel}>{t('distribution.howTo')}</Text>
           <Text style={styles.stepDescriptionText}>
-            {node.step.description ?? 'Nenhuma descrição cadastrada para esta etapa.'}
+            {node.step.description ?? t('distribution.noDescription')}
           </Text>
         </View>
       )}
@@ -386,7 +390,7 @@ function StepAssigneeRow({
         <View style={styles.completedAssigneeBox}>
           <MaterialCommunityIcons name="account-check-outline" size={14} color={colors.green} />
           <Text style={styles.completedAssignee}>
-            {formatAssigneeNames(selectedIds, teamById)}
+            {formatAssigneeNamesI18n(t, selectedIds, teamById)}
           </Text>
         </View>
       ) : (
@@ -400,8 +404,8 @@ function StepAssigneeRow({
               numberOfLines={2}
             >
               {selectedIds.length > 0
-                ? formatAssigneeNames(selectedIds, teamById)
-                : 'Atribuir colaboradores'}
+                ? formatAssigneeNamesI18n(t, selectedIds, teamById)
+                : t('distribution.assign')}
             </Text>
             <MaterialCommunityIcons
               name="chevron-down"
@@ -412,8 +416,11 @@ function StepAssigneeRow({
 
           {selectedIds.length > 1 && hasStepTimeEstimate(node.step) && (
             <Text style={styles.sharedHint}>
-              {effort.format(node.step.estimatedHours)} divididos entre {selectedIds.length} pessoas (
-              {effort.format(node.step.estimatedHours / selectedIds.length)} cada)
+              {t('distribution.shared', {
+                total: effort.format(node.step.estimatedHours),
+                count: selectedIds.length,
+                each: effort.format(node.step.estimatedHours / selectedIds.length),
+              })}
             </Text>
           )}
 
@@ -426,7 +433,7 @@ function StepAssigneeRow({
             mode="outlined"
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Buscar por nome ou cargo..."
+            placeholder={t('distribution.search')}
             dense
             left={<TextInput.Icon icon="magnify" />}
             right={
@@ -440,7 +447,7 @@ function StepAssigneeRow({
 
           {filteredTeam.length === 0 ? (
             <Text style={styles.teamSearchEmpty}>
-              Nenhuma pessoa encontrada para &quot;{searchQuery.trim()}&quot;
+              {t('distribution.noneFound', { query: searchQuery.trim() })}
             </Text>
           ) : (
             <ScrollView style={styles.teamOptionsList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
@@ -459,13 +466,13 @@ function StepAssigneeRow({
                       <Avatar name={member.name} colorIndex={colorIndex} size="sm" />
                       <View style={styles.teamOptionInfo}>
                         <Text style={styles.teamOptionName}>
-                          {formatAssignableMemberName(member, currentUserId)}
+                          {formatMemberYou(t, member, currentUserId)}
                         </Text>
                         {member.jobTitle ? (
                           <Text style={styles.teamOptionRole}>{member.jobTitle}</Text>
                         ) : null}
                         <Text style={styles.teamOptionLoad}>
-                          {effort.format(member.currentLoadHours)} efetivos
+                          {effort.format(member.currentLoadHours)} {t('effort.effective')}
                         </Text>
                       </View>
                       <MaterialCommunityIcons name="eye-outline" size={16} color={colors.muted} />

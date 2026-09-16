@@ -9,7 +9,7 @@ import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterChipRow } from '@/components/ui/FilterChipRow';
 import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
-import { useCategoryFilterChipOptions } from '@/components/process/process-filter-options';
+import { useCategoryFilterChipOptions, useScheduleFilterChipOptions } from '@/components/process/process-filter-options';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
@@ -24,22 +24,22 @@ import {
   respondDeletionConsent,
 } from '@/services/processes.service';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
-import { isCompletedProcess, isReactiveTemplate, processMatchesFilters, processScheduleLabel, resolveProcessDeadline } from '@/domain/process-instance';
+import { isCompletedProcess, isReactiveTemplate, processMatchesFilters, resolveProcessDeadline } from '@/domain/process-instance';
 import { formatCompletedOn, formatDeadline } from '@/domain/date-format';
 import { useCurrentUser, useProcessesStore, useAuthStore, useProcessDistributionStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useDeletionCountdown } from '@/hooks/useDeletionCountdown';
+import { useI18n, translateSchedule, type Translate, countLabel, isNoDeadline, formatDeadlineLabel, describeGrantedAccess, translateAssigneeSummary, translateKnownError } from '@/i18n';
 import {
-  PROCESS_SCHEDULE_FILTERS,
   ProcessCategoryFilter,
   ProcessScheduleFilter,
   ProcessWithSteps,
   ProcessDeletionConsent,
   canCreateProcesses,
   canManageOwnProcesses,
-  describeGrantedProcessAccess,
   resolveUserPermissions,
 } from '@/types';
+import { remainingRestoreDays } from '@/domain/process-deletion';
 
 type ProcessListItemData = ProcessWithSteps & {
   assignee: string;
@@ -52,6 +52,7 @@ type ProcessListItemData = ProcessWithSteps & {
 function enrichProcess(
   process: ProcessWithSteps,
   teamById: Record<string, string>,
+  t: Translate,
 ): ProcessListItemData {
   const effectiveDeadline = resolveProcessDeadline(process);
   return {
@@ -60,7 +61,7 @@ function enrichProcess(
     deadline: formatDeadline(effectiveDeadline),
     urgency: process.urgency,
     progress: process.progressPercentage,
-    scheduleLabel: processScheduleLabel(process),
+    scheduleLabel: translateSchedule(t, process),
   };
 }
 
@@ -69,6 +70,8 @@ export default function EmployeeProcessesScreen() {
   const listStyles = __appStyles.managerProcessesStyles;
   const styles = __appStyles.employeeProcessesStyles;
   const categoryFilterOptions = useCategoryFilterChipOptions();
+  const scheduleFilterOptions = useScheduleFilterChipOptions();
+  const { t } = useI18n();
   const user = useCurrentUser();
   const router = useRouter();
   const version = useProcessesStore((state) => state.version);
@@ -114,12 +117,12 @@ export default function EmployeeProcessesScreen() {
   );
 
   const involved = useMemo(
-    () => related.map((process) => enrichProcess(process, teamById)),
-    [related, teamById],
+    () => related.map((process) => enrichProcess(process, teamById, t)),
+    [related, teamById, t],
   );
   const dormantAll = useMemo(
-    () => templates.map((process) => enrichProcess(process, teamById)),
-    [templates, teamById],
+    () => templates.map((process) => enrichProcess(process, teamById, t)),
+    [templates, teamById, t],
   );
 
   const [catFilter, setCatFilter] = useState<ProcessCategoryFilter>('all');
@@ -197,7 +200,7 @@ export default function EmployeeProcessesScreen() {
       await respondDeletionConsent(consent.id, user.id, decision, consent.processId);
     } catch (caught) {
       setConsentError(
-        caught instanceof Error ? caught.message : 'Não foi possível registrar a resposta.',
+        caught instanceof Error ? caught.message : t('errors.consent'),
       );
     } finally {
       syncProcesses();
@@ -208,24 +211,31 @@ export default function EmployeeProcessesScreen() {
     <View style={listStyles.container}>
       <ScrollView contentContainerStyle={listStyles.content}>
         <View>
-          <Text style={listStyles.title}>Meus Processos</Text>
+          <Text style={listStyles.title}>{t('processes.mine')}</Text>
           <Text style={listStyles.subtitle}>
-            {activeCount} em andamento · {dormantCount} aguardando ativação · {historyCount} no
-            histórico
-            {cancelledCount > 0 ? ` · ${cancelledCount} cancelado${cancelledCount === 1 ? '' : 's'}` : ''}
+            {t('processes.subtitleCounts', {
+              active: activeCount,
+              dormant: dormantCount,
+              history: historyCount,
+            })}
+            {cancelledCount > 0
+              ? cancelledCount === 1
+                ? t('processes.cancelledSuffixOne')
+                : t('processes.cancelledSuffixMany', { count: cancelledCount })
+              : ''}
           </Text>
         </View>
 
         {canManage && permissions ? (
           <GrantedAccessCard
-            title="Acessos liberados pelo gestor"
-            hint={describeGrantedProcessAccess(permissions)}
+            title={t('processes.grantedTitle')}
+            hint={describeGrantedAccess(t, permissions)}
             actions={[
               ...(allowCreate
                 ? [
                     {
                       key: 'create',
-                      label: 'Criar processo',
+                      label: t('process.create'),
                       icon: 'plus' as const,
                       variant: 'primary' as const,
                       onPress: () => openManagement(true),
@@ -234,7 +244,7 @@ export default function EmployeeProcessesScreen() {
                 : []),
               {
                 key: 'manage',
-                label: 'Abrir gestão',
+                label: t('tasks.openManage'),
                 icon: 'folder-edit-outline' as const,
                 variant: 'secondary' as const,
                 onPress: () => openManagement(false),
@@ -246,7 +256,7 @@ export default function EmployeeProcessesScreen() {
         {consentError ? (
           <View style={listStyles.deletedBanner}>
             <MaterialCommunityIcons name="information-outline" size={14} color={colors.red} />
-            <Text style={listStyles.deletedBannerText}>{consentError}</Text>
+            <Text style={listStyles.deletedBannerText}>{translateKnownError(t, consentError)}</Text>
           </View>
         ) : null}
 
@@ -257,7 +267,7 @@ export default function EmployeeProcessesScreen() {
           colorActive
         />
         <FilterChipRow
-          options={PROCESS_SCHEDULE_FILTERS}
+          options={scheduleFilterOptions}
           value={scheduleFilter}
           onChange={setScheduleFilter}
         />
@@ -267,11 +277,11 @@ export default function EmployeeProcessesScreen() {
           historyProcesses.length === 0 &&
           cancelledProcesses.length === 0 && (
             <EmptyState
-              title="Nenhum processo encontrado"
+              title={t('processes.emptyTitle')}
               text={
                 involved.length === 0 && dormantAll.length === 0
-                  ? 'Você ainda não participa de nenhum processo e não há modelos reativos para ativar.'
-                  : 'Nenhum processo corresponde ao filtro selecionado.'
+                  ? t('processes.emptyNoneEmployee')
+                  : t('processes.emptyFilter')
               }
             />
           )}
@@ -289,10 +299,8 @@ export default function EmployeeProcessesScreen() {
 
         {cancelledProcesses.length > 0 && (
           <View style={listStyles.deletedSection}>
-            <Text style={listStyles.deletedSectionTitle}>Processos cancelados</Text>
-            <Text style={listStyles.deletedSectionHint}>
-              As etapas feitas foram desconsideradas, salvo se você pedir avaliação no prazo.
-            </Text>
+            <Text style={listStyles.deletedSectionTitle}>{t('processes.cancelledSection')}</Text>
+            <Text style={listStyles.deletedSectionHint}>{t('processes.cancelledHint')}</Text>
             {cancelledProcesses.map((process) => (
               <EmployeeProcessListItem
                 key={process.id}
@@ -313,12 +321,8 @@ export default function EmployeeProcessesScreen() {
         {dormantProcesses.length > 0 && (
           <CollapsibleSection
             icon="sleep"
-            title="Aguardando ativação"
-            hint={
-              dormantProcesses.length === 1
-                ? '1 modelo reativo que você pode ativar'
-                : `${dormantProcesses.length} modelos reativos que você pode ativar`
-            }
+            title={t('processes.waitingActivation')}
+            hint={countLabel(t, 'counts.modelActivateOne', 'counts.modelActivateMany', dormantProcesses.length)}
             open={dormantOpen}
             onToggle={() => setDormantOpen((open) => !open)}
           >
@@ -338,12 +342,8 @@ export default function EmployeeProcessesScreen() {
         {historyProcesses.length > 0 && (
           <CollapsibleSection
             icon="history"
-            title="Histórico"
-            hint={
-              historyProcesses.length === 1
-                ? '1 processo concluído em que você atuou'
-                : `${historyProcesses.length} processos concluídos em que você atuou`
-            }
+            title={t('processes.history')}
+            hint={countLabel(t, 'counts.historyActedOne', 'counts.historyActedMany', historyProcesses.length)}
             open={historyOpen}
             onToggle={() => setHistoryOpen((open) => !open)}
           >
@@ -373,10 +373,10 @@ export default function EmployeeProcessesScreen() {
               <Text style={styles.modalTitle}>{detail.process.title}</Text>
               <Text style={styles.modalSubtitle}>
                 {selectedIsCancelled
-                  ? 'Processo cancelado — visualização das etapas'
+                  ? t('processes.modalCancelled')
                   : selectedIsCompleted
-                    ? 'Processo finalizado — visualização das etapas'
-                    : 'Suas etapas destacadas podem ser concluídas abaixo'}
+                    ? t('processes.modalFinished')
+                    : t('processes.modalActive')}
               </Text>
               <ScrollView nestedScrollEnabled style={styles.modalScroll}>
                 <ProcessStepsTimeline
@@ -451,6 +451,7 @@ function EmployeeProcessListItem({
 }) {
   const { colors, categoryColors, styles: __appStyles } = useAppTheme();
   const listStyles = __appStyles.managerProcessesStyles;
+  const { t } = useI18n();
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
   const completedOn = formatCompletedOn(process.updatedAt);
@@ -458,21 +459,20 @@ function EmployeeProcessListItem({
   const requestedEvaluation = consent?.decision === 'request_evaluation';
   const agreedDisregard = consent?.decision === 'agree_disregard';
   const countdown = useDeletionCountdown(consent?.deadline ?? process.restoreUntil);
+  const countdownExpired = remainingRestoreDays(consent?.deadline ?? process.restoreUntil) <= 0;
   const countdownLabel =
-    countdown === 'Prazo encerrado' && pendingConsent
-      ? 'Prazo encerrado — desconsideração automática'
-      : countdown;
+    countdownExpired && pendingConsent ? t('dates.deadlineAutoDisregard') : countdown;
 
   const cancelledMessage =
     process.deletionMode === 'evaluate'
-      ? 'Processo cancelado. O gestor avaliará as etapas já iniciadas.'
+      ? t('processes.cancelledEvaluate')
       : requestedEvaluation
-        ? 'Você pediu avaliação. O gestor avaliará as etapas já iniciadas.'
+        ? t('processes.cancelledRequested')
         : agreedDisregard
-          ? 'Processo cancelado. As etapas realizadas foram desconsideradas.'
+          ? t('processes.cancelledDisregarded')
           : pendingConsent
-            ? 'Processo cancelado. As etapas feitas serão desconsideradas, salvo se você pedir avaliação.'
-            : 'Processo cancelado. As etapas realizadas foram desconsideradas.';
+            ? t('processes.cancelledPending')
+            : t('processes.cancelledDisregarded');
 
   return (
     <Card
@@ -533,16 +533,16 @@ function EmployeeProcessListItem({
             <View style={listStyles.historyBanner}>
               <MaterialCommunityIcons name="check-circle-outline" size={14} color={colors.green} />
               <Text style={listStyles.historyBannerText}>
-                Processo finalizado{completedOn ? ` em ${completedOn}` : ''}
+                {completedOn
+                  ? t('processes.finishedOn', { date: completedOn })
+                  : t('processes.finished')}
               </Text>
             </View>
           )}
           {dormant && (
             <View style={listStyles.dormantBanner}>
               <MaterialCommunityIcons name="sleep" size={14} color={colors.indigo} />
-              <Text style={listStyles.dormantBannerText}>
-                Modelo reativo — você pode ativar quando houver ocorrência
-              </Text>
+              <Text style={listStyles.dormantBannerText}>{t('processes.dormantEmployee')}</Text>
             </View>
           )}
 
@@ -551,20 +551,24 @@ function EmployeeProcessListItem({
           ) : null}
 
           <Text style={listStyles.assignee}>
-            <MaterialCommunityIcons name="account-group-outline" size={11} /> {process.assignee}
+            <MaterialCommunityIcons name="account-group-outline" size={11} /> {translateAssigneeSummary(t, process.assignee)}
           </Text>
 
           <View style={listStyles.meta}>
             <Text style={listStyles.metaText}>
-              {process.steps.length} etapa{process.steps.length === 1 ? '' : 's'}
+              {countLabel(t, 'counts.stepOne', 'counts.stepMany', process.steps.length)}
             </Text>
             <Text style={listStyles.metaText}>{process.scheduleLabel}</Text>
-            {!cancelled && <Text style={listStyles.metaText}>até {process.deadline}</Text>}
+            {!cancelled && (
+              <Text style={listStyles.metaText}>
+                {t('processes.until', { date: formatDeadlineLabel(t, process.deadline) })}
+              </Text>
+            )}
             {!inHistory && !dormant && !cancelled && (
               <Text style={[listStyles.metaText, process.urgency >= 100 && { color: colors.red }]}>
-                {process.deadline === 'Sem prazo'
-                  ? 'Sem urgência'
-                  : `Urgência ${Math.round(process.urgency)}%`}
+                {isNoDeadline(process.deadline)
+                  ? t('processes.noUrgency')
+                  : t('processes.urgency', { pct: Math.round(process.urgency) })}
               </Text>
             )}
           </View>
@@ -573,11 +577,11 @@ function EmployeeProcessListItem({
             <View style={listStyles.consentActions}>
               <Pressable onPress={() => onRequestEvaluation(consent)} style={listStyles.consentPrimary}>
                 <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.onIndigo} />
-                <Text style={listStyles.consentPrimaryText}>Solicitar avaliação</Text>
+                <Text style={listStyles.consentPrimaryText}>{t('processes.requestEvaluation')}</Text>
               </Pressable>
               <Pressable onPress={() => onAgreeDisregard(consent)} style={listStyles.consentDanger}>
                 <MaterialCommunityIcons name="close-circle-outline" size={14} color={colors.onRed} />
-                <Text style={listStyles.consentDangerText}>Concordar em desconsiderar</Text>
+                <Text style={listStyles.consentDangerText}>{t('processes.agreeDisregard')}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -586,12 +590,12 @@ function EmployeeProcessListItem({
             {dormant ? (
               <Pressable onPress={onActivate} style={listStyles.activateButton}>
                 <MaterialCommunityIcons name="flash" size={14} color={colors.onIndigo} />
-                <Text style={listStyles.activateButtonText}>Ativar processo</Text>
+                <Text style={listStyles.activateButtonText}>{t('processes.activate')}</Text>
               </Pressable>
             ) : (
               <Pressable onPress={onViewSteps} style={listStyles.primaryAction}>
                 <MaterialCommunityIcons name="file-tree-outline" size={14} color={colors.onIndigo} />
-                <Text style={listStyles.primaryActionText}>Ver etapas</Text>
+                <Text style={listStyles.primaryActionText}>{t('processes.viewSteps')}</Text>
               </Pressable>
             )}
           </View>

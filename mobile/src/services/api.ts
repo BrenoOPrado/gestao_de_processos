@@ -1,5 +1,6 @@
 import { API_BASE_URL, API_TIMEOUT_MS } from '@/config/api';
 import { getAuthToken } from '@/services/session-token';
+import { translate } from '@/i18n/catalog';
 import type {
   ActivityFeedback,
   AppNotification,
@@ -84,7 +85,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     if (!response.ok) {
       const message =
         (data && typeof data === 'object' && 'error' in data && String(data.error)) ||
-        `Falha na requisição (${response.status}).`;
+        translate('errors.requestFailed', { status: response.status });
       throw new ApiError(response.status, message);
     }
 
@@ -92,9 +93,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new ApiError(408, 'Tempo de conexão esgotado. Verifique se a API está no ar.');
+      throw new ApiError(408, translate('errors.timeout'));
     }
-    throw new ApiError(0, 'Não foi possível conectar à API. Verifique a URL e a rede.');
+    throw new ApiError(0, translate('errors.network'));
   } finally {
     clearTimeout(timeout);
   }
@@ -177,6 +178,11 @@ export const api = {
       request<{ user: User; organization: Organization }>('/auth/me', {
         method: 'PATCH',
         body: { fontSizePreference },
+      }),
+    updateLanguage: (languagePreference: User['languagePreference']) =>
+      request<{ user: User; organization: Organization }>('/auth/me', {
+        method: 'PATCH',
+        body: { languagePreference },
       }),
     getUser: (id: string) => request<{ user: User }>(`/auth/users/${id}`),
     createOrganization: (input: {

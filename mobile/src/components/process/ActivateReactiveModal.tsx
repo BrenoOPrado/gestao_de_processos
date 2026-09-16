@@ -6,10 +6,10 @@ import { Avatar } from '@/components/ui/Avatar';
 import { DateInputField } from '@/components/ui/DateInputField';
 import { User, REACTIVE_INSTANCE_MIN_DESCRIPTION, ProcessWithSteps } from '@/types';
 import { validateReactiveActivationInput } from '@/domain/process-form';
-import { DATE_FORMAT_LABEL } from '@/domain/date-format';
-import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers, formatAssignableMemberName } from '@/domain/step-assignees';
+import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers } from '@/domain/step-assignees';
 import { activateReactiveProcess } from '@/services/processes.service';
 import { useAppTheme } from '@/theme';
+import { formatMemberYou, translateKnownError, useI18n } from '@/i18n';
 
 interface ActivateReactiveModalProps {
   template: ProcessWithSteps | null;
@@ -30,6 +30,7 @@ export function ActivateReactiveModal({
 }: ActivateReactiveModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.activateReactiveModalStyles;
+  const { t } = useI18n();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -65,9 +66,13 @@ export function ActivateReactiveModal({
 
   const relativeDeadlineHint = useMemo(() => {
     if (!template?.deadlineRelativeValue) return null;
-    const unit = template.deadlineRelativeUnit === 'months' ? 'meses' : 'dias';
-    return `Se não informar prazo, será aplicado o do modelo: ${template.deadlineRelativeValue} ${unit} após a ativação.`;
-  }, [template]);
+    const unit =
+      template.deadlineRelativeUnit === 'months' ? t('domain.unit.monthsLower') : t('domain.unit.daysLower');
+    return t('activate.relativeHint', {
+      value: template.deadlineRelativeValue,
+      unit,
+    });
+  }, [template, t]);
 
   const toggleAssignee = (memberId: string) => {
     setAssigneeIds((current) =>
@@ -101,7 +106,7 @@ export function ActivateReactiveModal({
       onActivated?.(instance.id);
       onDismiss();
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Falha ao ativar processo.']);
+      setErrors([error instanceof Error ? error.message : t('errors.activate')]);
     }
   };
 
@@ -110,22 +115,22 @@ export function ActivateReactiveModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.shell}>
-        <Text style={styles.title}>Ativar processo reativo</Text>
-        <Text style={styles.subtitle}>Modelo: {template.title}</Text>
+        <Text style={styles.title}>{t('activate.title')}</Text>
+        <Text style={styles.subtitle}>{t('activate.model', { title: template.title })}</Text>
 
         <ScrollView style={styles.scroll} nestedScrollEnabled keyboardShouldPersistTaps="handled">
           {errors.length > 0 && (
             <View style={styles.errorBox}>
               {errors.map((error) => (
                 <Text key={error} style={styles.errorText}>
-                  • {error}
+                  • {translateKnownError(t, error)}
                 </Text>
               ))}
             </View>
           )}
 
           <TextInput
-            label="Título do processo *"
+            label={t('activate.processTitle')}
             value={title}
             onChangeText={setTitle}
             mode="outlined"
@@ -133,7 +138,7 @@ export function ActivateReactiveModal({
           />
 
           <TextInput
-            label={`Descrição da ocorrência (mín. ${REACTIVE_INSTANCE_MIN_DESCRIPTION} caracteres) *`}
+            label={t('activate.occurrence', { count: REACTIVE_INSTANCE_MIN_DESCRIPTION })}
             value={description}
             onChangeText={setDescription}
             mode="outlined"
@@ -141,11 +146,14 @@ export function ActivateReactiveModal({
             numberOfLines={4}
           />
           <Text style={styles.charCount}>
-            {description.trim().length}/{REACTIVE_INSTANCE_MIN_DESCRIPTION} caracteres
+            {t('activate.chars', {
+              current: description.trim().length,
+              min: REACTIVE_INSTANCE_MIN_DESCRIPTION,
+            })}
           </Text>
 
           <DateInputField
-            label={`Prazo (${DATE_FORMAT_LABEL}) — opcional`}
+            label={t('activate.deadlineOptional', { format: t('dates.formatLabel') })}
             value={deadline}
             onChange={setDeadline}
           />
@@ -156,7 +164,9 @@ export function ActivateReactiveModal({
           <Pressable onPress={() => setShowAssignees((v) => !v)} style={styles.assignToggle}>
             <MaterialCommunityIcons name="account-multiple-outline" size={18} color={colors.indigo} />
             <Text style={styles.assignToggleText}>
-              Atribuir responsáveis {assigneeIds.length > 0 ? `(${assigneeIds.length})` : ''}
+              {assigneeIds.length > 0
+                ? t('activate.assignCount', { count: assigneeIds.length })
+                : t('activate.assign')}
             </Text>
             <MaterialCommunityIcons
               name={showAssignees ? 'chevron-up' : 'chevron-down'}
@@ -171,7 +181,7 @@ export function ActivateReactiveModal({
                 mode="outlined"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Buscar na equipe..."
+                placeholder={t('form.searchTeam')}
                 dense
                 style={styles.search}
               />
@@ -189,7 +199,7 @@ export function ActivateReactiveModal({
                       size="sm"
                     />
                     <Text style={styles.chipName}>
-                      {formatAssignableMemberName(member, userId)}
+                      {formatMemberYou(t, member, userId)}
                     </Text>
                     <MaterialCommunityIcons
                       name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}
@@ -205,10 +215,10 @@ export function ActivateReactiveModal({
 
         <View style={styles.actions}>
           <Button mode="outlined" onPress={onDismiss} style={styles.actionBtn}>
-            Cancelar
+            {t('common.cancel')}
           </Button>
           <Button mode="contained" onPress={handleActivate} style={styles.actionBtn}>
-            Ativar
+            {t('activate.action')}
           </Button>
         </View>
       </Modal>

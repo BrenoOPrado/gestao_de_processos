@@ -1,4 +1,4 @@
-import { User, UserPermissions, Organization, normalizeThemePreference, normalizeFontSizePreference } from '@ascendra/shared';
+import { User, UserPermissions, Organization, normalizeThemePreference, normalizeFontSizePreference, normalizeLanguagePreference } from '@ascendra/shared';
 import * as db from '../db';
 import { badRequest, notFound, unauthorized } from '../errors';
 import { hashPassword, isHashedPassword, verifyPassword } from '../security/passwords';
@@ -94,7 +94,7 @@ export function updateThemePreference(
 
 export function updateAppearance(
   actor: AuthActor,
-  input: { themePreference?: string; fontSizePreference?: string },
+  input: { themePreference?: string; fontSizePreference?: string; languagePreference?: string },
 ): { user: User; organization: Organization } {
   const stored = db.findUserById(actor.userId);
   if (!stored || stored.organizationId !== actor.organizationId) {
@@ -110,6 +110,10 @@ export function updateAppearance(
       input.fontSizePreference !== undefined
         ? normalizeFontSizePreference(input.fontSizePreference)
         : stored.fontSizePreference,
+    languagePreference:
+      input.languagePreference !== undefined
+        ? normalizeLanguagePreference(input.languagePreference)
+        : stored.languagePreference,
     updatedAt: new Date().toISOString(),
   });
   return getSession(actor);

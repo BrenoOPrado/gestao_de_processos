@@ -2,12 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ProcessWithSteps, StepCauseAttribution, StepImpactCause, CATEGORY_LABELS, FEEDBACK_SCORE_MAX } from '@/types';
+import { ProcessWithSteps, StepCauseAttribution, StepImpactCause, FEEDBACK_SCORE_MAX } from '@/types';
 import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { hasStepTimeEstimate } from '@/domain/step-assignees';
 import { distributeActivityScores, stepsToFeedbackInput } from '@/domain/feedback-engine';
 import { submitActivityFeedback } from '@/services/feedback.service';
 import { useAppTheme } from '@/theme';
+import { formatStepLabel, translateKnownError, useI18n } from '@/i18n';
 
 interface ActivityFeedbackModalProps {
   process: ProcessWithSteps | null;
@@ -28,6 +29,7 @@ export function ActivityFeedbackModal({
 }: ActivityFeedbackModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.activityFeedbackModalStyles;
+  const { t } = useI18n();
   const [overallScore, setOverallScore] = useState(8);
   const [optionalNotes, setOptionalNotes] = useState('');
   const [impacts, setImpacts] = useState<Record<string, StepImpactCause>>({});
@@ -93,7 +95,7 @@ export function ActivityFeedbackModal({
       onSubmitted?.();
       onDismiss();
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Falha ao registrar feedback.']);
+      setErrors([error instanceof Error ? error.message : t('errors.feedback')]);
     }
   };
 
@@ -102,19 +104,19 @@ export function ActivityFeedbackModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.shell}>
-        <Text style={styles.title}>Avaliar atividade</Text>
+        <Text style={styles.title}>{t('activity.title')}</Text>
         <Text style={styles.subtitle}>
-          {process.title} · {CATEGORY_LABELS[process.category]}
+          {process.title} · {t(`domain.category.${process.category}`)}
         </Text>
 
         <ScrollView nestedScrollEnabled style={styles.scroll}>
           {errors.map((error) => (
             <Text key={error} style={styles.error}>
-              • {error}
+              • {translateKnownError(t, error)}
             </Text>
           ))}
 
-          <Text style={styles.section}>{`Nota geral (0–${FEEDBACK_SCORE_MAX}) *`}</Text>
+          <Text style={styles.section}>{t('activity.overall', { max: FEEDBACK_SCORE_MAX })}</Text>
           <View style={styles.scoreGrid}>
             {scoreOptions.map((score) => {
               const selected = overallScore === score;
@@ -135,14 +137,12 @@ export function ActivityFeedbackModal({
             })}
           </View>
 
-          <Text style={styles.section}>Atribuição de causa por etapa</Text>
-          <Text style={styles.hint}>
-            Marque etapas que impactaram positiva ou negativamente. Neutras recebem a nota geral.
-            O valor realizado vs estimado também ajusta a nota derivada.
-          </Text>
+          <Text style={styles.section}>{t('activity.cause')}</Text>
+          <Text style={styles.hint}>{t('activity.causeHint')}</Text>
 
           {process.steps.map((step) => {
-            const label = labels.get(step.id)?.displayLabel ?? step.title;
+            const short = labels.get(step.id)?.shortLabel;
+            const label = short ? formatStepLabel(t, short) : step.title;
             const impact = impacts[step.id] ?? 'neutral';
             const derived = preview.find((item) => item.stepId === step.id);
             const inherited = inheritedProblemStepIds.includes(step.id);
@@ -153,12 +153,10 @@ export function ActivityFeedbackModal({
                 <Text style={styles.stepLabel}>{label}</Text>
                 <Text style={styles.stepTitle}>{step.title}</Text>
                 {inherited ? (
-                  <Text style={styles.inheritedTag}>Impedimento confirmado nesta etapa</Text>
+                  <Text style={styles.inheritedTag}>{t('activity.inherited')}</Text>
                 ) : null}
                 {!countsTowardEvaluation ? (
-                  <Text style={styles.inheritedTag}>
-                    Sem estimativa — não entra na urgência nem na avaliação de eficiência
-                  </Text>
+                  <Text style={styles.inheritedTag}>{t('activity.noEstimateEval')}</Text>
                 ) : (
                   <>
                     <View style={styles.impactRow}>
@@ -167,19 +165,19 @@ export function ActivityFeedbackModal({
                         style={[styles.impactBtn, impact === 'positive' && styles.positive]}
                       >
                         <MaterialCommunityIcons name="thumb-up-outline" size={14} color={colors.indigo} />
-                        <Text style={styles.impactText}>Positivo</Text>
+                        <Text style={styles.impactText}>{t('activity.positive')}</Text>
                       </Pressable>
                       <Pressable
                         onPress={() => toggleImpact(step.id, 'negative')}
                         style={[styles.impactBtn, impact === 'negative' && styles.negative]}
                       >
                         <MaterialCommunityIcons name="thumb-down-outline" size={14} color={colors.red} />
-                        <Text style={styles.impactText}>Negativo</Text>
+                        <Text style={styles.impactText}>{t('activity.negative')}</Text>
                       </Pressable>
                     </View>
                     {impact === 'negative' && (
                       <TextInput
-                        label="Justificativa (obrigatória) *"
+                        label={t('activity.justification')}
                         value={comments[step.id] ?? ''}
                         onChangeText={(value) =>
                           setComments((current) => ({ ...current, [step.id]: value }))
@@ -191,8 +189,11 @@ export function ActivityFeedbackModal({
                     )}
                     {derived ? (
                       <Text style={styles.derived}>
-                        Nota derivada: {derived.score} · ajuste {derived.timeFactor >= 0 ? '+' : ''}
-                        {derived.timeFactor}
+                        {t('activity.derived', {
+                          score: derived.score,
+                          sign: derived.timeFactor >= 0 ? '+' : '',
+                          factor: derived.timeFactor,
+                        })}
                       </Text>
                     ) : null}
                   </>
@@ -202,7 +203,7 @@ export function ActivityFeedbackModal({
           })}
 
           <TextInput
-            label="Observações gerais (opcional)"
+            label={t('activity.notes')}
             value={optionalNotes}
             onChangeText={setOptionalNotes}
             mode="outlined"
@@ -213,10 +214,10 @@ export function ActivityFeedbackModal({
 
         <View style={styles.actions}>
           <Button mode="outlined" onPress={onDismiss} style={styles.btn}>
-            Cancelar
+            {t('common.cancel')}
           </Button>
           <Button mode="contained" onPress={handleSubmit} style={styles.btn}>
-            Registrar feedback
+            {t('activity.submit')}
           </Button>
         </View>
       </Modal>

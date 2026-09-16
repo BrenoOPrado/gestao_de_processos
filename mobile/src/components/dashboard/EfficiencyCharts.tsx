@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Platform } from 'react-native';
 import { BarChart, LineChart } from 'react-native-chart-kit';
 import { Card } from '@/components/ui/Card';
 import { hexToRgba, washColor } from '@/config/theme';
-import { monthShort } from '@/domain/date-format';
+import { monthShortLabel, useI18n } from '@/i18n';
 import { listMonthlyEfficiency } from '@/services/processes.service';
 import { useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
@@ -11,9 +11,9 @@ import { useAppTheme } from '@/theme';
 
 type CategoryKey = 'general' | 'active' | 'reactive' | 'preventive';
 
-function monthChipLabel(month: string): string {
+function monthChipLabel(t: (key: string) => string, month: string): string {
   const [year] = month.split('-');
-  return `${monthShort(month)}/${year.slice(2)}`;
+  return `${monthShortLabel(t, month)}/${year.slice(2)}`;
 }
 
 function personLabel(name: string): string {
@@ -38,28 +38,36 @@ function chartCanvasWidth(slotCount: number, slotWidth: number): number {
   return Y_AXIS_GUTTER + Math.max(slotCount, 1) * slotWidth;
 }
 
-export function EfficiencyCharts() {
+function EfficiencyChartsComponent() {
   const { colors, categoryColors, styles: __appStyles, isDark, fontScale } = useAppTheme();
   const styles = __appStyles.managerDashboardStyles;
-  const CATEGORY_OPTIONS: { key: CategoryKey; label: string; color: string }[] = [
-    { key: 'general', label: 'Geral', color: colors.indigo },
-    { key: 'active', label: 'Ativa', color: categoryColors.active },
-    { key: 'reactive', label: 'Reativa', color: categoryColors.reactive },
-    { key: 'preventive', label: 'Preventiva', color: categoryColors.preventive },
-  ];
-  const buildChartConfig = (accent: string) => ({
-    backgroundGradientFrom: colors.surface,
-    backgroundGradientTo: colors.surface,
-    decimalPlaces: 0,
-    color: (opacity = 1) => hexToRgba(accent, opacity),
-    labelColor: (opacity = 1) => hexToRgba(colors.darkGray, opacity),
-    propsForBackgroundLines: { stroke: hexToRgba(colors.border, isDark ? 0.85 : 0.55) },
-    propsForLabels: { fontSize: Math.round(10 * fontScale) },
-    barPercentage: 0.6,
-    fillShadowGradient: accent,
-    fillShadowGradientOpacity: isDark ? 0.28 : 0.55,
-    paddingRight: Y_AXIS_GUTTER,
-  });
+  const { t } = useI18n();
+  const CATEGORY_OPTIONS = useMemo(
+    () =>
+      [
+        { key: 'general' as const, label: t('domain.category.general'), color: colors.indigo },
+        { key: 'active' as const, label: t('domain.category.active'), color: categoryColors.active },
+        { key: 'reactive' as const, label: t('domain.category.reactive'), color: categoryColors.reactive },
+        { key: 'preventive' as const, label: t('domain.category.preventive'), color: categoryColors.preventive },
+      ],
+    [t, colors.indigo, categoryColors.active, categoryColors.reactive, categoryColors.preventive],
+  );
+  const buildChartConfig = useMemo(
+    () => (accent: string) => ({
+      backgroundGradientFrom: colors.surface,
+      backgroundGradientTo: colors.surface,
+      decimalPlaces: 0,
+      color: (opacity = 1) => hexToRgba(accent, opacity),
+      labelColor: (opacity = 1) => hexToRgba(colors.darkGray, opacity),
+      propsForBackgroundLines: { stroke: hexToRgba(colors.border, isDark ? 0.85 : 0.55) },
+      propsForLabels: { fontSize: Math.round(10 * fontScale) },
+      barPercentage: 0.6,
+      fillShadowGradient: accent,
+      fillShadowGradientOpacity: isDark ? 0.28 : 0.55,
+      paddingRight: Y_AXIS_GUTTER,
+    }),
+    [colors.surface, colors.darkGray, colors.border, isDark, fontScale],
+  );
   const version = useProcessesStore((state) => state.version);
   const { data: monthly = [] } = useAsyncData(() => listMonthlyEfficiency(), [version]);
 
@@ -102,8 +110,8 @@ export function EfficiencyCharts() {
   return (
     <View style={styles.chartsBlock}>
       <Card style={styles.chartCard}>
-        <Text style={styles.chartTitle}>Eficiência da equipe</Text>
-        <Text style={styles.chartHint}>Nota geral por colaborador no mês selecionado</Text>
+        <Text style={styles.chartTitle}>{t('charts.teamTitle')}</Text>
+        <Text style={styles.chartHint}>{t('charts.teamHint')}</Text>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
           {months.map((month) => {
@@ -121,7 +129,7 @@ export function EfficiencyCharts() {
                 accessibilityState={{ selected }}
               >
                 <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                  {monthChipLabel(month)}
+                  {monthChipLabel(t, month)}
                 </Text>
               </Pressable>
             );
@@ -210,13 +218,13 @@ export function EfficiencyCharts() {
             )}
           </ScrollView>
         ) : (
-          <Text style={styles.chartEmpty}>Sem dados para este mês.</Text>
+          <Text style={styles.chartEmpty}>{t('charts.emptyMonth')}</Text>
         )}
       </Card>
 
       <Card style={styles.chartCard}>
-        <Text style={styles.chartTitle}>Evolução do colaborador</Text>
-        <Text style={styles.chartHint}>Eficiência mês a mês para acompanhar o progresso</Text>
+        <Text style={styles.chartTitle}>{t('charts.userTitle')}</Text>
+        <Text style={styles.chartHint}>{t('charts.userHint')}</Text>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
           {collaborators.map((collaborator) => {
@@ -293,7 +301,7 @@ export function EfficiencyCharts() {
                           ]}
                         />
                       </View>
-                      <Text style={styles.barLabelText}>{monthShort(entry.month)}</Text>
+                      <Text style={styles.barLabelText}>{monthShortLabel(t, entry.month)}</Text>
                     </View>
                   );
                 })}
@@ -301,7 +309,7 @@ export function EfficiencyCharts() {
             ) : (
               <LineChart
                 data={{
-                  labels: userEntries.map((entry) => monthShort(entry.month)),
+                  labels: userEntries.map((entry) => monthShortLabel(t, entry.month)),
                   datasets: [
                     {
                       data: userEntries.map((entry) => Number(entry[category])),
@@ -323,9 +331,11 @@ export function EfficiencyCharts() {
             )}
           </ScrollView>
         ) : (
-          <Text style={styles.chartEmpty}>Sem dados para este colaborador.</Text>
+          <Text style={styles.chartEmpty}>{t('charts.emptyUser')}</Text>
         )}
       </Card>
     </View>
   );
 }
+
+export const EfficiencyCharts = memo(EfficiencyChartsComponent);

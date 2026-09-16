@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppNotification } from '@/types';
 import { useNotificationStore } from '@/stores';
 import { useAppTheme } from '@/theme';
+import { useI18n, translateNotification } from '@/i18n';
 import { washColor } from '@/config/theme';
 
 interface NotificationsPanelProps {
@@ -11,21 +12,41 @@ interface NotificationsPanelProps {
   onClose: () => void;
 }
 
-export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps) {
+const NOTIFICATION_ICON_NAMES: Record<AppNotification['type'], keyof typeof MaterialCommunityIcons.glyphMap> = {
+  conflict: 'alert-outline',
+  overload: 'lock-outline',
+  success: 'check-circle-outline',
+  info: 'bell-outline',
+  validation: 'clipboard-check-outline',
+  step_issue: 'alert-circle-outline',
+  deletion: 'delete-clock-outline',
+  feedback: 'star-outline',
+  management_review: 'account-star-outline',
+};
+
+function NotificationsPanelComponent({ visible, onClose }: NotificationsPanelProps) {
   const { colors, styles: allStyles, isDark } = useAppTheme();
   const styles = allStyles.notificationsPanelStyles;
-  const ICONS: Record<AppNotification['type'], { name: keyof typeof MaterialCommunityIcons.glyphMap; color: string }> = {
-    conflict: { name: 'alert-outline', color: colors.gold },
-    overload: { name: 'lock-outline', color: colors.red },
-    success: { name: 'check-circle-outline', color: colors.green },
-    info: { name: 'bell-outline', color: colors.indigo },
-    validation: { name: 'clipboard-check-outline', color: colors.indigo },
-    step_issue: { name: 'alert-circle-outline', color: colors.gold },
-    deletion: { name: 'delete-clock-outline', color: colors.red },
-    feedback: { name: 'star-outline', color: colors.gold },
-    management_review: { name: 'account-star-outline', color: colors.gold },
-  };
-  const { notifications, unreadCount, markAllRead, dismiss, dismissAll } = useNotificationStore();
+  const icons = useMemo(
+    () => ({
+      conflict: { name: NOTIFICATION_ICON_NAMES.conflict, color: colors.gold },
+      overload: { name: NOTIFICATION_ICON_NAMES.overload, color: colors.red },
+      success: { name: NOTIFICATION_ICON_NAMES.success, color: colors.green },
+      info: { name: NOTIFICATION_ICON_NAMES.info, color: colors.indigo },
+      validation: { name: NOTIFICATION_ICON_NAMES.validation, color: colors.indigo },
+      step_issue: { name: NOTIFICATION_ICON_NAMES.step_issue, color: colors.gold },
+      deletion: { name: NOTIFICATION_ICON_NAMES.deletion, color: colors.red },
+      feedback: { name: NOTIFICATION_ICON_NAMES.feedback, color: colors.gold },
+      management_review: { name: NOTIFICATION_ICON_NAMES.management_review, color: colors.gold },
+    }),
+    [colors.gold, colors.red, colors.green, colors.indigo],
+  );
+  const notifications = useNotificationStore((state) => state.notifications);
+  const unreadCount = useNotificationStore((state) => state.unreadCount);
+  const markAllRead = useNotificationStore((state) => state.markAllRead);
+  const dismiss = useNotificationStore((state) => state.dismiss);
+  const dismissAll = useNotificationStore((state) => state.dismissAll);
+  const { t } = useI18n();
 
   if (!visible) return null;
 
@@ -33,7 +54,7 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
     <View style={styles.overlay}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text style={styles.title}>Notificações</Text>
+          <Text style={styles.title}>{t('account.notifications')}</Text>
           {unreadCount > 0 && (
             <View style={styles.countBadge}>
               <Text style={styles.countText}>{unreadCount}</Text>
@@ -43,12 +64,12 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
         <View style={styles.headerActions}>
           {unreadCount > 0 && (
             <Pressable onPress={() => void markAllRead()}>
-              <Text style={styles.markRead}>Marcar lidas</Text>
+              <Text style={styles.markRead}>{t('notifications.markRead')}</Text>
             </Pressable>
           )}
           {notifications.length > 0 && (
             <Pressable onPress={() => void dismissAll()}>
-              <Text style={styles.clearAll}>Limpar todas</Text>
+              <Text style={styles.clearAll}>{t('notifications.clearAll')}</Text>
             </Pressable>
           )}
           <Pressable onPress={onClose}>
@@ -59,14 +80,15 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
 
       <ScrollView contentContainerStyle={styles.list}>
         {notifications.length === 0 && (
-          <Text style={styles.emptyText}>Nenhuma notificação no momento.</Text>
+          <Text style={styles.emptyText}>{t('notifications.empty')}</Text>
         )}
-        {notifications.map((notification) => {
-          const icon = ICONS[notification.type] ?? ICONS.info;
+        {notifications.map((notification, index) => {
+          const icon = icons[notification.type] ?? icons.info;
           const iconColor = notification.read ? colors.muted : icon.color;
+          const copy = translateNotification(t, notification);
           return (
             <View
-              key={notification.id}
+              key={`${notification.id}-${index}`}
               style={[
                 styles.item,
                 notification.read ? styles.itemRead : { borderColor: washColor(icon.color, '66', isDark) },
@@ -82,10 +104,10 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
               </View>
               <View style={styles.content}>
                 <Text style={[styles.itemTitle, notification.read && styles.itemTitleRead]}>
-                  {notification.title}
+                  {copy.title}
                 </Text>
                 <Text style={[styles.itemBody, notification.read && styles.itemBodyRead]}>
-                  {notification.body}
+                  {copy.body}
                 </Text>
               </View>
               <Pressable
@@ -102,3 +124,5 @@ export function NotificationsPanel({ visible, onClose }: NotificationsPanelProps
     </View>
   );
 }
+
+export const NotificationsPanel = memo(NotificationsPanelComponent);

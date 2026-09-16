@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { sameJson } from '@/utils/same-json';
 
 /**
  * Hook genérico para consumir dados assíncronos da API.
@@ -15,14 +16,15 @@ export function useAsyncData<T>(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const hasLoadedRef = useRef(false);
 
   const run = useCallback(() => {
     let active = true;
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     fetcher()
       .then((result) => {
         if (!active) return;
-        setData(result);
+        setData((prev) => (sameJson(prev, result) ? prev : result));
         setError(null);
       })
       .catch((err: unknown) => {
@@ -30,7 +32,9 @@ export function useAsyncData<T>(
         setError(err instanceof Error ? err.message : 'Falha ao carregar dados.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!active) return;
+        hasLoadedRef.current = true;
+        setLoading(false);
       });
     return () => {
       active = false;

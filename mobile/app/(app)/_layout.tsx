@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { Stack, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -8,8 +8,11 @@ import { NotificationsPanel } from '@/components/layout/NotificationsPanel';
 import { useAuthStore, useNotificationStore, useProcessesStore } from '@/stores';
 import { useAppTheme } from '@/theme';
 
+/** Só o inbox faz polling; o restante atualiza em foco/ação. */
+const NOTIFICATION_POLL_MS = 4000;
+
 export default function AppLayout() {
-  const session = useAuthStore((state) => state.session);
+  const userId = useAuthStore((state) => state.session?.profile.id);
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const version = useProcessesStore((state) => state.version);
   const refreshNotifications = useNotificationStore((state) => state.refresh);
@@ -19,28 +22,73 @@ export default function AppLayout() {
   const styles = allStyles.appLayoutStyles;
 
   useEffect(() => {
-    void refreshNotifications();
     void refreshUser();
-  }, [session?.profile.id, version, refreshNotifications, refreshUser]);
+  }, [userId, version, refreshUser]);
 
-  if (!session) {
+  useEffect(() => {
+    if (!userId) return undefined;
+    void refreshNotifications();
+  }, [userId, version, refreshNotifications]);
+
+  useEffect(() => {
+    if (!userId) return undefined;
+
+    let cancelled = false;
+    let inFlight = false;
+
+    const tick = () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      void refreshNotifications().finally(() => {
+        inFlight = false;
+      });
+    };
+
+    tick();
+    let timer: ReturnType<typeof setInterval> | null = setInterval(tick, NOTIFICATION_POLL_MS);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        tick();
+        if (!timer) timer = setInterval(tick, NOTIFICATION_POLL_MS);
+        return;
+      }
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+      subscription.remove();
+    };
+  }, [userId, refreshNotifications]);
+
+  const onNotificationsPress = useCallback(() => {
+    setShowAccountMenu(false);
+    void refreshNotifications();
+    setShowNotifications(true);
+  }, [refreshNotifications]);
+
+  const onAccountPress = useCallback(() => {
+    setShowNotifications(false);
+    setShowAccountMenu((open) => !open);
+  }, []);
+
+  const closeAccountMenu = useCallback(() => setShowAccountMenu(false), []);
+  const closeNotifications = useCallback(() => setShowNotifications(false), []);
+
+  if (!userId) {
     return <Redirect href="/(auth)/login" />;
   }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <AppHeader
-        onNotificationsPress={() => {
-          setShowAccountMenu(false);
-          void refreshUser();
-          void refreshNotifications();
-          setShowNotifications(true);
-        }}
+        onNotificationsPress={onNotificationsPress}
         accountMenuOpen={showAccountMenu}
-        onAccountPress={() => {
-          setShowNotifications(false);
-          setShowAccountMenu((open) => !open);
-        }}
+        onAccountPress={onAccountPress}
       />
       <View style={styles.content}>
         <Stack
@@ -50,9 +98,9 @@ export default function AppLayout() {
             contentStyle: { backgroundColor: colors.canvas },
           }}
         />
-        <AccountMenu visible={showAccountMenu} onClose={() => setShowAccountMenu(false)} />
+        <AccountMenu visible={showAccountMenu} onClose={closeAccountMenu} />
       </View>
-      <NotificationsPanel visible={showNotifications} onClose={() => setShowNotifications(false)} />
+      <NotificationsPanel visible={showNotifications} onClose={closeNotifications} />
     </SafeAreaView>
   );
 }

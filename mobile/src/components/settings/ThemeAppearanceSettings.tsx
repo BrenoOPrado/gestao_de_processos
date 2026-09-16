@@ -4,12 +4,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '@/theme';
 import { useAuthStore, useCurrentOrganization } from '@/stores';
 import {
-  APP_THEME_PREFERENCE_LABELS,
   APP_THEME_PREFERENCES,
   AppThemePreference,
   hasOrganizationBrandColors,
 } from '@/types';
 import { ColorPalette, darkPalette, deriveOrgPalette, lightPalette } from '@/config/theme';
+import { useI18n } from '@/i18n';
 
 const ICONS: Record<AppThemePreference, keyof typeof MaterialCommunityIcons.glyphMap> = {
   light: 'white-balance-sunny',
@@ -28,6 +28,7 @@ export function ThemeAppearanceSettings({ busy = false }: ThemeAppearanceSetting
   const updateThemePreference = useAuthStore((state) => state.updateThemePreference);
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const organization = useCurrentOrganization();
+  const { t } = useI18n();
   const orgReady = hasOrganizationBrandColors(organization);
   const orgPalette = orgReady && organization?.brandColors ? deriveOrgPalette(organization.brandColors) : null;
 
@@ -43,9 +44,7 @@ export function ThemeAppearanceSettings({ busy = false }: ThemeAppearanceSetting
 
   return (
     <View style={ui.stackMd}>
-      <Text style={ui.optionHint}>
-        Toque no cartão para aplicar. Claro e escuro valem só para você; organização usa as cores da empresa.
-      </Text>
+      <Text style={ui.optionHint}>{t('settings.themeHint')}</Text>
       <View style={ui.themeGrid}>
         {APP_THEME_PREFERENCES.map((option) => {
           const disabled = option === 'organization' && !orgReady;
@@ -86,7 +85,7 @@ export function ThemeAppearanceSettings({ busy = false }: ThemeAppearanceSetting
                   size={16}
                   color={active ? colors.indigo : colors.nearBlack}
                 />
-                <Text style={ui.themeCardLabel}>{APP_THEME_PREFERENCE_LABELS[option]}</Text>
+                <Text style={ui.themeCardLabel}>{t(`theme.${option}`)}</Text>
                 {active ? (
                   <MaterialCommunityIcons name="check-circle" size={16} color={colors.indigo} />
                 ) : null}
@@ -97,7 +96,7 @@ export function ThemeAppearanceSettings({ busy = false }: ThemeAppearanceSetting
       </View>
       {!orgReady ? (
         <Text style={ui.optionHint}>
-          O tema da organização aparece quando o gestor definir as 3 cores principais.
+          {t('settings.orgThemeMissing')}
         </Text>
       ) : null}
     </View>

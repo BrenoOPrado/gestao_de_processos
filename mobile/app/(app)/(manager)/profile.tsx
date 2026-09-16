@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Avatar } from '@/components/ui/Avatar';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAppTheme } from '@/theme';
+import { countLabel, translateKnownError, translateReviewPrompt, useI18n } from '@/i18n';
 import {
   addManagementReviewTopic,
   getManagementReviewDashboard,
@@ -17,7 +18,6 @@ import {
 import { useAsyncData } from '@/hooks/useApi';
 import {
   MANAGEMENT_REVIEW_FREQUENCIES,
-  MANAGEMENT_REVIEW_FREQUENCY_LABELS,
   ManagementReviewAnonymousTopicResult,
   ManagementReviewTopic,
   getEfficiencyPresentation,
@@ -26,6 +26,7 @@ import {
 export default function ProfileScreen() {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.profileScreenStyles;
+  const { t } = useI18n();
   const user = useCurrentUser();
   const notifyChange = useProcessesStore((s) => s.notifyChange);
   const version = useProcessesStore((state) => state.version);
@@ -50,22 +51,28 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={[styles.scoreCard, { borderColor: `${efficiencyBand.color}55` }]}>
-        <Text style={styles.scoreLabel}>EFICIÊNCIA EM GESTÃO</Text>
+        <Text style={styles.scoreLabel}>{t('profile.managementLabel')}</Text>
         <Text style={[styles.scoreValue, { color: efficiencyBand.color }]}>
           {efficiencyBand.band === 'none'
-            ? efficiencyBand.label
+            ? t(`domain.efficiency.${efficiencyBand.band}`)
             : `${dashboard?.efficiency ?? 0}%`}
         </Text>
         <Text style={styles.scoreHint}>
           {efficiencyBand.band === 'none'
-            ? 'Ainda sem respostas anônimas da equipe'
-            : `${efficiencyBand.label} · ${dashboard?.responseCount ?? 0} resposta${
-                (dashboard?.responseCount ?? 0) === 1 ? '' : 's'
-              } anônima${(dashboard?.responseCount ?? 0) === 1 ? '' : 's'}`}
+            ? t('profile.noAnonymous')
+            : t(
+                (dashboard?.responseCount ?? 0) === 1
+                  ? 'profile.anonymousScore'
+                  : 'profile.anonymousScoreMany',
+                {
+                  band: t(`domain.efficiency.${efficiencyBand.band}`),
+                  count: dashboard?.responseCount ?? 0,
+                },
+              )}
         </Text>
       </Card>
 
-      {error ? <Text style={styles.effortError}>{error}</Text> : null}
+      {error ? <Text style={styles.effortError}>{translateKnownError(t, error)}</Text> : null}
 
       {dashboard ? (
         <ManagementReviewSettings
@@ -90,6 +97,7 @@ function ManagementReviewSettings({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.profileScreenStyles;
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [prompt, setPrompt] = useState('');
@@ -110,7 +118,7 @@ function ManagementReviewSettings({
       setEditingId(null);
       onChanged();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível salvar.');
+      setError(caught instanceof Error ? caught.message : t('errors.save'));
     } finally {
       setBusy(false);
     }
@@ -122,10 +130,9 @@ function ManagementReviewSettings({
         <View style={styles.historyGroup}>
           <Pressable onPress={() => setHistoryOpen((visible) => !visible)} style={styles.historyToggle}>
             <View style={styles.historyToggleCopy}>
-              <Text style={styles.historyToggleTitle}>Histórico anônimo</Text>
+              <Text style={styles.historyToggleTitle}>{t('profile.anonymousHistory')}</Text>
               <Text style={styles.historyToggleHint}>
-                {dashboard.history.length} ciclo{dashboard.history.length === 1 ? '' : 's'} encerrado
-                {dashboard.history.length === 1 ? '' : 's'}
+                {countLabel(t, 'profile.cycleOne', 'profile.cycleMany', dashboard.history.length)}
               </Text>
             </View>
             <MaterialCommunityIcons
@@ -138,8 +145,9 @@ function ManagementReviewSettings({
             ? dashboard.history.map((item) => (
                 <Card key={item.cycleId} style={styles.historyCard}>
                   <Text style={styles.historyProcessMeta}>
-                    {item.responseCount} resposta{item.responseCount === 1 ? '' : 's'} · média{' '}
-                    {(item.averageScore ?? 0).toFixed(1)}/10
+                    {item.responseCount === 1
+                      ? t('profile.cycleMeta', { count: item.responseCount, avg: (item.averageScore ?? 0).toFixed(1) })
+                      : t('profile.cycleMetaMany', { count: item.responseCount, avg: (item.averageScore ?? 0).toFixed(1) })}
                   </Text>
                   <TopicResults topics={item.topics} />
                 </Card>
@@ -155,35 +163,41 @@ function ManagementReviewSettings({
           onPress={() => setOpen(true)}
           contentStyle={styles.reviewOpenButton}
         >
-          Avaliação
+          {t('profile.review')}
         </Button>
       ) : (
         <Card style={styles.effortCard}>
-          <Text style={styles.effortTitle}>Avaliação</Text>
+          <Text style={styles.effortTitle}>{t('profile.review')}</Text>
 
           <View style={styles.reviewTheme}>
             <View style={styles.reviewThemeHeader}>
               <MaterialCommunityIcons name="progress-clock" size={16} color={colors.indigo} />
-              <Text style={styles.reviewThemeTitle}>Avaliação em andamento</Text>
+              <Text style={styles.reviewThemeTitle}>{t('profile.reviewOpen')}</Text>
             </View>
             {dashboard.openCycle ? (
               <>
                 <Text style={styles.reviewMeta}>
-                  {dashboard.openCycle.responseCount} de {dashboard.openCycle.expectedCount} colaborador
-                  {dashboard.openCycle.expectedCount === 1 ? '' : 'es'} responderam. As respostas não
-                  identificam quem enviou.
+                  {dashboard.openCycle.expectedCount === 1
+                    ? t('profile.reviewProgress', {
+                        done: dashboard.openCycle.responseCount,
+                        total: dashboard.openCycle.expectedCount,
+                      })
+                    : t('profile.reviewProgressMany', {
+                        done: dashboard.openCycle.responseCount,
+                        total: dashboard.openCycle.expectedCount,
+                      })}
                 </Text>
                 <TopicResults topics={dashboard.openCycle.topics} />
               </>
             ) : (
-              <Text style={styles.reviewMeta}>Nenhuma avaliação em andamento.</Text>
+              <Text style={styles.reviewMeta}>{t('profile.noOpenReview')}</Text>
             )}
           </View>
 
           <View style={styles.reviewTheme}>
             <View style={styles.reviewThemeHeader}>
               <MaterialCommunityIcons name="calendar-month-outline" size={16} color={colors.indigo} />
-              <Text style={styles.reviewThemeTitle}>Frequência</Text>
+              <Text style={styles.reviewThemeTitle}>{t('profile.frequency')}</Text>
             </View>
             <View style={styles.freqWrap}>
               {MANAGEMENT_REVIEW_FREQUENCIES.map((frequency) => {
@@ -195,7 +209,7 @@ function ManagementReviewSettings({
                     style={[styles.freqChip, active && styles.freqChipActive]}
                   >
                     <Text style={[styles.freqChipText, active && styles.freqChipTextActive]}>
-                      {MANAGEMENT_REVIEW_FREQUENCY_LABELS[frequency]}
+                      {t(`domain.reviewFrequency.${frequency}`)}
                     </Text>
                   </Pressable>
                 );
@@ -207,11 +221,11 @@ function ManagementReviewSettings({
               loading={busy}
               disabled={busy || Boolean(dashboard.openCycle)}
             >
-              Solicitar avaliação
+              {t('profile.requestReview')}
             </Button>
             {dashboard.openCycle ? (
               <Text style={styles.effortHint}>
-                Há um ciclo aberto. As novas solicitações esperam ele terminar.
+                {t('profile.openCycleHint')}
               </Text>
             ) : null}
           </View>
@@ -219,7 +233,7 @@ function ManagementReviewSettings({
           <View style={styles.reviewTheme}>
             <View style={styles.reviewThemeHeader}>
               <MaterialCommunityIcons name="format-list-bulleted" size={16} color={colors.indigo} />
-              <Text style={styles.reviewThemeTitle}>Tópicos</Text>
+              <Text style={styles.reviewThemeTitle}>{t('profile.topics')}</Text>
             </View>
             <View style={styles.reviewTopicList}>
               {topics.map((topic, index) => (
@@ -238,7 +252,7 @@ function ManagementReviewSettings({
                           onPress={() => setEditingId(null)}
                           style={styles.effortActionButton}
                         >
-                          Cancelar
+                          {t('common.cancel')}
                         </Button>
                         <Button
                           mode="contained"
@@ -246,16 +260,16 @@ function ManagementReviewSettings({
                           loading={busy}
                           style={styles.effortActionButton}
                         >
-                          Confirmar
+                          {t('common.confirm')}
                         </Button>
                       </View>
                     </View>
                   ) : (
                     <View style={styles.reviewRow}>
                       <Text style={styles.reviewTopicIndex}>{index + 1}</Text>
-                      <Text style={styles.reviewTopicPrompt}>{topic.prompt}</Text>
+                      <Text style={styles.reviewTopicPrompt}>{translateReviewPrompt(t, topic.prompt)}</Text>
                       {topic.isDefault ? (
-                        <Text style={styles.reviewTopicBadge}>Padrão</Text>
+                        <Text style={styles.reviewTopicBadge}>{t('profile.defaultTopic')}</Text>
                       ) : (
                         <View style={styles.reviewTopicActions}>
                           <Pressable
@@ -264,14 +278,14 @@ function ManagementReviewSettings({
                               setEditingPrompt(topic.prompt);
                             }}
                             style={styles.reviewIconBtn}
-                            accessibilityLabel="Editar tópico"
+                            accessibilityLabel={t('profile.editTopic')}
                           >
                             <MaterialCommunityIcons name="pencil-outline" size={18} color={colors.indigo} />
                           </Pressable>
                           <Pressable
                             onPress={() => void run(() => removeManagementReviewTopic(topic.id))}
                             style={styles.reviewIconBtn}
-                            accessibilityLabel="Excluir tópico"
+                            accessibilityLabel={t('profile.deleteTopic')}
                           >
                             <MaterialCommunityIcons name="delete-outline" size={18} color={colors.red} />
                           </Pressable>
@@ -286,7 +300,7 @@ function ManagementReviewSettings({
             {adding ? (
               <>
                 <TextInput
-                  label="Novo tópico"
+                  label={t('profile.newTopic')}
                   value={prompt}
                   onChangeText={setPrompt}
                   mode="outlined"
@@ -301,7 +315,7 @@ function ManagementReviewSettings({
                     }}
                     style={styles.effortActionButton}
                   >
-                    Cancelar
+                    {t('common.cancel')}
                   </Button>
                   <Button
                     mode="contained"
@@ -310,7 +324,7 @@ function ManagementReviewSettings({
                     disabled={busy || !prompt.trim()}
                     style={styles.effortActionButton}
                   >
-                    Confirmar
+                    {t('common.confirm')}
                   </Button>
                 </View>
               </>
@@ -318,16 +332,16 @@ function ManagementReviewSettings({
               <Pressable
                 onPress={() => setAdding(true)}
                 style={styles.reviewAddButton}
-                accessibilityLabel="Adicionar tópico"
+                accessibilityLabel={t('profile.addTopic')}
               >
                 <MaterialCommunityIcons name="plus" size={24} color={colors.onIndigo} />
               </Pressable>
             )}
           </View>
 
-          {error ? <Text style={styles.effortError}>{error}</Text> : null}
+          {error ? <Text style={styles.effortError}>{translateKnownError(t, error)}</Text> : null}
           <Button mode="text" onPress={() => setOpen(false)}>
-            Fechar
+            {t('common.close')}
           </Button>
         </Card>
       )}
@@ -346,24 +360,25 @@ function sortReviewTopics(topics: ManagementReviewTopic[]): ManagementReviewTopi
 function TopicResults({ topics }: { topics: ManagementReviewAnonymousTopicResult[] }) {
   const { styles: __appStyles } = useAppTheme();
   const styles = __appStyles.profileScreenStyles;
+  const { t } = useI18n();
   return (
     <View style={styles.reviewTopicList}>
       {topics.map((topic, index) => (
         <View key={topic.topicId} style={styles.reviewTopicCard}>
           <View style={styles.reviewRow}>
             <Text style={styles.reviewTopicIndex}>{index + 1}</Text>
-            <Text style={styles.reviewTopicPrompt}>{topic.prompt}</Text>
+            <Text style={styles.reviewTopicPrompt}>{translateReviewPrompt(t, topic.prompt)}</Text>
           </View>
           <Text style={styles.reviewAvg}>
             {topic.averageScore === null
-              ? 'Sem notas ainda'
-              : `Média ${topic.averageScore.toFixed(1)}/10 · ${topic.responseCount} nota${
-                  topic.responseCount === 1 ? '' : 's'
-                }`}
+              ? t('profile.noScores')
+              : topic.responseCount === 1
+                ? t('profile.avgScores', { avg: topic.averageScore.toFixed(1), count: topic.responseCount })
+                : t('profile.avgScoresMany', { avg: topic.averageScore.toFixed(1), count: topic.responseCount })}
           </Text>
           {topic.justificationsHidden ? (
             <Text style={styles.effortHint}>
-              As justificativas aparecem a partir de 2 respostas, para preservar o anonimato.
+              {t('profile.justificationsHidden')}
             </Text>
           ) : (
             (topic.justifications ?? []).map((text, justificationIndex) => (

@@ -15,8 +15,8 @@ import { useAppTheme } from '@/theme';
 import { modalKeyboardBehavior } from '@/utils/keyboard';
 import {
   User,
-  CATEGORY_LABELS,
   RECURRENCE_LABELS,
+  REACTIVE_INSTANCE_MIN_DESCRIPTION,
   TaskCategory,
   ProcessRecurrence,
   ProcessScheduleMode,
@@ -30,11 +30,17 @@ import {
   shouldWarnLongProcess,
   validateProcessForm,
 } from '@/domain/process-form';
-import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers, formatAssignableMemberName } from '@/domain/step-assignees';
-import { DATE_FORMAT_LABEL, DATE_PLACEHOLDER } from '@/domain/date-format';
+import { filterTeamBySearch, getTeamMemberColorIndex, sortAssignableMembers } from '@/domain/step-assignees';
+import { DATE_PLACEHOLDER } from '@/domain/date-format';
 import { saveProcessForm, getProcessById } from '@/services/processes.service';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
+import {
+  formatMemberYou,
+  formatPeopleCount,
+  translateKnownError,
+  useI18n,
+} from '@/i18n';
 
 interface ProcessFormModalProps {
   visible: boolean;
@@ -63,6 +69,7 @@ export function ProcessFormModal({
 }: ProcessFormModalProps) {
   const { colors, categoryColors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.processFormModalStyles;
+  const { t } = useI18n();
   const [form, setForm] = useState<ProcessFormValues>(createEmptyForm());
   const [errors, setErrors] = useState<string[]>([]);
   const [assigneeSearch, setAssigneeSearch] = useState('');
@@ -182,7 +189,7 @@ export function ProcessFormModal({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setErrors([message]);
-      Alert.alert('Não foi possível salvar o processo', message);
+      Alert.alert(t('errors.saveProcess'), translateKnownError(t, message));
     }
   };
 
@@ -195,11 +202,11 @@ export function ProcessFormModal({
     setErrors([]);
     if (shouldWarnLongProcess(form.steps.length)) {
       Alert.alert(
-        'Processo com muitas etapas',
-        `Este processo possui ${form.steps.length} etapas. Elas são referentes a um único processo ou a mais de um?\n\nRecomendamos dividir processos longos em vários menores para melhorar o controle.`,
+        t('form.longTitle'),
+        t('form.longBody', { count: form.steps.length }),
         [
-          { text: 'Vou dividir', style: 'cancel' },
-          { text: 'É um único processo', onPress: performSave },
+          { text: t('form.split'), style: 'cancel' },
+          { text: t('form.keepOne'), onPress: performSave },
         ],
       );
       return;
@@ -211,10 +218,10 @@ export function ProcessFormModal({
   const showRelativeOption = form.category === 'reactive' || form.category === 'preventive';
   const assigneeSummary =
     form.processAssigneeIds.length === 0
-      ? 'Nenhuma pessoa'
+      ? t('process.noneAssignee')
       : form.processAssigneeIds.length === 1
-        ? team.find((m) => m.id === form.processAssigneeIds[0])?.name ?? '1 pessoa'
-        : `${form.processAssigneeIds.length} pessoas`;
+        ? team.find((m) => m.id === form.processAssigneeIds[0])?.name ?? t('process.onePerson')
+        : t('process.peopleCount', { count: form.processAssigneeIds.length });
 
   return (
     <Portal>
@@ -225,7 +232,7 @@ export function ProcessFormModal({
         >
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>
-              {mode === 'create' ? 'Novo Processo' : 'Editar Processo'}
+              {mode === 'create' ? t('process.new') : t('process.edit')}
             </Text>
             <Pressable onPress={onDismiss} hitSlop={8}>
               <MaterialCommunityIcons name="close" size={22} color={colors.muted} />
@@ -242,22 +249,22 @@ export function ProcessFormModal({
               <View style={styles.errorBox}>
                 {errors.map((error) => (
                   <Text key={error} style={styles.errorText}>
-                    • {error}
+                    • {translateKnownError(t, error)}
                   </Text>
                 ))}
               </View>
             )}
 
-            <Text style={styles.sectionTitle}>Dados do processo</Text>
+            <Text style={styles.sectionTitle}>{t('form.data')}</Text>
             <TextInput
-              label="Nome do processo *"
+              label={t('form.name')}
               value={form.title}
               onChangeText={(title) => updateForm({ title })}
               mode="outlined"
               dense
             />
             <TextInput
-              label="Descrição *"
+              label={t('form.description')}
               value={form.description}
               onChangeText={(description) => updateForm({ description })}
               mode="outlined"
@@ -266,7 +273,7 @@ export function ProcessFormModal({
               dense
             />
 
-            <Text style={styles.fieldLabel}>Categoria *</Text>
+            <Text style={styles.fieldLabel}>{t('form.category')}</Text>
             <View style={styles.row}>
               {(['active', 'reactive', 'preventive'] as TaskCategory[]).map((cat) => (
                 <Pressable
@@ -281,13 +288,13 @@ export function ProcessFormModal({
                   ]}
                 >
                   <Text style={[styles.optionText, { color: categoryColors[cat] }]}>
-                    {CATEGORY_LABELS[cat]}
+                    {t(`domain.category.${cat}`)}
                   </Text>
                 </Pressable>
               ))}
             </View>
 
-            <Text style={styles.fieldLabel}>Frequência *</Text>
+            <Text style={styles.fieldLabel}>{t('form.frequency')}</Text>
             <View style={styles.row}>
               {(['occasional', 'recurring'] as ProcessScheduleMode[]).map((modeKey) => (
                 <Pressable
@@ -301,7 +308,7 @@ export function ProcessFormModal({
                   style={[styles.option, form.scheduleMode === modeKey && styles.optionActive]}
                 >
                   <Text style={styles.optionText}>
-                    {modeKey === 'occasional' ? 'Ocasional' : 'Frequente'}
+                    {t(`domain.schedule.${modeKey}`)}
                   </Text>
                 </Pressable>
               ))}
@@ -309,7 +316,7 @@ export function ProcessFormModal({
 
             {form.scheduleMode === 'recurring' && (
               <>
-                <Text style={styles.fieldLabel}>Intervalo *</Text>
+                <Text style={styles.fieldLabel}>{t('form.interval')}</Text>
                 <View style={styles.recurrenceGrid}>
                   {RECURRENCES.map((rec) => (
                     <Pressable
@@ -326,7 +333,7 @@ export function ProcessFormModal({
                           form.recurrence === rec && styles.recurrenceTextActive,
                         ]}
                       >
-                        {RECURRENCE_LABELS[rec]}
+                        {t(`domain.recurrence.${rec}`)}
                       </Text>
                     </Pressable>
                   ))}
@@ -338,8 +345,8 @@ export function ProcessFormModal({
               <DateInputField
                 label={
                   form.category === 'active'
-                    ? `Prazo final (${DATE_FORMAT_LABEL}) *`
-                    : `Prazo final (${DATE_FORMAT_LABEL}) — opcional`
+                    ? t('form.deadlineRequired', { format: t('dates.formatLabel') })
+                    : t('form.deadlineOptional', { format: t('dates.formatLabel') })
                 }
                 value={form.deadline}
                 onChange={(deadline) => updateForm({ deadline })}
@@ -358,13 +365,13 @@ export function ProcessFormModal({
                     size={20}
                     color={colors.indigo}
                   />
-                  <Text style={styles.relativeLabel}>Definir prazo relativo (opcional)</Text>
+                  <Text style={styles.relativeLabel}>{t('form.relativeToggle')}</Text>
                 </Pressable>
                 {form.hasRelativeDeadline && (
                   <View style={styles.row}>
                     <View style={styles.halfField}>
                       <TextInput
-                        label="Quantidade"
+                        label={t('form.quantity')}
                         value={form.deadlineRelativeValue}
                         onChangeText={(deadlineRelativeValue) =>
                           updateForm({ deadlineRelativeValue })
@@ -386,7 +393,7 @@ export function ProcessFormModal({
                             ]}
                           >
                             <Text style={styles.optionText}>
-                              {unit === 'days' ? 'Dias' : 'Meses'}
+                              {t(`domain.unit.${unit}`)}
                             </Text>
                           </Pressable>
                         ))}
@@ -399,9 +406,7 @@ export function ProcessFormModal({
 
             {form.category === 'reactive' && (
               <Text style={styles.hint}>
-                Processos reativos ficam aguardando ativação. Somente o gestor ou colaboradores
-                indicados poderão vê-los e ativá-los. Ao ativar, será solicitada uma descrição da
-                ocorrência (mín. 50 caracteres).
+                {t('form.reactiveHint', { count: REACTIVE_INSTANCE_MIN_DESCRIPTION })}
               </Text>
             )}
 
@@ -412,7 +417,7 @@ export function ProcessFormModal({
                   style={styles.assignButton}
                 >
                   <MaterialCommunityIcons name="flash-outline" size={18} color={colors.indigo} />
-                  <Text style={styles.assignButtonText}>Quem pode ativar</Text>
+                  <Text style={styles.assignButtonText}>{t('form.whoCanActivate')}</Text>
                   <MaterialCommunityIcons
                     name={showActivators ? 'chevron-up' : 'chevron-down'}
                     size={18}
@@ -422,22 +427,19 @@ export function ProcessFormModal({
 
                 {showActivators && (
                   <View style={styles.assignPanel}>
-                    <Text style={styles.sectionHint}>
-                      Opcional. Colaboradores selecionados verão este processo e poderão ativá-lo.
-                      O gestor sempre pode ativar.
-                    </Text>
+                    <Text style={styles.sectionHint}>{t('form.activatorsHint')}</Text>
                     {form.activatorIds.length > 0 && (
                       <Text style={styles.assigneeSummary}>
                         {form.activatorIds.length === 1
-                          ? '1 colaborador autorizado'
-                          : `${form.activatorIds.length} colaboradores autorizados`}
+                          ? t('counts.authorizedOne')
+                          : t('counts.authorizedMany', { count: form.activatorIds.length })}
                       </Text>
                     )}
                     <TextInput
                       mode="outlined"
                       value={activatorSearch}
                       onChangeText={setActivatorSearch}
-                      placeholder="Buscar colaborador..."
+                      placeholder={t('form.searchCollaborator')}
                       dense
                       left={<TextInput.Icon icon="magnify" />}
                       style={styles.searchInput}
@@ -479,7 +481,7 @@ export function ProcessFormModal({
               style={styles.assignButton}
             >
               <MaterialCommunityIcons name="account-multiple-plus" size={18} color={colors.indigo} />
-              <Text style={styles.assignButtonText}>Atribuir processo inteiro</Text>
+              <Text style={styles.assignButtonText}>{t('form.assignWhole')}</Text>
               <MaterialCommunityIcons
                 name={showAssignees ? 'chevron-up' : 'chevron-down'}
                 size={18}
@@ -489,16 +491,13 @@ export function ProcessFormModal({
 
             {showAssignees && (
               <View style={styles.assignPanel}>
-                <Text style={styles.sectionHint}>
-                  Opcional. Colaboradores e gestores, inclusive você. Com 2 ou mais pessoas, cada
-                  etapa ficará dividida entre elas.
-                </Text>
+                <Text style={styles.sectionHint}>{t('form.assigneesHint')}</Text>
                 <Text style={styles.assigneeSummary}>{assigneeSummary}</Text>
                 <TextInput
                   mode="outlined"
                   value={assigneeSearch}
                   onChangeText={setAssigneeSearch}
-                  placeholder="Buscar na equipe..."
+                  placeholder={t('form.searchTeam')}
                   dense
                   left={<TextInput.Icon icon="magnify" />}
                   style={styles.searchInput}
@@ -518,7 +517,7 @@ export function ProcessFormModal({
                       />
                       <View style={styles.teamChipInfo}>
                         <Text style={styles.teamChipName}>
-                          {formatAssignableMemberName(member, managerId)}
+                          {formatMemberYou(t, member, managerId)}
                         </Text>
                         {member.jobTitle ? (
                           <Text style={styles.teamChipRole}>{member.jobTitle}</Text>
@@ -535,7 +534,7 @@ export function ProcessFormModal({
               </View>
             )}
 
-            <Text style={styles.sectionTitle}>Etapas ({form.steps.length}) *</Text>
+            <Text style={styles.sectionTitle}>{t('form.stepsTitle', { count: form.steps.length })}</Text>
 
             {form.steps.map((step, index) => (
               <StepEditor
@@ -557,16 +556,16 @@ export function ProcessFormModal({
 
             <Pressable onPress={addStep} style={styles.addStepLarge}>
               <MaterialCommunityIcons name="plus-circle-outline" size={22} color={colors.indigo} />
-              <Text style={styles.addStepLargeText}>Adicionar etapa</Text>
+              <Text style={styles.addStepLargeText}>{t('process.addStep')}</Text>
             </Pressable>
           </ScrollView>
 
           <View style={styles.actions}>
             <Button mode="outlined" onPress={onDismiss} style={styles.actionButton}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button mode="contained" onPress={handleSave} style={styles.actionButton}>
-              {mode === 'create' ? 'Criar processo' : 'Salvar alterações'}
+              {mode === 'create' ? t('process.create') : t('process.saveChanges')}
             </Button>
           </View>
         </KeyboardAvoidingView>
@@ -600,19 +599,19 @@ function StepEditor({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.processFormModalStyles;
+  const { t } = useI18n();
   const effort = useEffortUnit();
-  const assigneeLabel =
-    step.assigneeIds.length === 0
-      ? 'Sem responsável'
-      : step.assigneeIds.length === 1
-        ? team.find((m) => m.id === step.assigneeIds[0])?.name ?? '1 pessoa'
-        : `${step.assigneeIds.length} pessoas`;
+  const assigneeLabel = formatPeopleCount(
+    t,
+    step.assigneeIds.length,
+    team.find((m) => m.id === step.assigneeIds[0])?.name,
+  );
   const hasEstimate = step.hasTimeEstimate !== false;
 
   return (
     <View style={styles.stepCard}>
       <View style={styles.stepCardHeader}>
-        <Text style={styles.stepCardTitle}>Etapa {index + 1}</Text>
+        <Text style={styles.stepCardTitle}>{t('form.stepN', { n: index + 1 })}</Text>
         {canRemove && (
           <Pressable onPress={onRemove} hitSlop={8}>
             <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.red} />
@@ -620,14 +619,14 @@ function StepEditor({
         )}
       </View>
       <TextInput
-        label="Título da etapa *"
+        label={t('form.stepTitle')}
         value={step.title}
         onChangeText={(title) => onChange({ title })}
         mode="outlined"
         dense
       />
       <TextInput
-        label="Como realizar *"
+        label={t('form.howTo')}
         value={step.description}
         onChangeText={(description) => onChange({ description })}
         mode="outlined"
@@ -649,11 +648,11 @@ function StepEditor({
           size={20}
           color={hasEstimate ? colors.muted : colors.indigo}
         />
-        <Text style={styles.relativeLabel}>Não tenho estimativa para esta etapa</Text>
+        <Text style={styles.relativeLabel}>{t('form.noEstimate')}</Text>
       </Pressable>
       {hasEstimate ? (
         <TextInput
-          label={`Estimativa (${effort.label}) *`}
+          label={t('form.estimate', { unit: effort.label })}
           value={step.estimatedHours}
           onChangeText={(estimatedHours) => onChange({ estimatedHours })}
           mode="outlined"
@@ -661,14 +660,11 @@ function StepEditor({
           keyboardType="decimal-pad"
         />
       ) : (
-        <Text style={styles.sectionHint}>
-          Sem estimativa: esta etapa não gera urgência, não soma carga e não entra na avaliação de
-          eficiência. O restante do processo continua igual.
-        </Text>
+        <Text style={styles.sectionHint}>{t('form.noEstimateHint')}</Text>
       )}
       <Pressable onPress={onToggleExpand} style={styles.stepAssigneeToggle}>
         <MaterialCommunityIcons name="account-outline" size={16} color={colors.indigo} />
-        <Text style={styles.stepAssigneeLabel}>Responsáveis: {assigneeLabel}</Text>
+        <Text style={styles.stepAssigneeLabel}>{t('form.assignees', { label: assigneeLabel })}</Text>
         <MaterialCommunityIcons
           name={expanded ? 'chevron-up' : 'chevron-down'}
           size={16}
@@ -691,7 +687,7 @@ function StepEditor({
                   size="sm"
                 />
                 <Text style={styles.teamChipName}>
-                  {formatAssignableMemberName(member, currentUserId)}
+                  {formatMemberYou(t, member, currentUserId)}
                 </Text>
                 <MaterialCommunityIcons
                   name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'}

@@ -7,6 +7,7 @@ import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import { useAppTheme } from '@/theme';
+import { formatStepLabel, translateKnownError, useI18n } from '@/i18n';
 
 interface CompleteStepModalProps {
   step: Step | null;
@@ -27,6 +28,7 @@ export function CompleteStepModal({
 }: CompleteStepModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.completeStepModalStyles;
+  const { t } = useI18n();
   const effort = useEffortUnit();
   const [actualHours, setActualHours] = useState('');
   const [reportProblem, setReportProblem] = useState(false);
@@ -51,8 +53,9 @@ export function CompleteStepModal({
   const stepLabel = useMemo(() => {
     if (!step) return '';
     const processSteps = [...previousSteps, step];
-    return computeStepDisplayLabels(processSteps).get(step.id)?.displayLabel ?? step.title;
-  }, [step, previousSteps]);
+    const short = computeStepDisplayLabels(processSteps).get(step.id)?.shortLabel;
+    return short ? formatStepLabel(t, short) : step.title;
+  }, [step, previousSteps, t]);
 
   const handleSubmit = async () => {
     if (!step) return;
@@ -72,7 +75,7 @@ export function CompleteStepModal({
       onCompleted?.();
       onDismiss();
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Falha ao concluir etapa.']);
+      setErrors([error instanceof Error ? error.message : t('errors.complete')]);
     }
   };
 
@@ -81,25 +84,25 @@ export function CompleteStepModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.shell}>
-        <Text style={styles.title}>Concluir etapa</Text>
+        <Text style={styles.title}>{t('complete.title')}</Text>
         <Text style={styles.subtitle}>{stepLabel}</Text>
 
         <ScrollView nestedScrollEnabled>
           {errors.map((error) => (
             <Text key={error} style={styles.error}>
-              • {error}
+              • {translateKnownError(t, error)}
             </Text>
           ))}
 
           <TextInput
-            label={`Realizado (${effort.label}) *`}
+            label={t('complete.actual', { unit: effort.label })}
             value={actualHours}
             onChangeText={setActualHours}
             mode="outlined"
             dense
             keyboardType="decimal-pad"
           />
-          <Text style={styles.hint}>Informe o número realmente gasto nesta etapa.</Text>
+          <Text style={styles.hint}>{t('complete.actualHint')}</Text>
 
           {previousSteps.length > 0 && (
             <Pressable
@@ -107,18 +110,16 @@ export function CompleteStepModal({
               style={styles.problemToggle}
             >
               <Checkbox status={reportProblem ? 'checked' : 'unchecked'} />
-              <Text style={styles.problemLabel}>
-                Encontrei problema decorrente da etapa anterior
-              </Text>
+              <Text style={styles.problemLabel}>{t('complete.reportProblem')}</Text>
             </Pressable>
           )}
 
           {reportProblem && previousSteps.length > 0 && (
             <View style={styles.problemBox}>
-              <Text style={styles.fieldLabel}>Etapa anterior com problema</Text>
+              <Text style={styles.fieldLabel}>{t('complete.previousProblem')}</Text>
               {previousSteps.map((prev) => {
-                const label =
-                  computeStepDisplayLabels(previousSteps).get(prev.id)?.displayLabel ?? prev.title;
+                const short = computeStepDisplayLabels(previousSteps).get(prev.id)?.shortLabel;
+                const label = short ? formatStepLabel(t, short) : prev.title;
                 const selected = attributedStepId === prev.id;
                 return (
                   <Pressable
@@ -127,33 +128,30 @@ export function CompleteStepModal({
                     style={[styles.prevChip, selected && styles.prevChipActive]}
                   >
                     <Text style={styles.prevChipText}>
-                      {label} — {teamById[prev.assigneeId ?? ''] ?? 'Sem responsável'}
+                      {label} — {teamById[prev.assigneeId ?? ''] ?? t('complete.noneAssignee')}
                     </Text>
                   </Pressable>
                 );
               })}
               <TextInput
-                label="Descreva o impedimento *"
+                label={t('complete.describe')}
                 value={problemDescription}
                 onChangeText={setProblemDescription}
                 mode="outlined"
                 multiline
                 numberOfLines={3}
               />
-              <Text style={styles.hint}>
-                O gestor e os responsáveis pela etapa anterior serão notificados. A etapa ficará
-                concluída com ressalva até validação.
-              </Text>
+              <Text style={styles.hint}>{t('complete.problemHint')}</Text>
             </View>
           )}
         </ScrollView>
 
         <View style={styles.actions}>
           <Button mode="outlined" onPress={onDismiss} style={styles.btn}>
-            Cancelar
+            {t('common.cancel')}
           </Button>
           <Button mode="contained" onPress={handleSubmit} style={styles.btn}>
-            Concluir
+            {t('common.complete')}
           </Button>
         </View>
       </Modal>

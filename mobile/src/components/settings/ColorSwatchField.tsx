@@ -3,6 +3,7 @@ import { View, Text, GestureResponderEvent } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAppTheme } from '@/theme';
 import { contrastText, parseHexRgb, rgbToHex } from '@/config/theme';
+import { useI18n } from '@/i18n';
 
 interface ColorSwatchFieldProps {
   label: string;
@@ -76,6 +77,7 @@ function RgbSpectrumBar({
 }) {
   const { styles } = useAppTheme();
   const ui = styles.settingsScreenStyles;
+  const { t } = useI18n();
   const reactId = useId().replace(/:/g, '');
   const gradientId = `${reactId}-${label}`;
   const trackRef = useRef<View>(null);
@@ -122,7 +124,7 @@ function RgbSpectrumBar({
         }}
         onResponderMove={apply}
         accessibilityRole="adjustable"
-        accessibilityLabel={`Canal ${label}`}
+        accessibilityLabel={t('color.channel', { label })}
         accessibilityValue={{ min: 0, max: 255, now: value }}
       >
         {width > 0 ? (

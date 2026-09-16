@@ -16,6 +16,7 @@ import {
 import { useProcessDistributionStore } from '@/stores/process-distribution.store';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
+import { countLabel, statusLabel, useI18n } from '@/i18n';
 
 interface CollaboratorWorkloadModalProps {
   userId: string | null;
@@ -32,6 +33,7 @@ export function CollaboratorWorkloadModal({
 }: CollaboratorWorkloadModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.collaboratorWorkloadModalStyles;
+  const { t } = useI18n();
   const effort = useEffortUnit();
   const requestOpenProcess = useProcessDistributionStore((state) => state.requestOpenProcess);
   const { data: team = [] } = useAsyncData(() => listDemoTeam(), [userId]);
@@ -79,7 +81,7 @@ export function CollaboratorWorkloadModal({
                 color={isOverloaded ? colors.red : colors.gold}
               />
               <Text style={[styles.statusBadgeText, isOverloaded && styles.statusBadgeTextCritical]}>
-                {isOverloaded ? 'Sobrecarga' : 'Alerta'}
+                {isOverloaded ? t('workload.overloadBadge') : t('workload.warningBadge')}
               </Text>
             </View>
           )}
@@ -87,13 +89,14 @@ export function CollaboratorWorkloadModal({
 
         <CapacityBar percentage={capacityPct} />
         <Text style={styles.loadSummary}>
-          {effort.format(member.currentLoadHours)} efetivos / {effort.weeklyCapacity(member.maxCapacityHours)} semanais ·{' '}
-          {workloadByProcess.length} processo{workloadByProcess.length === 1 ? '' : 's'}
+          {effort.format(member.currentLoadHours)} {t('effort.effective')} /{' '}
+          {effort.weeklyCapacity(member.maxCapacityHours)} {t('effort.weekly')} ·{' '}
+          {countLabel(t, 'counts.processOne', 'counts.processMany', workloadByProcess.length)}
         </Text>
 
         <ScrollView style={styles.scrollBody} nestedScrollEnabled>
           {workloadByProcess.length === 0 ? (
-            <Text style={styles.emptyText}>Nenhuma etapa ativa atribuída no momento.</Text>
+            <Text style={styles.emptyText}>{t('workload.empty')}</Text>
           ) : (
             workloadByProcess.map((process) => (
               <Pressable
@@ -113,13 +116,13 @@ export function CollaboratorWorkloadModal({
                   </View>
                   <View style={styles.processMetaRow}>
                     <Text style={styles.processHours}>
-                      {effort.format(process.totalWeightedHours)} efetivos
+                      {effort.format(process.totalWeightedHours)} {t('effort.effective')}
                     </Text>
                     <Text style={styles.processMeta}>
-                      Urgência {Math.round(process.urgency)}%
+                      {t('processes.urgency', { pct: Math.round(process.urgency) })}
                     </Text>
                   </View>
-                  <Text style={styles.openProcessHint}>Abrir processo</Text>
+                  <Text style={styles.openProcessHint}>{t('workload.openProcess')}</Text>
 
                   {process.steps.map((step) => (
                   <View key={step.stepId} style={styles.stepRow}>
@@ -128,14 +131,17 @@ export function CollaboratorWorkloadModal({
                         {step.title}
                       </Text>
                       <Text style={styles.stepMeta}>
-                        {effort.format(step.hoursShare)} sua parte
-                        {step.assigneeCount > 1
-                          ? ` · ${step.assigneeCount} colaboradores`
-                          : ''}{' '}
-                        · {effort.format(step.weightedHours)} efetivos
+                        {t('workload.loadLine', {
+                          share: effort.format(step.hoursShare),
+                          extra:
+                            step.assigneeCount > 1
+                              ? t('workload.collaboratorsSuffix', { count: step.assigneeCount })
+                              : '',
+                          weighted: effort.format(step.weightedHours),
+                        })}
                       </Text>
                     </View>
-                    <Text style={styles.stepStatus}>{formatStepStatus(step.status)}</Text>
+                    <Text style={styles.stepStatus}>{statusLabel(t, step.status)}</Text>
                   </View>
                 ))}
                 </Card>
@@ -145,7 +151,7 @@ export function CollaboratorWorkloadModal({
 
           {(isOverloaded || isWarning) && availableHelpers.length > 0 && (
             <Card style={styles.helpersCard}>
-              <Text style={styles.helpersTitle}>Podem auxiliar (capacidade disponível)</Text>
+              <Text style={styles.helpersTitle}>{t('workload.helpers')}</Text>
               {availableHelpers.map((helper, index) => {
                 const helperPct = calculateCapacityPercentage(
                   helper.currentLoadHours,
@@ -167,19 +173,9 @@ export function CollaboratorWorkloadModal({
         </ScrollView>
 
         <Button mode="contained" onPress={onDismiss} style={styles.closeButton}>
-          Fechar
+          {t('common.close')}
         </Button>
       </Modal>
     </Portal>
   );
-}
-
-function formatStepStatus(status: string): string {
-  const labels: Record<string, string> = {
-    pending: 'Pendente',
-    assigned: 'Atribuída',
-    in_progress: 'Em andamento',
-    blocked: 'Bloqueada',
-  };
-  return labels[status] ?? status;
 }

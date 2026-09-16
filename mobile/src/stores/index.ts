@@ -1,8 +1,14 @@
 import { create } from 'zustand';
-import { User, AppNotification, Organization, AppThemePreference, AppFontSizePreference } from '@/types';
+import { User, AppNotification, Organization, AppThemePreference, AppFontSizePreference, AppLanguagePreference } from '@/types';
 import { AuthSession, getDemoSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
 import { api } from '@/services/api';
 import { loadPersistedAuthToken, persistAuthToken, getAuthToken } from '@/services/session-token';
+import { translate } from '@/i18n/catalog';
+import { sameJson } from '@/utils/same-json';
+
+function sessionUnchanged(current: AuthSession, user: User, organization: Organization): boolean {
+  return sameJson(current.profile, user) && sameJson(current.organization, organization);
+}
 
 interface AuthState {
   session: AuthSession | null;
@@ -18,6 +24,7 @@ interface AuthState {
   refreshUser: () => Promise<void>;
   updateThemePreference: (themePreference: AppThemePreference) => Promise<void>;
   updateFontSizePreference: (fontSizePreference: AppFontSizePreference) => Promise<void>;
+  updateLanguagePreference: (languagePreference: AppLanguagePreference) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -56,7 +63,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (error) {
       set({
         isLoading: false,
-        error: error instanceof Error ? error.message : 'Falha ao autenticar.',
+        error: error instanceof Error ? error.message : translate('auth.loginFailed'),
       });
       throw error;
     }
@@ -70,7 +77,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (error) {
       set({
         isLoading: false,
-        error: error instanceof Error ? error.message : 'Falha ao cadastrar a organização.',
+        error: error instanceof Error ? error.message : translate('auth.registerFailed'),
       });
       throw error;
     }
@@ -84,7 +91,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (error) {
       set({
         isLoading: false,
-        error: error instanceof Error ? error.message : 'Falha ao aceitar o convite.',
+        error: error instanceof Error ? error.message : translate('auth.inviteFailed'),
       });
       throw error;
     }
@@ -98,7 +105,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (error) {
       set({
         isLoading: false,
-        error: error instanceof Error ? error.message : 'Falha ao entrar no modo demonstração.',
+        error: error instanceof Error ? error.message : translate('auth.demoFailed'),
       });
       throw error;
     }
@@ -109,6 +116,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!current) return;
     try {
       const { user, organization } = await api.auth.me();
+      if (sessionUnchanged(current, user, organization)) return;
       set({ session: { ...current, profile: user, organization } });
     } catch {
       // silencioso: não deve bloquear a navegação
@@ -129,6 +137,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ session: { ...current, profile: user, organization } });
   },
 
+  updateLanguagePreference: async (languagePreference) => {
+    const current = get().session;
+    if (!current) return;
+    const { user, organization } = await api.auth.updateLanguage(languagePreference);
+    set({ session: { ...current, profile: user, organization } });
+  },
+
   logout: async () => {
     await logoutUser();
     set({ session: null });
@@ -146,22 +161,39 @@ interface NotificationState {
   dismissAll: () => Promise<void>;
 }
 
-export const useNotificationStore = create<NotificationState>((set) => ({
+let notificationsRefresh: Promise<void> | null = null;
+
+export const useNotificationStore = create<NotificationState>((set, get) => ({
   notifications: [],
   unreadCount: 0,
 
   refresh: async () => {
-    const userId = useAuthStore.getState().session?.profile.id;
-    if (!userId) {
-      set({ notifications: [], unreadCount: 0 });
-      return;
-    }
-    try {
-      const notifications = await api.notifications.list(userId);
-      set({ notifications, unreadCount: notifications.filter((item) => !item.read).length });
-    } catch {
-      // silencioso: notificações não devem bloquear a navegação
-    }
+    if (notificationsRefresh) return notificationsRefresh;
+
+    notificationsRefresh = (async () => {
+      const userId = useAuthStore.getState().session?.profile.id;
+      if (!userId) {
+        const current = get();
+        if (current.notifications.length === 0 && current.unreadCount === 0) return;
+        set({ notifications: [], unreadCount: 0 });
+        return;
+      }
+      try {
+        const notifications = await api.notifications.list(userId);
+        const unreadCount = notifications.filter((item) => !item.read).length;
+        const current = get();
+        if (current.unreadCount === unreadCount && sameJson(current.notifications, notifications)) {
+          return;
+        }
+        set({ notifications, unreadCount });
+      } catch {
+        // silencioso: notificações não devem bloquear a navegação
+      }
+    })().finally(() => {
+      notificationsRefresh = null;
+    });
+
+    return notificationsRefresh;
   },
 
   markAllRead: async () => {

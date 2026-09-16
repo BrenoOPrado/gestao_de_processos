@@ -40,11 +40,16 @@ const ThemeContext = createContext<AppThemeValue>({
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const preference = useAuthStore((state) => state.session?.profile.themePreference);
   const fontSizePreference = useAuthStore((state) => state.session?.profile.fontSizePreference);
-  const brandColors = useAuthStore((state) => state.session?.organization?.brandColors);
-  const organization = useAuthStore((state) => state.session?.organization);
+  const brandPrimary = useAuthStore((state) => state.session?.organization?.brandColors?.primary);
+  const brandSecondary = useAuthStore((state) => state.session?.organization?.brandColors?.secondary);
+  const brandAccent = useAuthStore((state) => state.session?.organization?.brandColors?.accent);
 
   const value = useMemo(() => {
-    const colors = resolvePalette(preference, organization);
+    const brandColors =
+      brandPrimary && brandSecondary && brandAccent
+        ? { primary: brandPrimary, secondary: brandSecondary, accent: brandAccent }
+        : undefined;
+    const colors = resolvePalette(preference, brandColors ? { brandColors } : null);
     const fontScale = fontSizeScale(fontSizePreference);
     return {
       colors,
@@ -55,7 +60,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
       fontScale,
       getCapacityColor: (percentage: number) => getCapacityColor(percentage, colors),
     };
-  }, [preference, fontSizePreference, brandColors, organization]);
+  }, [preference, fontSizePreference, brandPrimary, brandSecondary, brandAccent]);
 
   const navigationTheme = useMemo(() => {
     const base = value.isDark ? DarkTheme : DefaultTheme;
@@ -74,6 +79,11 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, [value.colors, value.isDark]);
 
+  const paperTheme = useMemo(
+    () => createPaperTheme(value.colors, value.fontScale),
+    [value.colors, value.fontScale],
+  );
+
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const root = document.documentElement;
@@ -91,7 +101,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   return (
     <ThemeContext.Provider value={value}>
       <NavigationThemeProvider value={navigationTheme}>
-        <PaperProvider theme={createPaperTheme(value.colors, value.fontScale)}>
+        <PaperProvider theme={paperTheme}>
           <StatusBar style={value.isDark ? 'light' : 'dark'} />
           <View style={value.styles.screenFill}>{children}</View>
         </PaperProvider>

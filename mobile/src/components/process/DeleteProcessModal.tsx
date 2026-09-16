@@ -6,6 +6,7 @@ import { ProcessWithSteps } from '@/types';
 import { processHasCompletedSteps } from '@/domain/process-deletion';
 import { deleteProcess } from '@/services/processes.service';
 import { useAppTheme } from '@/theme';
+import { translateKnownError, useI18n } from '@/i18n';
 
 type DeletionChoice = 'evaluate' | 'disregard';
 
@@ -26,6 +27,7 @@ export function DeleteProcessModal({
 }: DeleteProcessModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.deleteProcessModalStyles;
+  const { t } = useI18n();
   const [choice, setChoice] = useState<DeletionChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -42,7 +44,7 @@ export function DeleteProcessModal({
   const handleConfirm = async () => {
     if (!process) return;
     if (hasCompleted && !choice) {
-      setError('Escolha se deseja avaliar o que foi feito ou desconsiderar.');
+      setError(t('errors.deletionChoice'));
       return;
     }
 
@@ -53,7 +55,7 @@ export function DeleteProcessModal({
       onDeleted?.();
       onDismiss();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível excluir o processo.');
+      setError(caught instanceof Error ? caught.message : t('errors.deleteProcess'));
     } finally {
       setSubmitting(false);
     }
@@ -64,15 +66,13 @@ export function DeleteProcessModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.shell}>
-        <Text style={styles.title}>Excluir processo</Text>
+        <Text style={styles.title}>{t('deleteModal.title')}</Text>
         <Text style={styles.subtitle}>{process.title}</Text>
 
         <ScrollView nestedScrollEnabled style={styles.scroll}>
           {hasCompleted ? (
             <>
-              <Text style={styles.body}>
-                Algumas etapas já foram concluídas. Escolha o que acontece com o trabalho feito:
-              </Text>
+              <Text style={styles.body}>{t('deleteModal.body')}</Text>
 
               <Pressable
                 onPress={() => setChoice('evaluate')}
@@ -84,11 +84,8 @@ export function DeleteProcessModal({
                   color={choice === 'evaluate' ? colors.indigo : colors.darkGray}
                 />
                 <View style={styles.optionCopy}>
-                  <Text style={styles.optionTitle}>Avaliar o que foi feito</Text>
-                  <Text style={styles.optionHint}>
-                    Segue o feedback normal, só com as etapas já iniciadas. As não iniciadas não
-                    entram na avaliação.
-                  </Text>
+                  <Text style={styles.optionTitle}>{t('deleteModal.evaluate')}</Text>
+                  <Text style={styles.optionHint}>{t('deleteModal.evaluateHint')}</Text>
                 </View>
               </Pressable>
 
@@ -102,28 +99,21 @@ export function DeleteProcessModal({
                   color={choice === 'disregard' ? colors.red : colors.darkGray}
                 />
                 <View style={styles.optionCopy}>
-                  <Text style={styles.optionTitle}>Desconsiderar</Text>
-                  <Text style={styles.optionHint}>
-                    O processo aparece como cancelado. Quem concluiu etapas pode pedir avaliação ou
-                    concordar em desconsiderar em até 7 dias. Sem resposta, a desconsideração é
-                    automática.
-                  </Text>
+                  <Text style={styles.optionTitle}>{t('deleteModal.disregard')}</Text>
+                  <Text style={styles.optionHint}>{t('deleteModal.disregardHint')}</Text>
                 </View>
               </Pressable>
             </>
           ) : (
-            <Text style={styles.body}>
-              Nenhuma etapa foi concluída. A exclusão remove esta demanda, sem impacto em
-              avaliações ou no histórico de eficiência.
-            </Text>
+            <Text style={styles.body}>{t('deleteModal.noneCompleted')}</Text>
           )}
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={styles.error}>{translateKnownError(t, error)}</Text> : null}
         </ScrollView>
 
         <View style={styles.actions}>
           <Button mode="outlined" onPress={onDismiss} style={styles.actionBtn} disabled={submitting}>
-            Voltar
+            {t('common.back')}
           </Button>
           <Button
             mode="contained"
@@ -133,7 +123,7 @@ export function DeleteProcessModal({
             loading={submitting}
             disabled={submitting}
           >
-            Confirmar
+            {t('common.confirm')}
           </Button>
         </View>
       </Modal>

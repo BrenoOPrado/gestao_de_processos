@@ -9,17 +9,18 @@ import { useAppTheme } from '@/theme';
 import { ColorSwatchField } from '@/components/settings/ColorSwatchField';
 import { lightPalette } from '@/config/theme';
 import { screenKeyboardBehavior } from '@/utils/keyboard';
+import { useI18n, translateKnownError } from '@/i18n';
+import { LanguageBar } from '@/components/settings/LanguageBar';
 
 function firstParam(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? '';
   return value ?? '';
 }
 
-const ROLE_LABEL = { manager: 'Gestor', employee: 'Colaborador' } as const;
-
 export default function RegisterScreen() {
   const { styles: __appStyles } = useAppTheme();
   const styles = __appStyles.registerScreenStyles;
+  const { t } = useI18n();
   const params = useLocalSearchParams<{ invite?: string; token?: string }>();
   const inviteId = firstParam(params.invite);
   const token = firstParam(params.token);
@@ -36,7 +37,11 @@ export default function RegisterScreen() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(isInvite);
 
-  const { createOrganization, acceptInvite, isLoading, error, clearError } = useAuthStore();
+  const createOrganization = useAuthStore((state) => state.createOrganization);
+  const acceptInvite = useAuthStore((state) => state.acceptInvite);
+  const isLoading = useAuthStore((state) => state.isLoading);
+  const error = useAuthStore((state) => state.error);
+  const clearError = useAuthStore((state) => state.clearError);
 
   useEffect(() => {
     if (!isInvite) return;
@@ -52,7 +57,7 @@ export default function RegisterScreen() {
       .catch((err: unknown) => {
         if (!active) return;
         setPreview(null);
-        setPreviewError(err instanceof Error ? err.message : 'Convite inválido.');
+        setPreviewError(err instanceof Error ? err.message : t('auth.invalidInvite'));
       })
       .finally(() => {
         if (active) setLoadingPreview(false);
@@ -89,35 +94,32 @@ export default function RegisterScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={screenKeyboardBehavior}
-    >
-      <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>{isInvite ? 'Aceitar convite' : 'Criar organização'}</Text>
+    <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={__appStyles.screenFill}
+        behavior={screenKeyboardBehavior}
+      >
+        <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>{isInvite ? t('auth.acceptInvite') : t('auth.createOrganization')}</Text>
         <Text style={styles.subtitle}>
-          {isInvite
-            ? 'O convite vale por 12 horas e só pode ser usado uma vez.'
-            : 'Você será o primeiro gestor. Depois convide a equipe por e-mail.'}
+          {isInvite ? t('auth.inviteTtl') : t('auth.firstManager')}
         </Text>
 
         {isInvite && loadingPreview ? (
-          <HelperText type="info">Carregando convite…</HelperText>
+          <HelperText type="info">{t('auth.loadingInvite')}</HelperText>
         ) : null}
 
-        {previewError ? <HelperText type="error">{previewError}</HelperText> : null}
+        {previewError ? <HelperText type="error">{translateKnownError(t, previewError)}</HelperText> : null}
 
         {preview && !inviteUsable ? (
-          <HelperText type="error">
-            Este convite já foi usado ou expirou. Peça ao gestor que envie novamente.
-          </HelperText>
+          <HelperText type="error">{t('auth.inviteUsed')}</HelperText>
         ) : null}
 
         {preview && inviteUsable ? (
           <View style={styles.inviteBox}>
             <Text style={styles.inviteOrg}>{preview.organizationName}</Text>
             <Text style={styles.inviteMeta}>
-              {ROLE_LABEL[preview.role]} · {preview.email}
+              {t(`domain.role.${preview.role}`)} · {preview.email}
             </Text>
           </View>
         ) : null}
@@ -125,13 +127,13 @@ export default function RegisterScreen() {
         {!isInvite ? (
           <>
             <TextInput
-              label="Nome da organização"
+              label={t('auth.organizationName')}
               value={organizationName}
               onChangeText={setOrganizationName}
               mode="outlined"
             />
             <TextInput
-              label="E-mail"
+              label={t('auth.email')}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -139,33 +141,31 @@ export default function RegisterScreen() {
               mode="outlined"
               style={styles.input}
             />
-            <Text style={styles.hint}>
-              Cores da organização (opcional). Puxe as barras RGB; depois cada pessoa escolhe claro, escuro ou este tema.
-            </Text>
-            <ColorSwatchField label="Cor principal" value={primary} onChange={setPrimary} />
-            <ColorSwatchField label="Cor secundária" value={secondary} onChange={setSecondary} />
-            <ColorSwatchField label="Cor de destaque" value={accent} onChange={setAccent} />
+            <Text style={styles.hint}>{t('auth.brandHint')}</Text>
+            <ColorSwatchField label={t('color.primary')} value={primary} onChange={setPrimary} />
+            <ColorSwatchField label={t('color.secondary')} value={secondary} onChange={setSecondary} />
+            <ColorSwatchField label={t('color.accent')} value={accent} onChange={setAccent} />
           </>
         ) : null}
 
         <TextInput
-          label="Seu nome"
+          label={t('auth.yourName')}
           value={name}
           onChangeText={setName}
           mode="outlined"
           style={styles.input}
         />
         <TextInput
-          label="Senha"
+          label={t('auth.password')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
           mode="outlined"
           style={styles.input}
         />
-        <Text style={styles.hint}>Mínimo de {MIN_PASSWORD_LENGTH} caracteres.</Text>
+        <Text style={styles.hint}>{t('auth.minPassword', { count: MIN_PASSWORD_LENGTH })}</Text>
 
-        {error ? <HelperText type="error">{error}</HelperText> : null}
+        {error ? <HelperText type="error">{translateKnownError(t, error)}</HelperText> : null}
 
         <Button
           mode="contained"
@@ -174,12 +174,14 @@ export default function RegisterScreen() {
           disabled={isInvite && !inviteUsable}
           style={styles.submit}
         >
-          {isInvite ? 'Entrar na organização' : 'Criar organização'}
+          {isInvite ? t('auth.joinOrganization') : t('auth.createOrganization')}
         </Button>
         <Button mode="text" onPress={() => router.back()}>
-          Voltar ao login
+          {t('auth.backToLogin')}
         </Button>
       </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+      <LanguageBar />
+    </View>
   );
 }

@@ -4,7 +4,7 @@ import path from 'path';
 import { createHash } from 'crypto';
 import BetterSqlite3 from 'better-sqlite3';
 import { encryptText, decryptText } from '../security/feedback-crypto';
-import { applyPersistedDatabase, MOCK_DATABASE } from '@mock';
+import { applyPersistedDatabase, MOCK_DATABASE, sanitizeMockNotifications } from '@mock';
 import type { MockDatabase, MockUser } from '@mock/types';
 import { config } from '../config';
 import { SCHEMA_SQL, SCHEMA_VERSION } from './schema';
@@ -426,6 +426,7 @@ function replaceSnapshot(db: SqliteDatabase, snapshot: MockDatabase): void {
 
 export function persistWorkingDatabase(): void {
   if (!sqlite) return;
+  sanitizeMockNotifications();
   const hash = snapshotHash(MOCK_DATABASE);
   if (hash === lastSnapshotHash) return;
   replaceSnapshot(sqlite, MOCK_DATABASE);

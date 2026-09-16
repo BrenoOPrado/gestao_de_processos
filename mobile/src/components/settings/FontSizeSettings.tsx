@@ -4,10 +4,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '@/theme';
 import { useAuthStore } from '@/stores';
 import {
-  APP_FONT_SIZE_PREFERENCE_LABELS,
   APP_FONT_SIZE_PREFERENCES,
   AppFontSizePreference,
 } from '@/types';
+import { useI18n } from '@/i18n';
 
 const ICONS: Record<AppFontSizePreference, keyof typeof MaterialCommunityIcons.glyphMap> = {
   normal: 'format-size',
@@ -32,6 +32,7 @@ export function FontSizeSettings({ busy = false }: FontSizeSettingsProps) {
   const preference = useAuthStore((state) => state.session?.profile.fontSizePreference) ?? 'normal';
   const updateFontSizePreference = useAuthStore((state) => state.updateFontSizePreference);
   const refreshUser = useAuthStore((state) => state.refreshUser);
+  const { t } = useI18n();
 
   useEffect(() => {
     void refreshUser();
@@ -39,10 +40,7 @@ export function FontSizeSettings({ busy = false }: FontSizeSettingsProps) {
 
   return (
     <View style={ui.stackMd}>
-      <Text style={ui.optionHint}>
-        Toque no cartão para aplicar. Médio e grande aumentam o texto em todo o aplicativo; o
-        conteúdo se reorganiza para continuar visível.
-      </Text>
+      <Text style={ui.optionHint}>{t('settings.fontHint')}</Text>
       <View style={ui.themeGrid}>
         {APP_FONT_SIZE_PREFERENCES.map((option) => {
           const active = preference === option;
@@ -70,7 +68,7 @@ export function FontSizeSettings({ busy = false }: FontSizeSettingsProps) {
                   size={16}
                   color={active ? colors.indigo : colors.nearBlack}
                 />
-                <Text style={ui.themeCardLabel}>{APP_FONT_SIZE_PREFERENCE_LABELS[option]}</Text>
+                <Text style={ui.themeCardLabel}>{t(`fontSize.${option}`)}</Text>
                 {active ? (
                   <MaterialCommunityIcons name="check-circle" size={16} color={colors.indigo} />
                 ) : null}

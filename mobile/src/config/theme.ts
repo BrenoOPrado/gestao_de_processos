@@ -160,7 +160,13 @@ export function isDarkPalette(palette: ColorPalette): boolean {
   return relativeLuminance(palette.canvas) < 0.45;
 }
 
-export function createPaperTheme(palette: ColorPalette, fontScale = 1) {
+function paperThemeCacheKey(palette: ColorPalette, fontScale: number): string {
+  return `${fontScale}|${palette.canvas}|${palette.indigo}|${palette.purple}|${palette.green}|${palette.red}|${palette.surface}|${palette.surfaceRaised}|${palette.surfaceOverlay}|${palette.surfaceInput}|${palette.surfaceHover}|${palette.nearBlack}|${palette.darkGray}|${palette.muted}|${palette.disabled}|${palette.border}|${palette.borderStrong}|${palette.scrim}|${palette.onIndigo}`;
+}
+
+let cachedPaperTheme: { key: string; value: ReturnType<typeof buildPaperTheme> } | null = null;
+
+function buildPaperTheme(palette: ColorPalette, fontScale = 1) {
   const dark = isDarkPalette(palette);
   const base = dark ? MD3DarkTheme : MD3LightTheme;
   return {
@@ -218,6 +224,14 @@ function scalePaperFonts(fonts: typeof MD3LightTheme.fonts, scale: number): type
     };
   }
   return next as typeof fonts;
+}
+
+export function createPaperTheme(palette: ColorPalette, fontScale = 1) {
+  const key = paperThemeCacheKey(palette, fontScale);
+  if (cachedPaperTheme?.key === key) return cachedPaperTheme.value;
+  const value = buildPaperTheme(palette, fontScale);
+  cachedPaperTheme = { key, value };
+  return value;
 }
 
 export const paperTheme = createPaperTheme(lightPalette);

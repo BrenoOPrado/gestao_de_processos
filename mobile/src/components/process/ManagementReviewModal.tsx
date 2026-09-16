@@ -9,6 +9,7 @@ import {
 } from '@/types';
 import { submitManagementReview } from '@/services/management-review.service';
 import { useAppTheme } from '@/theme';
+import { translateKnownError, translateReviewPrompt, useI18n } from '@/i18n';
 
 interface ManagementReviewModalProps {
   review: ManagementReviewPending | null;
@@ -27,6 +28,7 @@ export function ManagementReviewModal({
 }: ManagementReviewModalProps) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managementReviewStyles;
+  const { t } = useI18n();
   const [scores, setScores] = useState<Record<string, number>>({});
   const [justifications, setJustifications] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function ManagementReviewModal({
       onSubmitted?.();
       onDismiss();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível enviar a avaliação.');
+      setError(caught instanceof Error ? caught.message : t('errors.review'));
     } finally {
       setSaving(false);
     }
@@ -70,21 +72,18 @@ export function ManagementReviewModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.shell}>
-        <Text style={styles.title}>Avaliação da gestão</Text>
-        <Text style={styles.subtitle}>
-          Sua resposta é anônima. O gestor vê só as notas agregadas e as justificativas sem
-          identificar quem escreveu.
-        </Text>
+        <Text style={styles.title}>{t('review.title')}</Text>
+        <Text style={styles.subtitle}>{t('review.subtitle')}</Text>
 
         <ScrollView nestedScrollEnabled style={styles.scroll}>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={styles.error}>{translateKnownError(t, error)}</Text> : null}
           {topics.map((topic, index) => {
             const selected = scores[topic.id];
             return (
               <View key={topic.id} style={styles.topicCard}>
                 <View style={styles.topicHeader}>
                   <Text style={styles.topicIndex}>{index + 1}</Text>
-                  <Text style={styles.topicPrompt}>{topic.prompt}</Text>
+                  <Text style={styles.topicPrompt}>{translateReviewPrompt(t, topic.prompt)}</Text>
                 </View>
                 <View style={styles.scoreGrid}>
                   {SCORE_OPTIONS.map((score) => {
@@ -103,7 +102,7 @@ export function ManagementReviewModal({
                   })}
                 </View>
                 <TextInput
-                  label="Justificativa"
+                  label={t('review.justification')}
                   value={justifications[topic.id] ?? ''}
                   onChangeText={(value) =>
                     setJustifications((current) => ({ ...current, [topic.id]: value }))
@@ -119,7 +118,7 @@ export function ManagementReviewModal({
 
         <View style={styles.actions}>
           <Button mode="outlined" onPress={onDismiss} disabled={saving} style={styles.btn}>
-            Cancelar
+            {t('common.cancel')}
           </Button>
           <Button
             mode="contained"
@@ -129,7 +128,7 @@ export function ManagementReviewModal({
             style={styles.btn}
             buttonColor={colors.indigo}
           >
-            Confirmar
+            {t('common.confirm')}
           </Button>
         </View>
       </Modal>

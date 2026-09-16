@@ -11,13 +11,20 @@ import { Button, TextInput, HelperText } from 'react-native-paper';
 import { useAuthStore } from '@/stores';
 import { useAppTheme } from '@/theme';
 import { screenKeyboardBehavior } from '@/utils/keyboard';
+import { useI18n, translateKnownError } from '@/i18n';
+import { LanguageBar } from '@/components/settings/LanguageBar';
 
 export default function LoginScreen() {
   const { styles: allStyles } = useAppTheme();
   const styles = allStyles.loginScreenStyles;
+  const { t } = useI18n();
   const [email, setEmail] = useState('gestor@ascendra.demo');
   const [password, setPassword] = useState('demo123456');
-  const { login, enterDemo, isLoading, error, clearError } = useAuthStore();
+  const login = useAuthStore((state) => state.login);
+  const enterDemo = useAuthStore((state) => state.enterDemo);
+  const isLoading = useAuthStore((state) => state.isLoading);
+  const error = useAuthStore((state) => state.error);
+  const clearError = useAuthStore((state) => state.clearError);
 
   const handleLogin = async () => {
     clearError();
@@ -40,20 +47,21 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={screenKeyboardBehavior}
-    >
-      <ScrollView style={allStyles.screenFill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={allStyles.screenFill}
+        behavior={screenKeyboardBehavior}
+      >
+        <ScrollView style={allStyles.screenFill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Image source={require('../../assets/images/icon.png')} style={styles.logo} />
           <Text style={styles.brand}>ASCENDRA</Text>
-          <Text style={styles.subtitle}>Gestão inteligente de processos e tarefas</Text>
+          <Text style={styles.subtitle}>{t('auth.subtitle')}</Text>
         </View>
 
         <View style={styles.form}>
           <TextInput
-            label="E-mail"
+            label={t('auth.email')}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -61,7 +69,7 @@ export default function LoginScreen() {
             mode="outlined"
           />
           <TextInput
-            label="Senha"
+            label={t('auth.password')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -69,27 +77,29 @@ export default function LoginScreen() {
             style={styles.input}
           />
 
-          {error ? <HelperText type="error">{error}</HelperText> : null}
+          {error ? <HelperText type="error">{translateKnownError(t, error)}</HelperText> : null}
 
           <Button mode="contained" onPress={handleLogin} loading={isLoading} style={styles.button}>
-            Entrar
+            {t('auth.enter')}
           </Button>
 
           <View style={styles.demoBox}>
-            <Text style={styles.demoTitle}>Contas de demonstração</Text>
+            <Text style={styles.demoTitle}>{t('auth.demoTitle')}</Text>
             <Button mode="outlined" onPress={() => handleDemo('manager')} style={styles.demoButton}>
-              Entrar como Gestor
+              {t('auth.demoManager')}
             </Button>
             <Button mode="outlined" onPress={() => handleDemo('employee')} style={styles.demoButton}>
-              Entrar como Funcionário
+              {t('auth.demoEmployee')}
             </Button>
           </View>
 
           <Link href="/(auth)/register" asChild>
-            <Button mode="text">Criar organização</Button>
+            <Button mode="text">{t('auth.createOrganization')}</Button>
           </Link>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+      <LanguageBar />
+    </View>
   );
 }

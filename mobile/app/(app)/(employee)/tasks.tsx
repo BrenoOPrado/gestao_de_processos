@@ -12,7 +12,6 @@ import { ManagementReviewModal } from '@/components/process/ManagementReviewModa
 import { useAppTheme } from '@/theme';
 import {
   Step,
-  StepStatus,
   ProcessWithSteps,
   OverloadAssignmentConsentView,
   ManagementReviewPending,
@@ -35,24 +34,25 @@ import {
   isStepCurrentlyActionable,
   getIncompletePrerequisites,
 } from '@/domain/step-completion';
-import { formatDeadline } from '@/domain/date-format';
 import { useCurrentUser, useProcessesStore, useAuthStore, useProcessDistributionStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
-
-const STATUS_LABEL: Record<StepStatus, string> = {
-  pending: 'Pendente',
-  assigned: 'Aguardando início',
-  in_progress: 'Em andamento',
-  completed: 'Concluída',
-  completed_with_caveat: 'Concluída com ressalva',
-  blocked: 'Bloqueada',
-};
+import {
+  countLabel,
+  formatDeadlineLabel,
+  formatStepLabel,
+  isNoDeadline,
+  statusLabel,
+  translateKnownError,
+  translateReviewPrompt,
+  useI18n,
+} from '@/i18n';
 
 export default function EmployeeTasksScreen() {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.employeeTasksStyles;
   const reviewStyles = __appStyles.managementReviewStyles;
+  const { t } = useI18n();
   const user = useCurrentUser();
   const router = useRouter();
   const version = useProcessesStore((state) => state.version);
@@ -135,7 +135,7 @@ export default function EmployeeTasksScreen() {
       syncProcesses();
       await refreshUser();
     } catch (caught) {
-      setConsentError(caught instanceof Error ? caught.message : 'Não foi possível registrar a resposta.');
+      setConsentError(caught instanceof Error ? caught.message : t('errors.consent'));
     } finally {
       setConsentBusy(false);
     }
@@ -144,36 +144,42 @@ export default function EmployeeTasksScreen() {
   return (
     <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
-        <Text style={styles.title}>Minhas Tarefas</Text>
+        <Text style={styles.title}>{t('tasks.title')}</Text>
         <Text style={styles.subtitle}>
-          {available.length} disponível{available.length === 1 ? '' : 'is'} · {waiting.length}{' '}
-          aguardando
+          {t('tasks.subtitle', {
+            available: countLabel(t, 'tasks.availableOne', 'tasks.availableMany', available.length),
+            waiting: waiting.length,
+          })}
         </Text>
       </View>
 
       {pendingReviews.map((review) => (
         <Card key={review.cycleId} style={reviewStyles.banner}>
-          <Text style={reviewStyles.bannerTitle}>Avaliação da gestão</Text>
+          <Text style={reviewStyles.bannerTitle}>{t('tasks.reviewBanner')}</Text>
           <Text style={reviewStyles.bannerHint}>
-            {review.topics[0]?.prompt ?? `Como avalia a gestão de '${review.managerName}'?`} Sua
-            resposta é anônima.
+            {t('tasks.reviewHint', {
+              prompt: translateReviewPrompt(
+                t,
+                review.topics[0]?.prompt ?? t('tasks.reviewFallback', { name: review.managerName }),
+              ),
+            })}
           </Text>
           <Pressable onPress={() => setReviewTarget(review)} style={reviewStyles.bannerButton}>
             <MaterialCommunityIcons name="star-outline" size={16} color={colors.onIndigo} />
-            <Text style={reviewStyles.bannerButtonText}>Responder avaliação</Text>
+            <Text style={reviewStyles.bannerButtonText}>{t('tasks.respondReview')}</Text>
           </Pressable>
         </Card>
       ))}
 
       {canManage ? (
         <GrantedAccessCard
-          title="Acessos liberados pelo gestor"
+          title={t('tasks.grantedTitle')}
           actions={[
             ...(allowCreate
               ? [
                   {
                     key: 'create',
-                    label: 'Criar processo',
+                    label: t('process.create'),
                     icon: 'plus' as const,
                     variant: 'primary' as const,
                     onPress: () => {
@@ -185,7 +191,7 @@ export default function EmployeeTasksScreen() {
               : []),
             {
               key: 'manage',
-              label: 'Abrir gestão',
+              label: t('tasks.openManage'),
               icon: 'folder-edit-outline' as const,
               variant: 'secondary' as const,
               onPress: () => router.push('/(app)/(employee)/manage'),
@@ -195,41 +201,40 @@ export default function EmployeeTasksScreen() {
       ) : null}
 
       <Card>
-        <Text style={styles.capacityLabel}>Sua capacidade semanal ({effort.weeklyCapacity()})</Text>
+        <Text style={styles.capacityLabel}>{t('tasks.weeklyCapacity', { capacity: effort.weeklyCapacity() })}</Text>
         <CapacityBar percentage={capacity} />
         <Text style={styles.loadSummary}>
-          {capacity}% da capacidade · {processLoads.length} processo
-          {processLoads.length === 1 ? '' : 's'}
+          {t('tasks.loadSummary', {
+            pct: capacity,
+            processes: countLabel(t, 'counts.processOne', 'counts.processMany', processLoads.length),
+          })}
         </Text>
         {processLoads.map((load) => (
           <View key={load.processId} style={styles.processLoadRow}>
             <Text style={styles.processLoadTitle} numberOfLines={1}>
               {load.processTitle}
             </Text>
-            <Text style={styles.processLoadHours}>urg. {Math.round(load.urgency)}%</Text>
+            <Text style={styles.processLoadHours}>
+              {t('processes.urgency', { pct: Math.round(load.urgency) })}
+            </Text>
           </View>
         ))}
         {capacity >= 95 && (
-          <Text style={styles.blockedHint}>
-            Você está acima da capacidade. Novas atribuições só entram na sua lista depois que você
-            aceitar, com uma mensagem.
-          </Text>
+          <Text style={styles.blockedHint}>{t('tasks.overCapacity')}</Text>
         )}
       </Card>
 
       {overloadConsents.length > 0 ? (
         <View style={styles.overloadGroup}>
-          <Text style={styles.overloadTitle}>Atribuições acima da capacidade</Text>
-          <Text style={styles.overloadHint}>
-            Aceite ou recuse cada etapa. A mensagem é obrigatória e chega ao gestor.
-          </Text>
-          {consentError ? <Text style={styles.overloadError}>{consentError}</Text> : null}
+          <Text style={styles.overloadTitle}>{t('tasks.overloadTitle')}</Text>
+          <Text style={styles.overloadHint}>{t('tasks.overloadHint')}</Text>
+          {consentError ? <Text style={styles.overloadError}>{translateKnownError(t, consentError)}</Text> : null}
           {overloadConsents.map((consent) => (
             <Card key={consent.id} style={styles.overloadCard}>
               <Text style={styles.overloadProcess}>{consent.processTitle}</Text>
               <Text style={styles.overloadStep}>{consent.stepTitle}</Text>
               <Text style={styles.overloadPct}>
-                Carga projetada em {consent.projectedPercentage}%
+                {t('tasks.projected', { pct: consent.projectedPercentage })}
               </Text>
               <View style={styles.overloadActions}>
                 <Pressable
@@ -239,7 +244,7 @@ export default function EmployeeTasksScreen() {
                   }}
                   style={styles.overloadAccept}
                 >
-                  <Text style={styles.overloadAcceptText}>Aceitar</Text>
+                  <Text style={styles.overloadAcceptText}>{t('common.accept')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
@@ -248,7 +253,7 @@ export default function EmployeeTasksScreen() {
                   }}
                   style={styles.overloadDecline}
                 >
-                  <Text style={styles.overloadDeclineText}>Recusar</Text>
+                  <Text style={styles.overloadDeclineText}>{t('common.decline')}</Text>
                 </Pressable>
               </View>
             </Card>
@@ -257,10 +262,10 @@ export default function EmployeeTasksScreen() {
       ) : null}
 
       <View style={styles.group}>
-        <Text style={styles.groupTitle}>Disponíveis para fazer</Text>
+        <Text style={styles.groupTitle}>{t('tasks.availableGroup')}</Text>
         {available.length === 0 ? (
           <Card>
-            <Text style={styles.emptyText}>Nenhuma etapa disponível para você no momento.</Text>
+            <Text style={styles.emptyText}>{t('tasks.emptyAvailable')}</Text>
           </Card>
         ) : (
           available.map(({ step, process }) => (
@@ -276,11 +281,8 @@ export default function EmployeeTasksScreen() {
 
       {waiting.length > 0 && (
         <View style={styles.group}>
-          <Text style={styles.groupTitle}>Aguardando etapas anteriores</Text>
-          <Text style={styles.groupSubtitle}>
-            Ainda não é possível concluir — depende de etapas que outros responsáveis precisam
-            finalizar antes.
-          </Text>
+          <Text style={styles.groupTitle}>{t('tasks.waitingGroup')}</Text>
+          <Text style={styles.groupSubtitle}>{t('tasks.waitingHint')}</Text>
           {waiting.map(({ step, process }) => (
             <WaitingTaskCard key={step.id} step={step} process={process} />
           ))}
@@ -336,9 +338,10 @@ function TaskHeader({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.employeeTasksStyles;
+  const { t } = useI18n();
   const assigneeCount = getStepAssigneeIds(step).length;
   const category = process?.category ?? 'active';
-  const deadlineDisplay = formatDeadline(step.deadline ?? process?.deadline);
+  const deadlineDisplay = formatDeadlineLabel(t, step.deadline ?? process?.deadline);
 
   return (
     <>
@@ -351,13 +354,14 @@ function TaskHeader({
       </View>
       <View style={styles.meta}>
         <Text style={styles.metaText}>
-          Prazo: {deadlineDisplay === 'Sem prazo' ? '—' : deadlineDisplay}
+          {t('tasks.deadline', { value: isNoDeadline(step.deadline ?? process?.deadline) ? '—' : deadlineDisplay })}
         </Text>
       </View>
       {assigneeCount > 1 && (
         <Text style={styles.sharedHint}>
-          Etapa compartilhada com {assigneeCount - 1} outro
-          {assigneeCount - 1 === 1 ? '' : 's'}
+          {assigneeCount - 1 === 1
+            ? t('tasks.sharedOne')
+            : t('tasks.sharedMany', { count: assigneeCount - 1 })}
         </Text>
       )}
     </>
@@ -375,9 +379,10 @@ function AvailableTaskCard({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.employeeTasksStyles;
+  const { t } = useI18n();
   const [showDescription, setShowDescription] = useState(false);
   const stepLabel = process
-    ? computeStepDisplayLabels(process.steps).get(step.id)?.displayLabel
+    ? formatStepLabel(t, computeStepDisplayLabels(process.steps).get(step.id)?.shortLabel)
     : undefined;
 
   return (
@@ -385,18 +390,18 @@ function AvailableTaskCard({
       <Pressable onPress={() => setShowDescription((value) => !value)}>
         <TaskHeader step={step} process={process} stepLabel={stepLabel} />
         {step.description && !showDescription && (
-          <Text style={styles.descriptionHint}>Toque para ver como realizar</Text>
+          <Text style={styles.descriptionHint}>{t('tasks.tapHow')}</Text>
         )}
         {showDescription && (
           <View style={styles.descriptionBox}>
-            <Text style={styles.descriptionLabel}>Como realizar</Text>
+            <Text style={styles.descriptionLabel}>{t('tasks.howTo')}</Text>
             <Text style={styles.descriptionText}>{step.description}</Text>
           </View>
         )}
       </Pressable>
       <Pressable onPress={onComplete} style={styles.completeButton}>
         <MaterialCommunityIcons name="check-circle-outline" size={16} color={colors.onGreen} />
-        <Text style={styles.completeButtonText}>Concluir etapa</Text>
+        <Text style={styles.completeButtonText}>{t('tasks.completeStep')}</Text>
       </Pressable>
     </Card>
   );
@@ -405,10 +410,13 @@ function AvailableTaskCard({
 function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithSteps }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.employeeTasksStyles;
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const allSteps = process?.steps ?? [];
   const labels = useMemo(() => computeStepDisplayLabels(allSteps), [allSteps]);
-  const stepLabel = labels.get(step.id)?.displayLabel;
+  const stepLabel = labels.get(step.id)?.shortLabel
+    ? formatStepLabel(t, labels.get(step.id)?.shortLabel)
+    : undefined;
 
   const missing = useMemo(
     () => (process ? getIncompletePrerequisites(step, allSteps) : []),
@@ -419,7 +427,7 @@ function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithS
   const currentLabel = currentReference
     .map((item) => {
       const short = labels.get(item.id)?.shortLabel;
-      return short ? `Etapa ${short}` : item.title;
+      return short ? formatStepLabel(t, short) : item.title;
     })
     .join(', ');
 
@@ -429,15 +437,16 @@ function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithS
 
       <View style={styles.waitingBadge}>
         <MaterialCommunityIcons name="lock-clock" size={13} color={colors.muted} />
-        <Text style={styles.waitingBadgeText}>Aguardando etapas anteriores</Text>
+        <Text style={styles.waitingBadgeText}>{t('tasks.waitingBadge')}</Text>
       </View>
 
       <Pressable onPress={() => setExpanded((value) => !value)} style={styles.waitingToggle}>
         <Text style={styles.currentStageText}>
-          No momento: <Text style={styles.currentStageValue}>{currentLabel || '—'}</Text>
+          {t('tasks.currently')}
+          <Text style={styles.currentStageValue}>{currentLabel || '—'}</Text>
         </Text>
         <Text style={styles.expandHint}>
-          {expanded ? 'Toque para ocultar' : 'Toque para ver o que falta'}
+          {expanded ? t('tasks.tapHide') : t('tasks.tapMissing')}
         </Text>
       </Pressable>
 
@@ -459,7 +468,7 @@ function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithS
                     {item.title}
                   </Text>
                   <Text style={[styles.stepRowStatus, isCurrent && styles.stepRowStatusCurrent]}>
-                    {isCurrent ? 'Etapa atual' : STATUS_LABEL[item.status]}
+                    {isCurrent ? t('tasks.currentStep') : statusLabel(t, item.status, true)}
                   </Text>
                 </View>
               </View>
@@ -473,7 +482,7 @@ function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithS
               <Text style={styles.stepRowTitle} numberOfLines={1}>
                 {step.title}
               </Text>
-              <Text style={styles.stepRowStatusTarget}>Sua etapa</Text>
+              <Text style={styles.stepRowStatusTarget}>{t('tasks.yourStep')}</Text>
             </View>
           </View>
         </View>

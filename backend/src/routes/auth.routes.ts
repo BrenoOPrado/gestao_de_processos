@@ -70,10 +70,15 @@ export async function authRoutes(app: FastifyInstance) {
     return auth.getSession(getActor(request));
   });
 
-  app.patch<{ Body: { themePreference?: string; fontSizePreference?: string } }>(
+  app.patch<{ Body: { themePreference?: string; fontSizePreference?: string; languagePreference?: string } }>(
     '/auth/me',
     async (request) => {
-      return auth.updateAppearance(getActor(request), request.body ?? {});
+      const body = request.body ?? {};
+      return auth.updateAppearance(getActor(request), {
+        themePreference: typeof body.themePreference === 'string' ? body.themePreference : undefined,
+        fontSizePreference: typeof body.fontSizePreference === 'string' ? body.fontSizePreference : undefined,
+        languagePreference: typeof body.languagePreference === 'string' ? body.languagePreference : undefined,
+      });
     },
   );
 

@@ -49,6 +49,16 @@
       "expo-sharing",
       "@react-native-community/datetimepicker",
       [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["pt", "en"],
+            "android": ["pt-BR", "en"]
+          },
+          "supportsRTL": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

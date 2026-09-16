@@ -1,4 +1,5 @@
 import { AppNotification, NotificationType, Step, getStepAssigneeIds } from '@ascendra/shared';
+import { randomUUID } from 'crypto';
 import * as db from '../db';
 
 export function assigneesOfSteps(steps: Step[]): string[] {
@@ -18,12 +19,12 @@ export function notifyRecipients(
   },
 ): void {
   const seen = new Set<string>();
-  recipientIds.forEach((recipientId, index) => {
+  recipientIds.forEach((recipientId) => {
     if (!recipientId || seen.has(recipientId) || recipientId === input.actorId) return;
     if (!db.findUserById(recipientId)) return;
     seen.add(recipientId);
     const notification: AppNotification = {
-      id: `notif-${Date.now()}-${recipientId}-${index}`,
+      id: `notif-${randomUUID()}`,
       recipientId,
       type: input.type,
       title: input.title,

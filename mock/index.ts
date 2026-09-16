@@ -514,10 +514,33 @@ export function updateMockStep(stepId: string, patch: Partial<Step>): Step {
 }
 
 export function pushMockNotification(notification: AppNotification): void {
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.filter((item) => item.id !== notification.id);
   MOCK_DATABASE.notifications.unshift(notification);
 }
 
+function uniqueNotifications(list: AppNotification[]): AppNotification[] {
+  const seen = new Set<string>();
+  let changed = false;
+  const unique = list.map((notification, index) => {
+    if (!seen.has(notification.id)) {
+      seen.add(notification.id);
+      return notification;
+    }
+    changed = true;
+    let nextId = `${notification.id}-${index}`;
+    while (seen.has(nextId)) nextId = `${nextId}-dup`;
+    seen.add(nextId);
+    return { ...notification, id: nextId };
+  });
+  return changed ? unique : list;
+}
+
+export function sanitizeMockNotifications(): void {
+  MOCK_DATABASE.notifications = uniqueNotifications(MOCK_DATABASE.notifications);
+}
+
 export function getMockNotifications(userId?: string): AppNotification[] {
+  sanitizeMockNotifications();
   const list = MOCK_DATABASE.notifications;
   if (!userId) return list;
   return list.filter((notification) => notification.recipientId === userId);

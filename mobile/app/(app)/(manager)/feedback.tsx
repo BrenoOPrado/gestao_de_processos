@@ -8,6 +8,7 @@ import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ActivityFeedbackModal } from '@/components/process/ActivityFeedbackModal';
 import { spacing } from '@/config/theme';
 import { useAppTheme } from '@/theme';
+import { formatStepLabel, useI18n } from '@/i18n';
 import {
   listPendingInheritedProblems,
   listProcessesPendingFeedback,
@@ -24,6 +25,7 @@ import type { InheritedProblemClaim } from '@/types';
 export default function ManagerFeedbackScreen() {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerFeedbackStyles;
+  const { t } = useI18n();
   const user = useCurrentUser();
   const version = useProcessesStore((state) => state.version);
   const syncProcesses = useProcessesStore((state) => state.syncFromMock);
@@ -97,8 +99,8 @@ export default function ManagerFeedbackScreen() {
       decision,
       managerNote:
         decision === 'confirmed'
-          ? 'Impedimento confirmado pelo gestor.'
-          : 'Impedimento rejeitado — etapa avaliada normalmente.',
+          ? t('feedback.confirmNote')
+          : t('feedback.rejectNote'),
     });
     syncProcesses();
   };
@@ -106,16 +108,14 @@ export default function ManagerFeedbackScreen() {
   return (
     <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
       <View>
-        <Text style={styles.title}>Feedback e Validações</Text>
-        <Text style={styles.subtitle}>
-          Valide impedimentos reportados e avalie atividades concluídas
-        </Text>
+        <Text style={styles.title}>{t('feedback.title')}</Text>
+        <Text style={styles.subtitle}>{t('feedback.subtitle')}</Text>
       </View>
 
-      <Text style={styles.section}>Impedimentos pendentes ({pendingClaims.length})</Text>
+      <Text style={styles.section}>{t('feedback.pendingClaims', { count: pendingClaims.length })}</Text>
       {pendingClaims.length === 0 && (
         <Card>
-          <Text style={styles.empty}>Nenhum impedimento aguardando validação.</Text>
+          <Text style={styles.empty}>{t('feedback.emptyClaims')}</Text>
         </Card>
       )}
       {pendingClaims.map((claim) => (
@@ -127,10 +127,10 @@ export default function ManagerFeedbackScreen() {
         />
       ))}
 
-      <Text style={styles.section}>Atividades aguardando feedback ({pendingFeedback.length})</Text>
+      <Text style={styles.section}>{t('feedback.pendingActivities', { count: pendingFeedback.length })}</Text>
       {pendingFeedback.length === 0 && (
         <Card>
-          <Text style={styles.empty}>Nenhuma atividade concluída pendente de avaliação.</Text>
+          <Text style={styles.empty}>{t('feedback.emptyActivities')}</Text>
         </Card>
       )}
       {sortedPendingFeedback.map((process) => {
@@ -141,7 +141,7 @@ export default function ManagerFeedbackScreen() {
               <View style={styles.requestedBanner}>
                 <MaterialCommunityIcons name="alert-circle-outline" size={14} color={colors.red} />
                 <Text style={styles.requestedBannerText}>
-                  Avaliação solicitada após cancelamento
+                  {t('feedback.requestedBanner')}
                 </Text>
               </View>
             )}
@@ -151,14 +151,14 @@ export default function ManagerFeedbackScreen() {
             </View>
             <Text style={requestedAfterCancel ? styles.requestedHint : styles.hint}>
               {requestedAfterCancel
-                ? 'Avalie apenas as etapas já iniciadas'
+                ? t('feedback.requestedHint')
                 : process.status === 'cancelled'
-                  ? 'Processo encerrado — avalie apenas as etapas já iniciadas'
-                  : 'Nota geral e atribuição de causa por etapa'}
+                  ? t('feedback.cancelledHint')
+                  : t('feedback.defaultHint')}
             </Text>
             <Pressable onPress={() => setFeedbackProcessId(process.id)} style={styles.evaluateButton}>
               <MaterialCommunityIcons name="clipboard-check-outline" size={14} color={colors.onIndigo} />
-              <Text style={styles.evaluateButtonText}>Avaliar</Text>
+              <Text style={styles.evaluateButtonText}>{t('common.evaluate')}</Text>
             </Pressable>
           </Card>
         );
@@ -192,6 +192,7 @@ function PendingClaimCard({
 }) {
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerFeedbackStyles;
+  const { t } = useI18n();
   const { data: process = null } = useAsyncData(
     () => getProcessWithSteps(claim.processId).catch(() => null),
     [claim.processId],
@@ -202,21 +203,29 @@ function PendingClaimCard({
   return (
     <Card style={styles.card}>
       <Text style={styles.cardTitle}>{process?.title ?? claim.processId}</Text>
-      <Text style={styles.meta}>Reportado por {reporterName}</Text>
+      <Text style={styles.meta}>{t('feedback.reportedBy', { name: reporterName })}</Text>
       <Text style={styles.meta}>
-        Etapa atual: {labels.get(claim.stepId)?.displayLabel ?? claim.stepId}
+        {t('feedback.currentStep', {
+          label: labels.get(claim.stepId)?.shortLabel
+            ? formatStepLabel(t, labels.get(claim.stepId)?.shortLabel)
+            : claim.stepId,
+        })}
       </Text>
       <Text style={styles.meta}>
-        Etapa anterior: {labels.get(claim.attributedStepId)?.displayLabel ?? claim.attributedStepId}
+        {t('feedback.previousStep', {
+          label: labels.get(claim.attributedStepId)?.shortLabel
+            ? formatStepLabel(t, labels.get(claim.attributedStepId)?.shortLabel)
+            : claim.attributedStepId,
+        })}
         {attributed ? ` — ${attributed.title}` : ''}
       </Text>
       <Text style={styles.description}>{claim.description}</Text>
       <View style={styles.actions}>
         <Button mode="outlined" onPress={() => onResolve(claim.id, 'rejected')} style={styles.btn}>
-          Rejeitar
+          {t('feedback.reject')}
         </Button>
         <Button mode="contained" onPress={() => onResolve(claim.id, 'confirmed')} style={styles.btn}>
-          Confirmar
+          {t('common.confirm')}
         </Button>
       </View>
     </Card>

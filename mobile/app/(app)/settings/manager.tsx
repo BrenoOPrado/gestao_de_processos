@@ -7,17 +7,20 @@ import { Card } from '@/components/ui/Card';
 import { ThemeAppearanceSettings } from '@/components/settings/ThemeAppearanceSettings';
 import { OrganizationThemeSettings } from '@/components/settings/OrganizationThemeSettings';
 import { FontSizeSettings } from '@/components/settings/FontSizeSettings';
+import { LanguageSettings } from '@/components/settings/LanguageSettings';
 import { useAppTheme } from '@/theme';
+import { translateKnownError, useI18n } from '@/i18n';
 import { useAuthStore, useCurrentUser, useCurrentOrganization, useIsManager } from '@/stores';
 import { api } from '@/services/api';
 import { canEditOrganizationEffortUnit, canEditOrganizationTheme, normalizeEffortUnitLabel } from '@/types';
 
-type SettingsSection = 'theme' | 'org-theme' | 'font-size' | 'effort-unit';
+type SettingsSection = 'theme' | 'org-theme' | 'font-size' | 'language' | 'effort-unit';
 
 export default function ManagerSettingsScreen() {
   const isManager = useIsManager();
   const { colors, styles } = useAppTheme();
   const ui = styles.settingsScreenStyles;
+  const { t } = useI18n();
   const user = useCurrentUser();
   const organization = useCurrentOrganization();
   const refreshUser = useAuthStore((s) => s.refreshUser);
@@ -41,11 +44,11 @@ export default function ManagerSettingsScreen() {
 
   return (
     <View style={ui.screen}>
-      <Pressable onPress={goBack} style={ui.back} accessibilityLabel="Voltar">
+      <Pressable onPress={goBack} style={ui.back} accessibilityLabel={t('common.back')}>
         <MaterialCommunityIcons name="chevron-left" size={24} color={colors.nearBlack} />
-        <Text style={ui.backLabel}>Voltar</Text>
+        <Text style={ui.backLabel}>{t('common.back')}</Text>
       </Pressable>
-      <Text style={ui.title}>Configurações</Text>
+      <Text style={ui.title}>{t('settings.title')}</Text>
 
       {section === 'theme' ? (
         <ScrollView contentContainerStyle={ui.scroll}>
@@ -58,6 +61,10 @@ export default function ManagerSettingsScreen() {
       ) : section === 'font-size' ? (
         <ScrollView contentContainerStyle={ui.scroll}>
           <FontSizeSettings />
+        </ScrollView>
+      ) : section === 'language' ? (
+        <ScrollView contentContainerStyle={ui.scroll}>
+          <LanguageSettings />
         </ScrollView>
       ) : section === 'effort-unit' && organization ? (
         <ScrollView contentContainerStyle={ui.scroll}>
@@ -75,7 +82,7 @@ export default function ManagerSettingsScreen() {
             accessibilityRole="button"
           >
             <MaterialCommunityIcons name="palette-outline" size={18} color={colors.nearBlack} />
-            <Text style={ui.itemLabel}>Tema</Text>
+            <Text style={ui.itemLabel}>{t('settings.theme')}</Text>
             <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
           </Pressable>
           <View style={ui.itemDivider} />
@@ -85,7 +92,17 @@ export default function ManagerSettingsScreen() {
             accessibilityRole="button"
           >
             <MaterialCommunityIcons name="format-size" size={18} color={colors.nearBlack} />
-            <Text style={ui.itemLabel}>Tamanho da letra</Text>
+            <Text style={ui.itemLabel}>{t('settings.fontSize')}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
+          </Pressable>
+          <View style={ui.itemDivider} />
+          <Pressable
+            onPress={() => setSection('language')}
+            style={({ pressed }) => [ui.item, pressed && ui.itemPressed]}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="translate" size={18} color={colors.nearBlack} />
+            <Text style={ui.itemLabel}>{t('settings.language')}</Text>
             <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
           </Pressable>
           {canEditTheme ? (
@@ -97,7 +114,7 @@ export default function ManagerSettingsScreen() {
                 accessibilityRole="button"
               >
                 <MaterialCommunityIcons name="domain" size={18} color={colors.nearBlack} />
-                <Text style={ui.itemLabel}>Tema da organização</Text>
+                <Text style={ui.itemLabel}>{t('settings.orgTheme')}</Text>
                 <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
               </Pressable>
             </>
@@ -109,7 +126,7 @@ export default function ManagerSettingsScreen() {
             accessibilityRole="button"
           >
             <MaterialCommunityIcons name="clock-outline" size={18} color={colors.nearBlack} />
-            <Text style={ui.itemLabel}>Unidade de eficiência</Text>
+            <Text style={ui.itemLabel}>{t('settings.effortUnit')}</Text>
             <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
           </Pressable>
         </View>
@@ -128,6 +145,7 @@ function EffortUnitSettings({
   onSaved: () => Promise<void>;
 }) {
   const { styles } = useAppTheme();
+  const { t } = useI18n();
   const profileStyles = styles.profileScreenStyles;
   const [label, setLabel] = useState(currentLabel);
   const [saving, setSaving] = useState(false);
@@ -144,7 +162,7 @@ function EffortUnitSettings({
       await api.organizations.update({ effortUnitLabel: label });
       await onSaved();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Não foi possível salvar.');
+      setError(caught instanceof Error ? caught.message : t('settings.saveError'));
     } finally {
       setSaving(false);
     }
@@ -152,31 +170,27 @@ function EffortUnitSettings({
 
   return (
     <Card style={profileStyles.effortCard}>
-      <Text style={profileStyles.effortTitle}>Unidade de eficiência</Text>
+      <Text style={profileStyles.effortTitle}>{t('settings.effortUnit')}</Text>
       {canEdit ? (
         <>
-          <Text style={profileStyles.effortHint}>
-            Os números das etapas (estimativa, realizado e carga) usam este texto ao lado.
-            Exemplos: h, min, cliques, atendimentos.
-          </Text>
+          <Text style={profileStyles.effortHint}>{t('settings.effortHint')}</Text>
           <TextInput
-            label="Unidade"
+            label={t('settings.effortUnitLabel')}
             value={label}
             onChangeText={setLabel}
             mode="outlined"
             dense
             maxLength={24}
-            placeholder="h, min, cliques..."
+            placeholder={t('settings.effortPlaceholder')}
           />
-          {error ? <Text style={profileStyles.effortError}>{error}</Text> : null}
+          {error ? <Text style={profileStyles.effortError}>{translateKnownError(t, error)}</Text> : null}
           <Button mode="contained" onPress={handleSave} loading={saving} disabled={saving}>
-            Confirmar
+            {t('common.confirm')}
           </Button>
         </>
       ) : (
         <Text style={profileStyles.effortReadonly}>
-          Esta organização mede em <Text style={profileStyles.effortReadonlyValue}>{currentLabel}</Text>.
-          Só o gestor que criou a organização pode alterar.
+          {t('settings.effortReadonly', { unit: currentLabel })}
         </Text>
       )}
     </Card>

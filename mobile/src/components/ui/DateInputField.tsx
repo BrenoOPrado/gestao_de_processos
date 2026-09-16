@@ -4,6 +4,7 @@ import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { DATE_PLACEHOLDER, formatDate, parseDate } from '@/domain/date-format';
 import { useAppTheme } from '@/theme';
+import { useI18n } from '@/i18n';
 
 const webHiddenInputStyle: React.CSSProperties = {
   position: 'absolute',
@@ -43,6 +44,7 @@ export function DateInputField({
   placeholder = DATE_PLACEHOLDER,
 }: DateInputFieldProps) {
   const { colors, styles, fontScale } = useAppTheme();
+  const { t } = useI18n();
   const [showNativePicker, setShowNativePicker] = useState(false);
   const [showWebPicker, setShowWebPicker] = useState(false);
   const webInputRef = useRef<HTMLInputElement | null>(null);
@@ -127,7 +129,7 @@ export function DateInputField({
               style={styles.dateInputFieldStyles.iosPicker}
             />
             <Button mode="contained" onPress={() => setShowNativePicker(false)}>
-              Confirmar
+              {t('common.confirm')}
             </Button>
           </Modal>
         </Portal>
@@ -156,7 +158,7 @@ export function DateInputField({
               }}
             />
             <Button mode="contained" onPress={() => setShowWebPicker(false)} style={styles.dateInputFieldStyles.webClose}>
-              Confirmar
+              {t('common.confirm')}
             </Button>
           </Modal>
         </Portal>

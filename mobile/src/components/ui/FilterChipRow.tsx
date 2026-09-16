@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, ScrollView, Text, type ViewStyle } from 'react-native';
 import { washColor } from '@/config/theme';
 import { useAppTheme } from '@/theme';
@@ -17,7 +17,7 @@ interface FilterChipRowProps<T extends string> {
   colorActive?: boolean;
 }
 
-export function FilterChipRow<T extends string>({
+function FilterChipRowComponent<T extends string>({
   options,
   value,
   onChange,
@@ -52,3 +52,6 @@ export function FilterChipRow<T extends string>({
     </ScrollView>
   );
 }
+
+export const FilterChipRow = memo(FilterChipRowComponent) as typeof FilterChipRowComponent;
+

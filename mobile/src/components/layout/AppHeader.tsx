@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { View, Text, Image, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNotificationStore } from '@/stores';
 import { useAppTheme } from '@/theme';
+import { useI18n } from '@/i18n';
 
 interface AppHeaderProps {
   onNotificationsPress: () => void;
@@ -10,10 +11,11 @@ interface AppHeaderProps {
   onAccountPress: () => void;
 }
 
-export function AppHeader({ onNotificationsPress, accountMenuOpen, onAccountPress }: AppHeaderProps) {
+function AppHeaderComponent({ onNotificationsPress, accountMenuOpen, onAccountPress }: AppHeaderProps) {
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const { colors, styles } = useAppTheme();
   const ui = styles.appHeaderStyles;
+  const { t } = useI18n();
 
   return (
     <View style={ui.container}>
@@ -29,7 +31,7 @@ export function AppHeader({ onNotificationsPress, accountMenuOpen, onAccountPres
         <Pressable
           style={({ pressed }) => [ui.bellButton, pressed && ui.bellButtonPressed]}
           onPress={onNotificationsPress}
-          accessibilityLabel="Notificações"
+          accessibilityLabel={t('account.notifications')}
           accessibilityRole="button"
         >
           <MaterialCommunityIcons
@@ -50,7 +52,7 @@ export function AppHeader({ onNotificationsPress, accountMenuOpen, onAccountPres
             pressed && !accountMenuOpen && ui.bellButtonPressed,
           ]}
           onPress={onAccountPress}
-          accessibilityLabel="Conta"
+          accessibilityLabel={t('account.account')}
           accessibilityRole="button"
           accessibilityState={{ expanded: accountMenuOpen }}
         >
@@ -64,3 +66,5 @@ export function AppHeader({ onNotificationsPress, accountMenuOpen, onAccountPres
     </View>
   );
 }
+
+export const AppHeader = memo(AppHeaderComponent);

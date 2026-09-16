@@ -1,4 +1,4 @@
-import React, { type ComponentProps, type ReactNode } from 'react';
+import React, { memo, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '@/theme';
@@ -14,7 +14,7 @@ interface CollapsibleSectionProps {
   children: ReactNode;
 }
 
-export function CollapsibleSection({
+function CollapsibleSectionComponent({
   title,
   hint,
   icon,
@@ -47,3 +47,5 @@ export function CollapsibleSection({
     </View>
   );
 }
+
+export const CollapsibleSection = memo(CollapsibleSectionComponent);

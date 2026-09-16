@@ -3,6 +3,7 @@ import React from 'react';
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppThemeProvider, useAppTheme } from '@/theme';
+import { AppLocaleProvider } from '@/i18n';
 
 function ThemedRootStack() {
   const { colors } = useAppTheme();
@@ -20,9 +21,11 @@ function ThemedRootStack() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppThemeProvider>
-        <ThemedRootStack />
-      </AppThemeProvider>
+      <AppLocaleProvider>
+        <AppThemeProvider>
+          <ThemedRootStack />
+        </AppThemeProvider>
+      </AppLocaleProvider>
     </SafeAreaProvider>
   );
 }

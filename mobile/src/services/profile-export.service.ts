@@ -1,14 +1,15 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { EfficiencyProfile, MonthlyEfficiencyEntry, ProcessWithSteps, User, getEfficiencyPresentation } from '@/types';
-import { formatMonthYear, monthShort } from '@/domain/date-format';
+import { EfficiencyProfile, MonthlyEfficiencyEntry, ProcessWithSteps, User, AppLanguageCode, getEfficiencyPresentation } from '@/types';
+import { createTranslator, formatMonthYearLabel, monthShortLabel, translate } from '@/i18n/catalog';
 import { listMonthlyEfficiency, listRelatedProcessesForUser } from '@/services/processes.service';
 import { ASCENDRA_ICON_DATA_URI } from '@/brand/ascendra-icon-data';
 
 interface ExportProfileInput {
   user: Pick<User, 'id' | 'name' | 'jobTitle' | 'createdAt'>;
   profile: EfficiencyProfile;
+  language?: AppLanguageCode;
 }
 
 const BRAND = {
@@ -37,9 +38,9 @@ function averageWithData(values: number[]): number {
   return Math.round(withData.reduce((sum, value) => sum + value, 0) / withData.length);
 }
 
-function buildBandTimeline(labels: string[], values: number[]): string {
+function buildBandTimeline(labels: string[], values: number[], t: (key: string) => string): string {
   if (values.length === 0) {
-    return `<div class="empty-chart">Sem dados de evolução neste recorte.</div>`;
+    return `<div class="empty-chart">${escapeHtml(t('charts.emptyExport'))}</div>`;
   }
 
   return `<div class="band-row">${labels
@@ -47,7 +48,7 @@ function buildBandTimeline(labels: string[], values: number[]): string {
       const band = getEfficiencyPresentation(values[index] ?? 0);
       return `<div class="band-pill" style="border-color:${band.color}55;background:${band.color}14">
         <span class="band-month">${escapeHtml(label)}</span>
-        <span class="band-label" style="color:${band.color}">${escapeHtml(band.label)}</span>
+        <span class="band-label" style="color:${band.color}">${escapeHtml(t(`domain.efficiency.${band.band}`))}</span>
       </div>`;
     })
     .join('')}</div>`;
@@ -56,7 +57,7 @@ function buildBandTimeline(labels: string[], values: number[]): string {
 function printHtmlOnWeb(html: string): Promise<void> {
   const doc = (globalThis as { document?: Document }).document;
   if (!doc?.body) {
-    return Promise.reject(new Error('Impressão indisponível neste ambiente.'));
+    return Promise.reject(new Error(translate('errors.printUnavailable')));
   }
 
   return new Promise((resolve, reject) => {
@@ -74,7 +75,7 @@ function printHtmlOnWeb(html: string): Promise<void> {
     const frameDocument = iframe.contentDocument ?? frameWindow?.document;
     if (!frameWindow || !frameDocument) {
       iframe.remove();
-      reject(new Error('Não foi possível preparar o PDF.'));
+      reject(new Error(translate('errors.pdfPrepare')));
       return;
     }
 
@@ -105,6 +106,8 @@ function buildHtml(input: {
   monthly: MonthlyEfficiencyEntry[];
   completedByCategory: Record<'active' | 'reactive' | 'preventive', number>;
   generatedAt: string;
+  language: AppLanguageCode;
+  t: (key: string, options?: Record<string, string | number>) => string;
 }): string {
   const general = averageWithData([
     input.profile.activeEfficiency,
@@ -115,10 +118,10 @@ function buildHtml(input: {
   const activeBand = getEfficiencyPresentation(input.profile.activeEfficiency);
   const reactiveBand = getEfficiencyPresentation(input.profile.reactiveEfficiency);
   const preventiveBand = getEfficiencyPresentation(input.profile.preventiveEfficiency);
-  const periodStart = formatMonthYear(input.user.createdAt || input.profile.periodStart);
+  const periodStart = formatMonthYearLabel(input.t, input.user.createdAt || input.profile.periodStart);
   const lastMonth = input.monthly[input.monthly.length - 1]?.month;
-  const periodEnd = formatMonthYear(lastMonth ? `${lastMonth}-28` : input.profile.periodEnd);
-  const labels = input.monthly.map((entry) => monthShort(entry.month));
+  const periodEnd = formatMonthYearLabel(input.t, lastMonth ? `${lastMonth}-28` : input.profile.periodEnd);
+  const labels = input.monthly.map((entry) => monthShortLabel(input.t, entry.month));
   const totalProcesses =
     input.completedByCategory.active +
     input.completedByCategory.reactive +
@@ -126,10 +129,10 @@ function buildHtml(input: {
   const logo = `<img class="logo-img" src="${ASCENDRA_ICON_DATA_URI}" alt="Ascendra" />`;
 
   return `<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="${input.language === 'en' ? 'en' : 'pt-BR'}">
   <head>
     <meta charset="utf-8" />
-    <title>Perfil de eficiência — ${escapeHtml(input.user.name)}</title>
+    <title>${escapeHtml(input.t('export.docTitle', { name: input.user.name }))}</title>
     <style>
       @page { size: A4; margin: 14mm; }
       * { box-sizing: border-box; }
@@ -240,85 +243,85 @@ function buildHtml(input: {
         <div class="logo-wrap">${logo}</div>
         <div>
           <p class="brand-name">ASCENDRA</p>
-          <p class="brand-doc">Perfil de eficiência · documento portátil</p>
+          <p class="brand-doc">${escapeHtml(input.t('export.brandDoc'))}</p>
         </div>
       </div>
-      <p class="generated">Gerado em<br/>${escapeHtml(input.generatedAt)}</p>
+      <p class="generated">${escapeHtml(input.t('export.generated'))}<br/>${escapeHtml(input.generatedAt)}</p>
     </header>
 
     <section class="identity">
       <h1>${escapeHtml(input.user.name)}</h1>
-      <p>${escapeHtml(input.user.jobTitle || 'Colaborador')}</p>
-      <p>Período em atividade: <strong>${periodStart} — ${periodEnd}</strong></p>
+      <p>${escapeHtml(input.user.jobTitle || input.t('export.fallbackRole'))}</p>
+      <p>${escapeHtml(input.t('export.period'))} <strong>${periodStart} — ${periodEnd}</strong></p>
     </section>
 
     <section class="kpis">
       <div class="kpi featured" style="border-color:${generalBand.color}55">
-        <div class="label">Eficiência geral</div>
-        <div class="value" style="color:${generalBand.color}">${escapeHtml(generalBand.label)}</div>
+        <div class="label">${escapeHtml(input.t('export.general'))}</div>
+        <div class="value" style="color:${generalBand.color}">${escapeHtml(input.t(`domain.efficiency.${generalBand.band}`))}</div>
       </div>
       <div class="kpi" style="border-color:${activeBand.color}44">
-        <div class="label">Ativa</div>
-        <div class="value" style="color:${activeBand.color}">${escapeHtml(activeBand.label)}</div>
+        <div class="label">${escapeHtml(input.t('domain.category.active'))}</div>
+        <div class="value" style="color:${activeBand.color}">${escapeHtml(input.t(`domain.efficiency.${activeBand.band}`))}</div>
       </div>
       <div class="kpi" style="border-color:${reactiveBand.color}44">
-        <div class="label">Reativa</div>
-        <div class="value" style="color:${reactiveBand.color}">${escapeHtml(reactiveBand.label)}</div>
+        <div class="label">${escapeHtml(input.t('domain.category.reactive'))}</div>
+        <div class="value" style="color:${reactiveBand.color}">${escapeHtml(input.t(`domain.efficiency.${reactiveBand.band}`))}</div>
       </div>
       <div class="kpi" style="border-color:${preventiveBand.color}44">
-        <div class="label">Preventiva</div>
-        <div class="value" style="color:${preventiveBand.color}">${escapeHtml(preventiveBand.label)}</div>
+        <div class="label">${escapeHtml(input.t('domain.category.preventive'))}</div>
+        <div class="value" style="color:${preventiveBand.color}">${escapeHtml(input.t(`domain.efficiency.${preventiveBand.band}`))}</div>
       </div>
     </section>
 
     <section class="section">
-      <h2>Processos realizados</h2>
+      <h2>${escapeHtml(input.t('export.completedTitle'))}</h2>
       <div class="counts">
         <div class="count-card">
-          <div class="name" style="color:${BRAND.indigo}">Ativa</div>
+          <div class="name" style="color:${BRAND.indigo}">${escapeHtml(input.t('domain.category.active'))}</div>
           <div class="num">${input.completedByCategory.active}</div>
-          <div class="hint">processos concluídos</div>
+          <div class="hint">${escapeHtml(input.t('export.completedHint'))}</div>
         </div>
         <div class="count-card">
-          <div class="name" style="color:${BRAND.purple}">Reativa</div>
+          <div class="name" style="color:${BRAND.purple}">${escapeHtml(input.t('domain.category.reactive'))}</div>
           <div class="num">${input.completedByCategory.reactive}</div>
-          <div class="hint">processos concluídos</div>
+          <div class="hint">${escapeHtml(input.t('export.completedHint'))}</div>
         </div>
         <div class="count-card">
-          <div class="name" style="color:${BRAND.green}">Preventiva</div>
+          <div class="name" style="color:${BRAND.green}">${escapeHtml(input.t('domain.category.preventive'))}</div>
           <div class="num">${input.completedByCategory.preventive}</div>
-          <div class="hint">processos concluídos</div>
+          <div class="hint">${escapeHtml(input.t('export.completedHint'))}</div>
         </div>
       </div>
       <p style="font-size:11px;color:${BRAND.muted};margin:8px 0 0;">
-        Total: ${totalProcesses} processo(s) · ${input.profile.totalCompletedTasks} etapa(s) avaliadas no período.
+        ${escapeHtml(input.t('export.totalLine', { processes: totalProcesses, steps: input.profile.totalCompletedTasks }))}
       </p>
     </section>
 
     <section class="section">
-      <h2>Evolução da eficiência</h2>
+      <h2>${escapeHtml(input.t('export.evolution'))}</h2>
       <div class="chart-box">
-        <h3>Geral</h3>
-        ${buildBandTimeline(labels, input.monthly.map((entry) => entry.general))}
+        <h3>${escapeHtml(input.t('domain.category.general'))}</h3>
+        ${buildBandTimeline(labels, input.monthly.map((entry) => entry.general), input.t)}
       </div>
       <div class="chart-grid">
         <div class="chart-box">
-          <h3>Ativa</h3>
-          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.active))}
+          <h3>${escapeHtml(input.t('domain.category.active'))}</h3>
+          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.active), input.t)}
         </div>
         <div class="chart-box">
-          <h3>Reativa</h3>
-          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.reactive))}
+          <h3>${escapeHtml(input.t('domain.category.reactive'))}</h3>
+          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.reactive), input.t)}
         </div>
         <div class="chart-box">
-          <h3>Preventiva</h3>
-          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.preventive))}
+          <h3>${escapeHtml(input.t('domain.category.preventive'))}</h3>
+          ${buildBandTimeline(labels, input.monthly.map((entry) => entry.preventive), input.t)}
         </div>
       </div>
     </section>
 
     <footer class="footer">
-      Documento gerado pelo Ascendra. Contém apenas o perfil de eficiência do colaborador — sem avaliações internas do gestor.
+      ${escapeHtml(input.t('export.footer'))}
     </footer>
   </body>
 </html>`;
@@ -336,6 +339,9 @@ function countCompletedProcesses(
 }
 
 export async function exportEfficiencyProfilePdf(input: ExportProfileInput): Promise<void> {
+  const language = input.language === 'en' ? 'en' : 'pt';
+  const t = createTranslator(language);
+  const locale = language === 'en' ? 'en-US' : 'pt-BR';
   const [monthlyAll, related] = await Promise.all([
     listMonthlyEfficiency(),
     listRelatedProcessesForUser(input.user.id),
@@ -347,7 +353,7 @@ export async function exportEfficiencyProfilePdf(input: ExportProfileInput): Pro
 
   const completedByCategory = countCompletedProcesses(related);
 
-  const generatedAt = new Date().toLocaleString('pt-BR', {
+  const generatedAt = new Date().toLocaleString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -361,6 +367,8 @@ export async function exportEfficiencyProfilePdf(input: ExportProfileInput): Pro
     monthly,
     completedByCategory,
     generatedAt,
+    language,
+    t,
   });
 
   if (Platform.OS === 'web') {
@@ -373,7 +381,7 @@ export async function exportEfficiencyProfilePdf(input: ExportProfileInput): Pro
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {
       mimeType: 'application/pdf',
-      dialogTitle: 'Exportar perfil de eficiência',
+      dialogTitle: t('export.dialogTitle'),
       UTI: 'com.adobe.pdf',
     });
     return;
