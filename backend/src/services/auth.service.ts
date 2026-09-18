@@ -75,6 +75,22 @@ export function getSession(actor: AuthActor): { user: User; organization: Organi
   };
 }
 
+export function previewAccountDeletion(actor: AuthActor): { deletesOrganization: boolean } {
+  try {
+    return db.previewAccountDeletion(actor.userId);
+  } catch {
+    throw notFound('Usuário não encontrado.');
+  }
+}
+
+export function deleteAccount(actor: AuthActor): { deletedOrganization: boolean } {
+  try {
+    return db.deleteUserAccount(actor.userId);
+  } catch {
+    throw notFound('Usuário não encontrado.');
+  }
+}
+
 export function updateThemePreference(
   actor: AuthActor,
   rawPreference?: string,

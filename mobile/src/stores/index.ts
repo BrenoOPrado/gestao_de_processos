@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { User, AppNotification, Organization, AppThemePreference, AppFontSizePreference, AppLanguagePreference } from '@/types';
-import { AuthSession, loginUser, logoutUser, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
+import { AuthSession, loginUser, logoutUser, deleteCurrentAccount, createOrganizationAccount, acceptInvite, CreateOrganizationInput, AcceptInviteInput } from '@/services/auth.service';
 import { api } from '@/services/api';
 import { loadPersistedAuthToken, persistAuthToken, getAuthToken } from '@/services/session-token';
 import { translate } from '@/i18n/catalog';
@@ -24,6 +24,7 @@ interface AuthState {
   updateFontSizePreference: (fontSizePreference: AppFontSizePreference) => Promise<void>;
   updateLanguagePreference: (languagePreference: AppLanguagePreference) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<{ deletedOrganization: boolean }>;
   clearError: () => void;
 }
 
@@ -129,6 +130,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     await logoutUser();
     set({ session: null });
+  },
+
+  deleteAccount: async () => {
+    const result = await deleteCurrentAccount();
+    set({ session: null, error: null });
+    return result;
   },
 
   clearError: () => set({ error: null }),

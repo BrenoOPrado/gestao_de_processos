@@ -129,6 +129,16 @@ export default function ManagerSettingsScreen() {
             <Text style={ui.itemLabel}>{t('settings.effortUnit')}</Text>
             <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
           </Pressable>
+          <View style={ui.itemDivider} />
+          <Pressable
+            onPress={() => router.push('/privacy')}
+            style={({ pressed }) => [ui.item, pressed && ui.itemPressed]}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="shield-account-outline" size={18} color={colors.nearBlack} />
+            <Text style={ui.itemLabel}>{t('settings.privacy')}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
+          </Pressable>
         </View>
       )}
     </View>

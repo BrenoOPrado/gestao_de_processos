@@ -1,0 +1,11 @@
+**/node_modules
+.git
+.expo
+*.sqlite
+.env
+.env.*
+!backend/.env.example
+mobile/app
+mobile/src
+mobile/assets
+mobile/.expo

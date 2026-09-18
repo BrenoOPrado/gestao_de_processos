@@ -21,3 +21,4 @@ export * from './domain/management-review';
 export * from './domain/edit-conflict';
 export * from './domain/step-comments';
 export * from './domain/monthly-history';
+export * from './privacy-policy';

@@ -212,6 +212,8 @@ export const api = {
       request<OrganizationInvitePreview>(`/invites/${id}/preview`, { query: { token } }),
     acceptInvite: (input: { inviteId: string; token: string; name: string; password: string }) =>
       request<AuthResult>('/auth/register/invite', { method: 'POST', body: input }),
+    deletionPreview: () => request<{ deletesOrganization: boolean }>('/auth/me/deletion'),
+    deleteAccount: () => request<{ deletedOrganization: boolean }>('/auth/me', { method: 'DELETE' }),
   },
 
   organizations: {

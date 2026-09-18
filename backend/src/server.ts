@@ -12,6 +12,9 @@ import { managementReviewRoutes } from './routes/management-review.routes';
 import { initDatabase, persistWorkingDatabase, closeDatabase } from './db';
 import { authenticateRequest } from './security/auth-guard';
 import { bootstrapSecurity } from './security/bootstrap';
+import { ensureReviewerAccount } from './security/reviewer-seed';
+import { securityConfig } from './security/secrets';
+import { registerPublicPages } from './public-pages';
 
 export function buildServer() {
   const app = Fastify({
@@ -44,6 +47,8 @@ export function buildServer() {
     time: new Date().toISOString(),
   }));
 
+  registerPublicPages(app);
+
   app.register(async (api) => {
     api.addHook('preHandler', authenticateRequest);
     await authRoutes(api);
@@ -71,8 +76,12 @@ export function buildServer() {
 }
 
 async function start() {
+  if (config.isProduction && securityConfig.usingDevSecrets) {
+    throw new Error('AUTH_SECRET e DATA_SECRET (mín. 16 caracteres) são obrigatórios em produção.');
+  }
   const storage = initDatabase();
   await bootstrapSecurity();
+  await ensureReviewerAccount();
   persistWorkingDatabase();
   const app = buildServer();
   app.log.info(`Persistência SQLite em ${storage.path}${storage.seeded ? ' (seed inicial)' : ''}`);

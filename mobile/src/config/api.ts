@@ -40,7 +40,13 @@ function isAndroidEmulator(): boolean {
 
 export function resolveApiBaseUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL?.trim();
-  if (fromEnv) return fromEnv.replace(/\/$/, '');
+  const fromExtra = String(Constants.expoConfig?.extra?.apiUrl ?? '').trim();
+  const configured = (fromEnv || fromExtra).replace(/\/$/, '');
+  if (configured) return configured;
+
+  if (!__DEV__) {
+    throw new Error('API URL ausente neste build. Defina EXPO_PUBLIC_API_URL no EAS.');
+  }
 
   let host = hostFromExpoDevServer() ?? 'localhost';
   if (isAndroidEmulator() && (host === 'localhost' || host === '127.0.0.1')) {
@@ -50,6 +56,13 @@ export function resolveApiBaseUrl(): string {
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
+
+export function resolvePrivacyPolicyUrl(): string | undefined {
+  const fromExtra = String(Constants.expoConfig?.extra?.privacyPolicyUrl ?? '').trim();
+  if (fromExtra) return fromExtra;
+  if (!API_BASE_URL.startsWith('http')) return undefined;
+  return `${API_BASE_URL.replace(/\/api$/, '')}/privacy`;
+}
 
 /** Tempo máximo (ms) de espera por uma resposta da API. */
 export const API_TIMEOUT_MS = 15000;

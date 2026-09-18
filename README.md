@@ -35,7 +35,7 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 │   │   ├── services/        # api.ts (cliente HTTP tipado) + serviços
 │   │   ├── stores/          # Estado global (Zustand)
 │   │   └── types/           # Reexporta @ascendra/shared
-│   ├── app.json · metro.config.js · babel.config.js · tsconfig.json
+│   ├── app.config.js · eas.json · metro.config.js · babel.config.js · tsconfig.json
 │   └── .env.example
 │
 ├── shared/                  # @ascendra/shared — fonte ÚNICA de tipos + domínio puro
@@ -138,6 +138,8 @@ npm run typecheck:backend
 ### Primeiro acesso
 
 Na tela de login, crie uma organização (`Criar organização`) ou entre com uma conta já cadastrada. Não há contas de demonstração: o banco começa vazio até o primeiro cadastro.
+
+Para publicar na Google Play, siga `docs/PLAY_STORE.md`.
 
 ## Design
 

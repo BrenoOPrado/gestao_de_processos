@@ -52,6 +52,7 @@ export const pt = {
       'Cores da organização (opcional). Puxe as barras RGB; depois cada pessoa escolhe claro, escuro ou este tema.',
     joinOrganization: 'Entrar na organização',
     backToLogin: 'Voltar ao login',
+    privacy: 'Política de privacidade',
   },
   color: {
     primary: 'Cor principal',
@@ -85,6 +86,7 @@ export const pt = {
     saveError: 'Não foi possível salvar.',
     effortReadonly:
       'Esta organização mede em %{unit}. Só o gestor que criou a organização pode alterar.',
+    privacy: 'Privacidade',
   },
   theme: {
     light: 'Claro',
@@ -113,6 +115,17 @@ export const pt = {
     closeMenu: 'Fechar menu',
     notifications: 'Notificações',
     account: 'Conta',
+  },
+  privacy: {
+    updated: 'Atualizado em',
+    deleteTitle: 'Excluir conta',
+    deleteAccountWarning:
+      'Isso apaga sua conta e os dados pessoais associados nesta organização. Processos da equipe permanecem.',
+    deleteOrgWarning:
+      'Você é o último gestor. Excluir a conta também apaga a organização e todos os dados da equipe nesta instância.',
+    deleteStart: 'Excluir minha conta',
+    deleteConfirm: 'Confirmar exclusão permanente',
+    deleteFailed: 'Não foi possível excluir a conta.',
   },
   domain: {
     category: {

@@ -62,6 +62,14 @@ export async function authRoutes(app: FastifyInstance) {
     return auth.getSession(getActor(request));
   });
 
+  app.get('/auth/me/deletion', async (request) => {
+    return auth.previewAccountDeletion(getActor(request));
+  });
+
+  app.delete('/auth/me', async (request) => {
+    return auth.deleteAccount(getActor(request));
+  });
+
   app.patch<{ Body: { themePreference?: string; fontSizePreference?: string; languagePreference?: string } }>(
     '/auth/me',
     async (request) => {

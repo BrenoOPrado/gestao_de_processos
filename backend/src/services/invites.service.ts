@@ -48,7 +48,9 @@ function tokensMatch(raw: string, tokenHash: string): boolean {
 
 function buildAcceptUrl(inviteId: string, rawToken: string): string {
   const params = new URLSearchParams({ invite: inviteId, token: rawToken });
-  return `${config.publicAppUrl}/register?${params.toString()}`;
+  const expoDevHost = /:(8081|19000|19006)\b/.test(config.publicAppUrl);
+  const path = expoDevHost ? '/register' : '/invite';
+  return `${config.publicAppUrl}${path}?${params.toString()}`;
 }
 
 function toView(invite: OrganizationInvite, acceptUrl?: string): OrganizationInviteView {

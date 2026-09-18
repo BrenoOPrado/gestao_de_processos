@@ -88,4 +88,6 @@ export {
   findMockProxyConsent as findProxyConsent,
   addMockProxyConsent as addProxyConsent,
   respondMockProxyConsent as respondProxyConsent,
+  previewMockAccountDeletion as previewAccountDeletion,
+  deleteMockUserAccount as deleteUserAccount,
 } from '@mock';

@@ -75,6 +75,9 @@ export default function LoginScreen() {
           <Link href="/(auth)/register" asChild>
             <Button mode="text">{t('auth.createOrganization')}</Button>
           </Link>
+          <Link href="/privacy" asChild>
+            <Button mode="text" style={styles.privacyLink}>{t('auth.privacy')}</Button>
+          </Link>
         </View>
       </ScrollView>
       </KeyboardAvoidingView>

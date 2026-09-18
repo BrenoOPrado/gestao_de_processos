@@ -1,14 +1,27 @@
 /** Configuração do servidor lida a partir de variáveis de ambiente. */
 const smtpPort = Number(process.env.SMTP_PORT ?? 587);
+const isProduction = process.env.NODE_ENV === 'production';
 
 export const config = {
+  isProduction,
   port: Number(process.env.PORT ?? 4000),
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
   /** Caminho do SQLite. Vazio = pasta de dados do usuário (fora do OneDrive). */
   databasePath: process.env.DATABASE_PATH?.trim() ?? '',
   databaseReset: process.env.DATABASE_RESET === '1',
-  /** Base do app (web) para montar o link de convite. */
+  /**
+   * Origem pública HTTPS da API (páginas /privacy e /invite, links de convite).
+   * Em desenvolvimento o padrão continua sendo o Metro.
+   */
   publicAppUrl: (process.env.PUBLIC_APP_URL ?? 'http://localhost:8081').replace(/\/$/, ''),
+  appScheme: 'ascendra',
+  supportEmail: process.env.SUPPORT_EMAIL?.trim() ?? '',
+  reviewer: {
+    email: process.env.REVIEWER_EMAIL?.trim() ?? '',
+    password: process.env.REVIEWER_PASSWORD ?? '',
+    name: process.env.REVIEWER_NAME?.trim() || 'Play Reviewer',
+    organizationName: process.env.REVIEWER_ORG?.trim() || 'Ascendra Review',
+  },
   smtp: {
     host: process.env.SMTP_HOST?.trim() ?? '',
     port: smtpPort,
@@ -21,4 +34,8 @@ export const config = {
 
 export function isSmtpConfigured(): boolean {
   return Boolean(config.smtp.host && config.smtp.user && config.smtp.pass && config.smtp.from);
+}
+
+export function isReviewerConfigured(): boolean {
+  return Boolean(config.reviewer.email && config.reviewer.password);
 }

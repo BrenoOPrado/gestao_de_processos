@@ -1059,6 +1059,7 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
   form: { gap: spacing.sm },
   input: { marginTop: spacing.sm },
   button: { marginTop: spacing.md },
+  privacyLink: { marginTop: spacing.sm },
 });
 
 // ─── Screen: app/(auth)/register ───
@@ -1071,6 +1072,7 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
   segment: { marginVertical: spacing.md },
   hint: { fontSize: 11, color: colors.muted, marginTop: 2 },
   submit: { marginTop: spacing.md },
+  privacyLink: { marginTop: spacing.xs },
   inviteBox: {
     padding: spacing.md,
     borderRadius: 12,
@@ -2208,6 +2210,33 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     lineHeight: 18,
   },
   optionDisabled: { opacity: 0.45 },
+});
+
+// ─── Screen: app/privacy ───
+  const privacyScreenStyles = sheet({
+  screen: { flex: 1, backgroundColor: colors.canvas, padding: spacing.lg, gap: spacing.md },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  backLabel: { fontSize: 14, fontWeight: '600', color: colors.nearBlack },
+  scroll: { gap: spacing.md, paddingBottom: 48, flexGrow: 1, backgroundColor: colors.canvas },
+  title: { fontSize: 22, fontWeight: '700', color: colors.nearBlack },
+  updated: { fontSize: 12, color: colors.darkGray },
+  heading: { fontSize: 16, fontWeight: '700', color: colors.nearBlack },
+  body: { fontSize: 14, lineHeight: 21, color: colors.darkGray },
+  section: { gap: spacing.sm },
+  deleteBox: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: spacing.sm,
+  },
+  deleteButton: { marginTop: spacing.sm },
+});
+
+// ─── leftover settings bits ───
+  const settingsThemeExtras = sheet({
   themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   themeCard: {
     flexGrow: 1,
@@ -2401,7 +2430,8 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     employeeTasksStyles,
     employeeProcessesStyles,
     managementReviewStyles,
-    settingsScreenStyles,
+    settingsScreenStyles: { ...settingsScreenStyles, ...settingsThemeExtras },
+    privacyScreenStyles,
     fontSizePreviewStyles,
     languageSwitcherStyles,
     screenFill: { flex: 1, backgroundColor: colors.canvas },

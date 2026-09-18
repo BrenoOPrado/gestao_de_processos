@@ -48,3 +48,9 @@ export async function loginUser(email: string, password: string): Promise<AuthSe
 export async function logoutUser(): Promise<void> {
   await persistAuthToken(null);
 }
+
+export async function deleteCurrentAccount(): Promise<{ deletedOrganization: boolean }> {
+  const result = await api.auth.deleteAccount();
+  await persistAuthToken(null);
+  return result;
+}

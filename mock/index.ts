@@ -1178,6 +1178,133 @@ export function respondMockProxyConsent(
   return MOCK_DATABASE.proxyCompletionConsents[index];
 }
 
+function processIdsForOrganization(organizationId: string): Set<string> {
+  return new Set(
+    MOCK_DATABASE.processes.filter((process) => process.organizationId === organizationId).map((process) => process.id),
+  );
+}
+
+function purgeOrganization(organizationId: string): void {
+  const processIds = processIdsForOrganization(organizationId);
+  const userIds = new Set(
+    MOCK_DATABASE.users.filter((user) => user.organizationId === organizationId).map((user) => user.id),
+  );
+
+  MOCK_DATABASE.organizations = MOCK_DATABASE.organizations.filter((item) => item.id !== organizationId);
+  MOCK_DATABASE.invites = MOCK_DATABASE.invites.filter((item) => item.organizationId !== organizationId);
+  MOCK_DATABASE.users = MOCK_DATABASE.users.filter((item) => item.organizationId !== organizationId);
+  MOCK_DATABASE.processes = MOCK_DATABASE.processes.filter((item) => item.organizationId !== organizationId);
+  MOCK_DATABASE.steps = MOCK_DATABASE.steps.filter((item) => !processIds.has(item.processId));
+  MOCK_DATABASE.assignments = MOCK_DATABASE.assignments.filter((item) => !processIds.has(item.processId));
+  MOCK_DATABASE.individualRecords = MOCK_DATABASE.individualRecords.filter((item) => !processIds.has(item.processId));
+  MOCK_DATABASE.taskPerformances = MOCK_DATABASE.taskPerformances.filter((item) => !userIds.has(item.userId));
+  MOCK_DATABASE.monthlyHistory = MOCK_DATABASE.monthlyHistory.filter((item) => !userIds.has(item.userId));
+  MOCK_DATABASE.stepComments = MOCK_DATABASE.stepComments.filter((item) => !processIds.has(item.processId));
+  MOCK_DATABASE.proxyCompletionConsents = MOCK_DATABASE.proxyCompletionConsents.filter(
+    (item) => !userIds.has(item.userId),
+  );
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.filter((item) => !userIds.has(item.recipientId));
+  MOCK_DATABASE.inheritedProblems = MOCK_DATABASE.inheritedProblems.filter((item) => !processIds.has(item.processId));
+  MOCK_DATABASE.activityFeedbacks = MOCK_DATABASE.activityFeedbacks.filter((item) => !processIds.has(item.processId));
+  MOCK_DATABASE.deletionConsents = MOCK_DATABASE.deletionConsents.filter((item) => !processIds.has(item.processId));
+  MOCK_DATABASE.overloadConsents = MOCK_DATABASE.overloadConsents.filter((item) => !userIds.has(item.userId));
+  MOCK_DATABASE.managementReviewTopics = MOCK_DATABASE.managementReviewTopics.filter(
+    (item) => item.organizationId !== organizationId,
+  );
+  MOCK_DATABASE.managementReviewSettings = MOCK_DATABASE.managementReviewSettings.filter(
+    (item) => item.organizationId !== organizationId,
+  );
+  MOCK_DATABASE.managementReviewCycles = MOCK_DATABASE.managementReviewCycles.filter(
+    (item) => item.organizationId !== organizationId,
+  );
+  const cycleIds = new Set(
+    MOCK_DATABASE.managementReviewCycles.map((cycle) => cycle.id),
+  );
+  MOCK_DATABASE.managementReviewResponses = MOCK_DATABASE.managementReviewResponses.filter((item) =>
+    cycleIds.has(item.cycleId),
+  );
+}
+
+function purgeUser(userId: string): void {
+  const stored = MOCK_DATABASE.users.find((user) => user.id === userId);
+  MOCK_DATABASE.users = MOCK_DATABASE.users.filter((user) => user.id !== userId);
+  MOCK_DATABASE.notifications = MOCK_DATABASE.notifications.filter((item) => item.recipientId !== userId);
+  MOCK_DATABASE.monthlyHistory = MOCK_DATABASE.monthlyHistory.filter((item) => item.userId !== userId);
+  MOCK_DATABASE.individualRecords = MOCK_DATABASE.individualRecords.filter((item) => item.userId !== userId);
+  MOCK_DATABASE.taskPerformances = MOCK_DATABASE.taskPerformances.filter((item) => item.userId !== userId);
+  MOCK_DATABASE.stepComments = MOCK_DATABASE.stepComments.filter((item) => item.authorId !== userId);
+  MOCK_DATABASE.proxyCompletionConsents = MOCK_DATABASE.proxyCompletionConsents.filter((item) => item.userId !== userId);
+  MOCK_DATABASE.deletionConsents = MOCK_DATABASE.deletionConsents.filter((item) => item.userId !== userId);
+  MOCK_DATABASE.overloadConsents = MOCK_DATABASE.overloadConsents.filter((item) => item.userId !== userId);
+  MOCK_DATABASE.managementReviewResponses = MOCK_DATABASE.managementReviewResponses.filter(
+    (item) => item.respondentId !== userId,
+  );
+  MOCK_DATABASE.managementReviewSettings = MOCK_DATABASE.managementReviewSettings.filter(
+    (item) => item.managerId !== userId,
+  );
+  MOCK_DATABASE.managementReviewTopics = MOCK_DATABASE.managementReviewTopics.filter(
+    (item) => item.managerId !== userId,
+  );
+  MOCK_DATABASE.managementReviewCycles = MOCK_DATABASE.managementReviewCycles.filter(
+    (item) => item.managerId !== userId,
+  );
+  MOCK_DATABASE.assignments = MOCK_DATABASE.assignments.filter(
+    (item) => item.assigneeId !== userId && item.assignedBy !== userId,
+  );
+  MOCK_DATABASE.inheritedProblems = MOCK_DATABASE.inheritedProblems.filter(
+    (item) => item.reporterId !== userId && item.resolvedBy !== userId,
+  );
+  if (stored) {
+    MOCK_DATABASE.invites = MOCK_DATABASE.invites.filter((item) => item.email !== stored.email);
+  }
+  MOCK_DATABASE.steps = MOCK_DATABASE.steps.map((step) => {
+    const ids = getStepAssigneeIds(step).filter((id) => id !== userId);
+    return {
+      ...step,
+      assigneeId: ids[0],
+      assigneeIds: ids,
+      completions: (step.completions ?? []).filter((item) => item.userId !== userId),
+      completedBy: step.completedBy === userId ? undefined : step.completedBy,
+    };
+  });
+}
+
+export function previewMockAccountDeletion(userId: string): { deletesOrganization: boolean } {
+  const user = MOCK_DATABASE.users.find((item) => item.id === userId);
+  if (!user) throw new Error('Usuário não encontrado.');
+  const org = MOCK_DATABASE.organizations.find((item) => item.id === user.organizationId);
+  const orgUsers = MOCK_DATABASE.users.filter((item) => item.organizationId === user.organizationId);
+  const otherManagers = orgUsers.filter((item) => item.id !== userId && item.role === 'manager');
+  const others = orgUsers.filter((item) => item.id !== userId);
+  const isCreator = org?.createdBy === userId;
+  return { deletesOrganization: others.length === 0 || (isCreator && otherManagers.length === 0) };
+}
+
+export function deleteMockUserAccount(userId: string): { deletedOrganization: boolean } {
+  const preview = previewMockAccountDeletion(userId);
+  const user = MOCK_DATABASE.users.find((item) => item.id === userId);
+  if (!user) throw new Error('Usuário não encontrado.');
+  const org = MOCK_DATABASE.organizations.find((item) => item.id === user.organizationId);
+
+  if (preview.deletesOrganization) {
+    purgeOrganization(user.organizationId);
+    return { deletedOrganization: true };
+  }
+
+  if (org?.createdBy === userId) {
+    const successor = MOCK_DATABASE.users.find(
+      (item) => item.organizationId === user.organizationId && item.id !== userId && item.role === 'manager',
+    );
+    if (successor) {
+      replaceMockOrganization({ ...org, createdBy: successor.id });
+    }
+  }
+
+  purgeUser(userId);
+  rehydrateDatabase();
+  return { deletedOrganization: false };
+}
+
 export {
   calculateProcessEstimatedHours,
   calculateProcessProgress,

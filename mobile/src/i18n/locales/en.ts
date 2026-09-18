@@ -52,6 +52,7 @@ export const en = {
       'Organization colors (optional). Drag the RGB bars; each person can later choose light, dark, or this theme.',
     joinOrganization: 'Join organization',
     backToLogin: 'Back to sign in',
+    privacy: 'Privacy policy',
   },
   color: {
     primary: 'Primary color',
@@ -85,6 +86,7 @@ export const en = {
     saveError: 'Could not save.',
     effortReadonly:
       'This organization measures in %{unit}. Only the manager who created it can change that.',
+    privacy: 'Privacy',
   },
   theme: {
     light: 'Light',
@@ -113,6 +115,17 @@ export const en = {
     closeMenu: 'Close menu',
     notifications: 'Notifications',
     account: 'Account',
+  },
+  privacy: {
+    updated: 'Updated',
+    deleteTitle: 'Delete account',
+    deleteAccountWarning:
+      'This deletes your account and associated personal data in this organization. Team processes remain.',
+    deleteOrgWarning:
+      'You are the last manager. Deleting the account also removes the organization and all team data on this instance.',
+    deleteStart: 'Delete my account',
+    deleteConfirm: 'Confirm permanent deletion',
+    deleteFailed: 'Could not delete the account.',
   },
   domain: {
     category: {

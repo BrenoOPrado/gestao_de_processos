@@ -179,6 +179,9 @@ export default function RegisterScreen() {
         <Button mode="text" onPress={() => router.back()}>
           {t('auth.backToLogin')}
         </Button>
+        <Button mode="text" onPress={() => router.push('/privacy')} style={styles.privacyLink}>
+          {t('auth.privacy')}
+        </Button>
       </ScrollView>
       </KeyboardAvoidingView>
       <LanguageBar />
