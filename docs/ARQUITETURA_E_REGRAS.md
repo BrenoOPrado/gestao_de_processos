@@ -3,7 +3,7 @@
 Documento de referência do sistema de gestão de processos, carga de trabalho e feedback de desempenho.
 
 **Versão do app:** 1.0.0  
-**Última atualização:** setembro/2026
+**Última atualização:** 25 de setembro de 2026
 
 ---
 
@@ -36,8 +36,10 @@ O projeto é um **monorepo (npm workspaces)** com front-end e back-end separados
 | UI                        | React Native Paper, componentes em `src/components`    |
 | Estado global (app)       | Zustand (`src/stores`)                                 |
 | Cliente HTTP (app)        | `src/services/api.ts` (tipado sobre `fetch`)           |
-| Dados (API)               | PostgreSQL (repositório em `backend/src/db`) |
+| Dados (API)               | PostgreSQL + working set em `backend/src/store`        |
 | Auth                      | JWT emitido pela API (`AUTH_SECRET`)                   |
+| i18n (app)                | pt / en (`mobile/src/i18n`)                            |
+| Testes de domínio         | Vitest em `@ascendra/shared` (`npm test`)              |
 
 ---
 
@@ -50,9 +52,9 @@ FRONT-END (app Expo)                         BACK-END (API Fastify)
 ├───────────────────────────────┤            ├───────────────────────────────┤
 │ src/components/  UI            │            │ services/   Regras de negócio  │
 ├───────────────────────────────┤   HTTP     ├───────────────────────────────┤
-│ src/stores/   Estado (Zustand)│  ───────▶  │ db/         Repositório (dados)│
+│ src/stores/   Estado (Zustand)│  ───────▶  │ store/      Working set (RAM) │
 ├───────────────────────────────┤   /api     ├───────────────────────────────┤
-│ src/services/api.ts  Cliente  │            │ server.ts   Fastify + CORS     │
+│ src/services/api.ts  Cliente  │            │ db/         PostgreSQL         │
 └───────────────────────────────┘            └───────────────────────────────┘
             │                                              │
             └──────────────┬───────────────────────────────┘
@@ -65,8 +67,9 @@ FRONT-END (app Expo)                         BACK-END (API Fastify)
 
 1. **Separação front/back** — o app não acessa dados nem executa regras robustas diretamente; ele chama a API REST via `src/services/api.ts`.
 2. **Domínio compartilhado** — fórmulas, validações e rotulagem vivem em `@ascendra/shared` e são usadas **igualmente** pelo back-end (autoridade) e pelo app (exibição/validação de formulário). Sem duplicação.
-3. **Back-end dono da verdade** — `backend/src/services` orquestra as regras e `backend/src/db` é o único ponto que conhece a origem dos dados (PostgreSQL durável).
-4. **Tipos centralizados** — entidades e contratos em `@ascendra/shared`; o app importa via `@/types` e `@/domain`.
+3. **Shared permanece separado** — pacote sem Fastify, sem React Native e sem banco. Não misturar em `backend/` nem em `mobile/`: é o contrato comum, não um terceiro runtime.
+4. **Back-end dono da verdade** — `backend/src/services` orquestra as regras; `backend/src/db` persiste; `backend/src/store` é o working set em memória.
+5. **Tipos centralizados** — entidades e contratos em `@ascendra/shared`; o app importa via `@/types` e `@/domain`.
 
 ---
 
@@ -74,41 +77,44 @@ FRONT-END (app Expo)                         BACK-END (API Fastify)
 
 ```
 ascendra/                    Raiz do monorepo (npm workspaces)
-├── docs/                    Documentação (este arquivo)
-├── mobile/                  @ascendra/mobile — app Expo (front-end)
+├── dev.js                   npm run dev (Postgres → API → app)
+├── docker-compose.yml       PostgreSQL local (+ API em Docker)
+├── docs/                    Este arquivo, PLAY_STORE.md
+├── mobile/                  @ascendra/mobile — app Expo
 │   ├── app/
-│   │   ├── (auth)/          Login e registro
-│   │   └── (app)/
-│   │       ├── (manager)/   Abas: Dashboard, Carga, Processos, Equipe, Feedback, Perfil
-│   │       └── (employee)/  Abas: Tarefas, Processos, Perfil
-│   └── src/
-│       ├── components/      UI (process/, layout/, ui/)
-│       ├── config/          Tema, URL da API (config/api.ts)
-│       ├── services/        api.ts (cliente HTTP tipado) + serviços
-│       ├── stores/          Zustand
-│       └── types/           Reexporta @ascendra/shared
-│
-├── shared/                  @ascendra/shared — fonte única de tipos + domínio
-│   └── src/
-│       ├── types.ts         Entidades e contratos canônicos
-│       ├── domain/          Regras puras (workload, feedback, etapas, datas...)
-│       └── index.ts         Barril de exportação
-│
-├── backend/                 @ascendra/backend — API REST (Fastify)
+│   │   ├── (auth)/          Login, cadastro, esqueceu a senha
+│   │   ├── (app)/
+│   │   │   ├── (manager)/   Dashboard, Carga, Processos, Equipe, Feedback, Perfil
+│   │   │   ├── (employee)/  Tarefas, Processos, Gestão (se liberada), Perfil
+│   │   │   └── settings/    Tema, fonte, idioma, senha, unidade, cores
+│   │   └── privacy.tsx
 │   ├── src/
-│   │   ├── server.ts        Bootstrap Fastify + CORS + rotas (prefixo /api)
-│   │   ├── config.ts        PORT, CORS_ORIGIN
-│   │   ├── errors.ts        HttpError → status HTTP
-│   │   ├── db/              Repositório PostgreSQL (schema + persistência)
-│   │   │   ├── index.ts     Contrato usado pelos serviços
-│   │   │   ├── schema.ts    DDL (tenant, FKs, JSONB de domínio)
-│   │   │   └── postgres.ts  Conexão, migração, load/save
-│   │   ├── store/           Working set em memória (snapshot no PostgreSQL)
-│   │   ├── services/        auth, processes, feedback (regras de negócio)
-│   │   └── routes/          auth, processes, team, feedback (endpoints)
+│   │   ├── components/      UI (process/, layout/, ui/, auth/)
+│   │   ├── config/          Tema, estilos (styles.ts), URL da API
+│   │   ├── i18n/            Catálogo pt/en
+│   │   ├── services/        api.ts + serviços
+│   │   ├── stores/          Zustand
+│   │   └── types/           Reexporta @ascendra/shared
 │   └── .env.example
 │
-└── docs/                    Documentação
+├── shared/                  @ascendra/shared — tipos + domínio puro
+│   └── src/
+│       ├── types.ts
+│       ├── privacy-policy.ts
+│       ├── domain/          Regras puras + *.test.ts (Vitest)
+│       └── index.ts
+│
+└── backend/                 @ascendra/backend — API REST
+    ├── src/
+    │   ├── server.ts        Fastify + CORS + /api + /health
+    │   ├── config.ts        PORT, CORS, SMTP, DATABASE_URL
+    │   ├── mail.ts          Convite e código de senha
+    │   ├── db/              Contrato, schema, load/save PostgreSQL
+    │   ├── store/           Working set em memória
+    │   ├── security/        JWT, scrypt, cofre DPAPI, reset, tenant
+    │   ├── services/        auth, invites, processes, comments, feedback…
+    │   └── routes/          Endpoints REST
+    └── .env.example
 ```
 
 ### Módulos de domínio (`shared/src/domain/`)
@@ -119,14 +125,22 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 | `process-form.ts`       | Validação de formulário de processo                   |
 | `process-distribution.ts` | Análise topológica, paralelismo, validação de carga |
 | `step-labels.ts`        | Numeração visual das etapas (1, 2-A, 3-AB…)           |
-| `step-completion.ts`    | Regras para iniciar/concluir etapas                   |
+| `step-completion.ts`    | Início/conclusão; etapa só fecha quando **todos** os assignees concluem |
 | `step-assignees.ts`     | Múltiplos responsáveis por etapa                      |
+| `step-comments.ts`      | Janela de 3 h para editar/apagar comentário           |
+| `edit-conflict.ts`      | Conflito otimista (`expectedUpdatedAt` → 409)         |
 | `workload-engine.ts`    | Urgência, peso, carga e capacidade                    |
 | `feedback-engine.ts`    | Distribuição de notas e eficiência                    |
 | `management-review.ts`  | Avaliação coletiva anônima da gestão                  |
+| `monthly-history.ts`    | Upsert do histórico mensal interno                    |
+| `process-deletion.ts`   | Exclusão, restauração 7 dias, consentimentos          |
+| `overload-consent.ts`   | Aceite/recusa de sobrecarga                           |
+| `effort-unit.ts`        | Texto da unidade de esforço da organização            |
 | `date-format.ts`        | Formato único **DD-MM-AAAA**                          |
 | `permissions.ts`        | Acessos do colaborador (criar/editar/excluir os próprios processos) |
 | `efficiency-display.ts` | Faixas de eficiência na UI/PDF (texto e cor, sem percentual) |
+| `app-theme.ts` / `app-font-size.ts` / `app-language.ts` | Preferências de aparência e idioma |
+| `privacy-policy.ts`     | Texto da política (app e página pública da API)       |
 
 ---
 
@@ -136,12 +150,13 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 
 #### Organização e usuários
 
-- **Organization** — empresa/tenant. Várias organizações usam o mesmo app e a mesma API, sem ver dados umas das outras. Campos: `createdBy` (gestor fundador) e `effortUnitLabel` (texto ao lado dos números de esforço, padrão `h`).
-- **User** — `manager` ou `employee`; possui `organizationId`, `maxCapacityHours` (padrão: 40 unidades/semana) e `currentLoadHours` calculada. O e-mail é único no sistema (uma pessoa, uma organização). Colaboradores têm `permissions` (`createProcesses`, `editOwnProcesses`, `deleteOwnProcesses`), todas **desligadas** por padrão; o gestor liga ou desliga em **Equipe**. Gestores ignoram essas flags e têm acesso completo.
+- **Organization** — empresa/tenant. Várias organizações usam o mesmo app e a mesma API, sem ver dados umas das outras. Campos: `createdBy` (gestor fundador), `effortUnitLabel` (texto ao lado dos números de esforço, padrão `h`) e `brandColors` opcional (`primary`, `secondary`, `accent`). No cadastro as barras de cor só aparecem depois de um clique; sem cores a organização usa a paleta padrão.
+- **User** — `manager` ou `employee`; possui `organizationId`, `maxCapacityHours` (padrão: 40 unidades/semana), `currentLoadHours` calculada e preferências `themePreference` / `fontSizePreference` / `languagePreference`. O e-mail é único no sistema (uma pessoa, uma organização). Colaboradores têm `permissions` (`createProcesses`, `editOwnProcesses`, `deleteOwnProcesses`), todas **desligadas** por padrão; o gestor liga ou desliga em **Equipe**. Gestores ignoram essas flags e têm acesso completo.
 - Papéis definem rotas e permissões na UI
-- **Cadastro:** o primeiro gestor cria a organização. Colaboradores e outros gestores entram só por **convite** (e-mail + link).
-- **Unidade de esforço:** as etapas usam **números** (`estimatedHours` / `actualHours` no modelo). O gestor que criou a organização define, em **Perfil**, o texto que aparece ao lado (`h`, `min`, `cliques`, `atendimentos`, etc.). Só ele pode editar.
+- **Cadastro:** o primeiro gestor cria a organização (senha + repetir, mín. 12). Colaboradores e outros gestores entram só por **convite** (e-mail + link; senha + repetir).
+- **Unidade de esforço:** as etapas usam **números** (`estimatedHours` / `actualHours` no modelo). O gestor que criou a organização define, em **Configurações**, o texto que aparece ao lado (`h`, `min`, `cliques`, `atendimentos`, etc.). Só ele pode editar.
 - **Convite:** token aleatório (32 bytes), guardado só como **SHA-256**; vale **12 horas**; **uso único**. Se expirar, for usado ou vazar, o gestor envia outro (o anterior é revogado).
+- **Esqueceu a senha:** código de 6 dígitos por e-mail (hash SHA-256, 15 min, no máximo 5 pedidos / 5 tentativas por janela). Exige SMTP.
 
 #### Processo (`Process`)
 
@@ -175,7 +190,9 @@ Unidade executável dentro de um processo:
 | `actualHours`    | Quantidade realizada informada na conclusão |
 | `dependsOn`      | IDs das etapas predecessoras (grafo DAG) |
 | `assigneeId` / `assigneeIds` | Um ou mais responsáveis |
+| `completions[]`  | Conclusão por responsável (`userId`, `actualHours`, `completedAt`) |
 | `status`         | Ver seção 6.3 |
+| `updatedAt`      | Concorrência otimista (`expectedUpdatedAt`) |
 | `weight`         | Peso dinâmico para carga (urgência do processo) |
 
 #### Feedback de atividade (`ActivityFeedback`)
@@ -240,8 +257,10 @@ A eficiência do colaborador é **sempre segmentada por categoria**.
 
 - Uma etapa só pode ser concluída se **todas as dependências** (`dependsOn`) estiverem em `completed`
 - Etapas em `completed_with_caveat` **bloqueiam** nova conclusão até validação do gestor
-- Só quem está **atribuído** à etapa pode concluí-la — colaborador ou gestor
-- Na conclusão, informa a **quantidade realizada** (`actualHours`), na unidade da organização
+- **Todos** os `assigneeIds` precisam concluir (`completions[]`). A etapa só vai para `completed` quando não resta responsável
+- Cada um informa a **quantidade realizada** (`actualHours`); o valor da etapa é a média
+- Só quem está **atribuído** conclui pela rota normal. O **gestor** pode concluir **em nome** de um responsável (`POST /steps/:id/complete-on-behalf`); o destinatário recebe aviso e **concorda ou discorda**
+- Edição/conclusão envia `expectedUpdatedAt`; se outra pessoa salvou antes, a API responde **409**
 
 ### 6.5 Numeração visual das etapas
 
@@ -264,6 +283,7 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 - Uma etapa pode ter vários `assigneeIds`
 - Responsáveis podem ser **colaboradores ou gestores** da mesma organização (o gestor pode atribuir a si mesmo ou a outro gestor)
 - Esforço por pessoa = `estimatedHours / quantidade de responsáveis`
+- Cada responsável registra a própria conclusão; a etapa não fecha até o último
 - Todos os responsáveis recebem a **mesma nota derivada** quando o feedback é aplicado
 
 ### 6.7 Carga de trabalho e capacidade
@@ -279,6 +299,7 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 | `MIN_TASKS_FOR_PROFILE`      | 10    | Mínimo para perfil “disponível”  |
 | `INVITE_TTL_HOURS`           | 12    | Validade do convite por e-mail   |
 | `MIN_PASSWORD_LENGTH`        | 12    | Senha de contas novas            |
+| `COMMENT_EDIT_WINDOW_MS`     | 3 h   | Editar/apagar o próprio comentário |
 
 **Urgência do processo:**
 
@@ -332,6 +353,11 @@ urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 | Gráficos de eficiência (Dashboard) | ✅     | ❌            |
 | Convidar colaborador / gestor     | ✅     | ❌            |
 | Ativar processo reativo           | ✅     | ✅ se em `activatorIds` |
+| Comentar etapa (participantes)    | ✅     | ✅ se participa |
+| Concluir etapa em nome de alguém  | ✅     | ❌            |
+| Concordar/discordar conclusão proxy | —    | ✅ se foi em seu nome |
+| Esqueceu / trocar senha           | ✅     | ✅            |
+| Excluir a própria conta           | ✅     | ✅            |
 
 \*Gestores concluem etapas atribuídas a eles na lista de **Processos** (não há aba Tarefas). Os acessos de processo do colaborador (criar, editar os próprios, excluir os próprios) começam desligados; o gestor liga ou desliga em **Equipe**. A API relê o usuário a cada requisição — o JWT não carrega essas flags.
 
@@ -341,7 +367,9 @@ Prioridade: **senha** → **sigilo do feedback** → **integridade da eficiênci
 
 **Isolamento entre organizações (tenant).** O `organizationId` do **JWT** é a parede: toda listagem e todo acesso por id filtram por ele. Recurso de outra empresa responde **404** (não confirma existência). O cliente nunca escolhe a organização no body.
 
-**Senha.** Guardada só como hash **scrypt** (parâmetros OWASP, nativo no Node). Comparação em tempo constante. Sessão **JWT HMAC-SHA256** no cabeçalho `Authorization: Bearer`. No Android o token fica no SecureStore (Keystore); na web, em `sessionStorage`. Após 5 logins falhos o e-mail é bloqueado por 15 minutos. A API recusa rotas sem token válido. O `managerId` / `userId` / `organizationId` de escrita sai **do token**, não do body. Contas novas exigem senha de no mínimo 12 caracteres.
+**Senha.** Guardada só como hash **scrypt** (parâmetros OWASP, nativo no Node). Comparação em tempo constante. Cadastro, convite, redefinição e troca exigem **senha + repetir** (`assertPasswordPair`). Sessão **JWT HMAC-SHA256** no cabeçalho `Authorization: Bearer`. No Android o token fica no SecureStore (Keystore); na web, em `sessionStorage`. Após 5 logins falhos o e-mail é bloqueado por 15 minutos. A API recusa rotas sem token válido. O `managerId` / `userId` / `organizationId` de escrita sai **do token**, não do body. Contas novas exigem senha de no mínimo 12 caracteres.
+
+**Redefinição.** `POST /auth/password/forgot` envia um código de 6 dígitos (hash, 15 min). `POST /auth/password/reset` troca a senha. Sem SMTP o pedido é recusado. Troca autenticada: `PATCH /auth/me/password` (senha atual + nova + repetir).
 
 **Convites.** O gestor informa o e-mail e o papel. O servidor gera um token aleatório, persiste só o hash e **envia o link por SMTP** para esse endereço. TTL 12 h, uso único. Token errado, expirado ou já usado: a pessoa precisa pedir um novo envio. Sem `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` o envio é recusado.
 
@@ -510,6 +538,18 @@ Se alguém pede avaliação, os registros voltam a contar e o processo entra em 
 
 **Restaurar:** cancela a exclusão, devolve o status anterior e apaga os consentimentos. Depois de 7 dias o gestor não vê mais a faixa vermelha.
 
+### 6.14 Comentários de etapa
+
+Participantes do processo (gestor, criador, responsáveis) listam e criam comentários na etapa. O autor edita ou apaga só dentro de **3 horas** (`COMMENT_EDIT_WINDOW_MS`); depois o texto permanece no histórico. Quem comenta notifica os demais participantes (tipo `comment`).
+
+### 6.15 Concorrência otimista e offline
+
+Mutações de processo, distribuição e conclusão enviam `expectedUpdatedAt`. Se o valor no servidor for outro, a API responde **409** com mensagem para recarregar. Sem rede, o app mostra faixa de aviso e **bloqueia alterações** (consulta liberada).
+
+### 6.16 Idioma, tema e conta
+
+Preferências em **Configurações** (`PATCH /auth/me`): tema claro / escuro / organização, tamanho de fonte, idioma `system` | `pt` | `en`. Textos nativos e do app passam pelo i18n; o que o usuário digitou não é traduzido. O usuário pode **excluir a própria conta** (`GET /auth/me/deletion` prévia, `DELETE /auth/me`).
+
 ---
 
 ## 7. Fluxos principais
@@ -517,15 +557,16 @@ Se alguém pede avaliação, os registros voltam a contar e o processo entra em 
 ### 7.1 Criação de processo (gestor)
 
 ```
-Formulário → validação (process-form) → insertMockProcess / replaceMockProcess
+Formulário → validação (process-form) → saveProcessForm
          → rehydrate (urgência, carga) → notifyChange
+         → 409 se expectedUpdatedAt divergir
 ```
 
 ### 7.2 Distribuição de etapas (gestor)
 
 ```
 ProcessDistributionModal → atribuição por etapa → validateDistribution
-                        → salvar → replaceMockProcess
+                        → applyDistribution (expectedUpdatedAt)
 ```
 
 ### 7.3 Ativação reativa (colaborador)
@@ -539,8 +580,10 @@ ActivateReactiveModal → validar descrição (≥50 chars) → clonar processo 
 
 ```
 Tarefas / Processos → CompleteStepModal → completeStep()
-                   → [opcional] addMockInheritedProblem
-                   → maybeCompleteProcess (se todas completed)
+                   → [opcional] impedimento herdado
+                   → etapa completed só quando todos os assignees concluíram
+                   → gestor: completeStepOnBehalf → proxy-consent
+                   → maybeCompleteProcess (se todas as etapas completed)
 ```
 
 ### 7.5 Avaliação (gestor)
@@ -588,12 +631,15 @@ Gestão de Processos → Excluir → DeleteProcessModal
 
 | Serviço                 | Responsabilidade |
 |-------------------------|------------------|
-| `auth.service.ts`       | Login, sessão, usuário atual |
-| `processes.service.ts`  | CRUD, exclusão/restauração, consentimento, distribuição, carga, conclusão de etapas |
+| `auth.service.ts`       | Login, sessão, senha (forgot/reset/change), aparência, exclusão de conta |
+| `invites.service.ts`    | Organização + primeiro gestor, convites SMTP |
+| `organizations.service.ts` | Unidade de esforço e cores da marca |
+| `processes.service.ts`  | CRUD, 409, exclusão/restauração, distribuição, carga, conclusão e proxy |
+| `comments.service.ts`   | Comentários de etapa (janela de 3 h) |
 | `feedback.service.ts`   | Impedimentos, feedback, auditoria |
 | `management-review.service.ts` | Avaliação coletiva anônima da gestão |
 | `notifications.service.ts` | Disparo e listagem de notificações por destinatário |
-| `profile-export.service.ts` | PDF do perfil: símbolo Ascendra, eficiências, processos por tipo, período e gráficos de evolução |
+| `profile-export.service.ts` | PDF do perfil (app): símbolo, faixas, evolução mensal |
 
 ---
 
@@ -638,7 +684,9 @@ Consultas usam statements parametrizados. A senha do banco não vai para o git.
 
 ### Working set (`backend/src/store`)
 
-O working set em memória (mutações e `rehydrateDatabase()`) vive no backend. O PostgreSQL persiste o snapshot.
+O working set em memória (mutações e `rehydrateDatabase()`) vive em `backend/src/store`. O PostgreSQL persiste o snapshot JSONB após cada resposta. Não há pasta `mock/` nem seed de demonstração: o banco começa vazio.
+
+No clone em outro aparelho, o código e os `.env.example` vão no Git. Não vão: `node_modules`, `.env` local, cofre `%LOCALAPPDATA%\Ascendra`, volume do Postgres, keystores. Copie os examples e rode `npm run dev`. Commite a partir de `ascendra/` (é o repositório do projeto).
 
 ---
 
@@ -661,6 +709,8 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 | `deletion`    | Exclusão, cancelamento ou pedido após desconsideração |
 | `feedback`    | Avaliação do gestor registrada |
 | `management_review` | Pedido de avaliação coletiva da gestão (colaborador) |
+| `comment`     | Comentário novo na etapa |
+| `proxy_completion` | Conclusão em nome do responsável; aceite ou recusa |
 
 ---
 
@@ -677,6 +727,8 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 | `ActivateReactiveModal`     | Ativação de modelo reativo |
 | `DeleteProcessModal`        | Exclusão: imediata, avaliar etapas feitas ou desconsiderar |
 | `OverloadConsentModal`      | Aceite/recusa de atribuição em sobrecarga, com mensagem |
+| `PasswordConfirmFields`     | Senha + repetir (cadastro, convite, reset, troca) |
+| Faixa offline               | Sem rede: consulta ok, mutações bloqueadas |
 
 ### 12.1 Lista de processos do gestor
 
@@ -719,7 +771,7 @@ O histórico de processos concluídos fica na lista **Processos**, não no Dashb
 
 Tela `app/(app)/(employee)/profile.tsx` (colaborador) e `app/(app)/(manager)/profile.tsx` (gestor). O colaborador gera o **PDF Portátil** via `profile-export.service.ts`: símbolo Ascendra, nome, cargo, período em atividade, quatro faixas de eficiência (texto e cor, sem percentual), contagem de processos por tipo e evolução mensal.
 
-O gestor que criou a organização edita em **Perfil** o texto da unidade de esforço (`effortUnitLabel`). Os demais veem o valor atual, sem editar.
+O gestor que criou a organização edita em **Configurações** o texto da unidade de esforço (`effortUnitLabel`) e, se quiser, as cores da marca. Os demais veem o valor atual, sem editar.
 
 No perfil do gestor: **eficiência em gestão** (agregado anônimo), tópicos, frequência, disparo manual e justificativas sem autor.
 
@@ -729,8 +781,8 @@ A seção **Histórico** do colaborador agrupa os processos avaliados em Ativa, 
 
 ## 13. Referência da API REST
 
-Base: `http://<host>:4000/api` (configurável via `PORT`). Health check: `GET /health`.
-Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403/404/500).
+Base: `http://<host>:4000/api` (configurável via `PORT`). Health check: `GET /health` (`persistence: "postgres"`). Páginas públicas fora da API: `/privacy`, convite.
+Erros retornam `{ "error": "mensagem" }` com o status HTTP adequado (400/401/403/404/409/429/500).
 
 ### Autenticação
 Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem ser 401/403/429.
@@ -745,9 +797,12 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | POST | `/auth/password/reset` | Troca a senha com e-mail, código e senha repetida (público) |
 | PATCH | `/auth/me/password` | Troca a senha da sessão (senha atual + nova + repetir) |
 | GET  | `/auth/me` | Perfil e organização da sessão atual |
+| PATCH | `/auth/me` | Tema, tamanho de fonte e idioma |
+| GET  | `/auth/me/deletion` | Prévia do que a exclusão da conta remove |
+| DELETE | `/auth/me` | Exclui a própria conta |
 | GET  | `/auth/users/:id` | Perfil público (próprio ou gestor da mesma org) |
-| GET  | `/organization` | Organização da sessão (unidade de esforço) |
-| PATCH | `/organization` | Gestor fundador altera `effortUnitLabel` |
+| GET  | `/organization` | Organização da sessão (unidade de esforço e cores) |
+| PATCH | `/organization` | Fundador altera `effortUnitLabel` e/ou `brandColors` |
 | GET  | `/organizations/invites` | Lista convites da organização (gestor) |
 | POST | `/organizations/invites` | Envia convite por e-mail (12 h, uso único); devolve `acceptUrl` uma vez |
 | POST | `/organizations/invites/:id/resend` | Revoga o anterior, emite outro link e reenvia o e-mail |
@@ -758,7 +813,7 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | GET  | `/processes` | Lista processos com etapas e progresso (gestor: toda a org; colaborador: só os que criou) |
 | GET  | `/processes/:id` | Processo com etapas |
 | POST | `/processes` | Cria processo a partir do formulário (colaborador: se o gestor liberou criar) |
-| PUT  | `/processes/:id` | Atualiza processo (colaborador: só os que criou, se liberado editar) |
+| PUT  | `/processes/:id` | Atualiza processo (`expectedUpdatedAt` → 409 se outro salvou antes) |
 | POST | `/processes/activate-reactive` | Ativa instância de modelo reativo |
 | GET  | `/processes/:id/distribution` | Análise topológica das etapas |
 | GET  | `/processes/:id/distribution/validation` | Aviso de sobrecarga (não bloqueia) |
@@ -766,7 +821,12 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | POST | `/processes/:id/delete` | Exclui (immediate / evaluate / disregard); colaborador só os que criou, se liberado |
 | POST | `/processes/:id/restore` | Restaura dentro de 7 dias |
 | GET  | `/steps/:stepId/previous` | Etapas anteriores (para reportar impedimento) |
-| POST | `/steps/:stepId/complete` | Conclui etapa (quantidade realizada + impedimento opcional) |
+| POST | `/steps/:stepId/complete` | Conclusão do responsável (`actualHours`, `expectedUpdatedAt`, impedimento opcional) |
+| POST | `/steps/:stepId/complete-on-behalf` | Gestor conclui em nome de um assignee |
+| GET  | `/processes/:processId/steps/:stepId/comments` | Lista comentários da etapa |
+| POST | `/processes/:processId/steps/:stepId/comments` | Cria comentário |
+| PATCH | `/step-comments/:commentId` | Edita (autor, 3 h) |
+| DELETE | `/step-comments/:commentId` | Remove (autor, 3 h) |
 
 ### Equipe, carga e colaborador
 | Método | Rota | Descrição |
@@ -786,6 +846,8 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | POST | `/deletion-consents/:consentId/respond` | Colaborador pede avaliação ou concorda em desconsiderar. Se o processo já foi restaurado, a lista é atualizada. |
 | GET | `/users/:userId/overload-consents` | Atribuições acima da capacidade aguardando aceite ou recusa |
 | POST | `/overload-consents/:consentId/respond` | Colaborador aceita ou recusa, com mensagem obrigatória |
+| GET | `/users/:userId/proxy-consents` | Conclusões feitas em nome do usuário |
+| POST | `/proxy-consents/:consentId/respond` | Concorda ou discorda da conclusão em seu nome |
 | GET | `/analytics/monthly-efficiency` | Eficiência mensal por colaborador (geral + por categoria) para os gráficos do Dashboard |
 
 ### Feedback e impedimentos
@@ -841,11 +903,13 @@ Padrão único do projeto:
 ## 15. Extensibilidade e decisões técnicas
 
 1. **Front/back separados** — o app consome a API; regras robustas e dados ficam no back-end
-2. **Domínio compartilhado** — `@ascendra/shared` evita duplicação entre app e API
+2. **Domínio compartilhado** — `@ascendra/shared` evita duplicação; permanece um pacote próprio (sem UI e sem I/O)
 3. **Repositório plugável** — serviços/rotas não conhecem PostgreSQL; só `backend/src/db` fala com o banco
-4. **Fatores de feedback configuráveis** — constantes em `shared/src/types.ts`
-5. **Grafo de etapas** — `dependsOn` suporta paralelismo e convergência sem alterar o modelo
-6. **Rastreabilidade** — toda nota derivada guarda motivo e fórmula aplicada
+4. **Working set no backend** — `backend/src/store` é memória de trabalho; o Postgres é o snapshot
+5. **Fatores de feedback configuráveis** — constantes em `shared/src/types.ts`
+6. **Grafo de etapas** — `dependsOn` suporta paralelismo e convergência sem alterar o modelo
+7. **Rastreabilidade** — toda nota derivada guarda motivo e fórmula aplicada
+8. **Concorrência** — `expectedUpdatedAt` / 409 em vez de “último grava ganha”
 
 ---
 
@@ -859,15 +923,22 @@ Padrão único do projeto:
 | Avaliação coletiva da gestão | `shared/src/domain/management-review.ts` |
 | Carga / urgência      | `shared/src/domain/workload-engine.ts` |
 | Processos reativos    | `shared/src/domain/process-instance.ts` |
-| Conclusão de etapa (API) | `backend/src/services/processes.service.ts` → `completeStep` |
+| Conclusão de etapa (API) | `backend/src/services/processes.service.ts` → `completeStep` / `completeStepOnBehalf` |
+| Comentários (API)     | `backend/src/services/comments.service.ts` |
 | Avaliação (API)       | `backend/src/services/feedback.service.ts` → `submitActivityFeedback` |
 | Avaliação coletiva (API) | `backend/src/services/management-review.service.ts` |
 | Eficiência mensal (API) | `backend/src/services/processes.service.ts` → `listMonthlyEfficiency` |
+| Cofre de segredos     | `backend/src/security/secrets.ts` |
+| Reset de senha        | `backend/src/security/password-reset.ts` + `mail.ts` |
 | Lista do gestor       | `mobile/app/(app)/(manager)/processes.tsx` |
 | Lista do colaborador  | `mobile/app/(app)/(employee)/processes.tsx` |
+| Configurações         | `mobile/app/(app)/settings/` |
+| i18n                  | `mobile/src/i18n/` |
+| Estilos do app        | `mobile/src/config/styles.ts` |
 | Gráficos do Dashboard | `mobile/src/components/dashboard/EfficiencyCharts.tsx` |
 | Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |
+| Orquestração local    | `dev.js` (`npm run dev`) |
 | Repositório (dados)   | `backend/src/db/` (PostgreSQL) + working set em `backend/src/store/` |
 
 ---

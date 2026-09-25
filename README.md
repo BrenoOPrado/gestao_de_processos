@@ -2,7 +2,7 @@
 
 Sistema de gestão inteligente de processos e tarefas com controle de sobrecarga, perfil de eficiência, feedback ponderado e exportação portátil em PDF.
 
-O projeto é um **monorepo** (npm workspaces) com o front-end (app mobile) separado do back-end (API REST). As regras de negócio, lógicas robustas e o acesso a dados vivem no back-end; o app é um cliente que consome a API.
+O projeto é um **monorepo** (npm workspaces) com três pacotes: o app (`mobile`), a API (`backend`) e o domínio compartilhado (`shared`). Regras robustas e dados ficam no back-end; o app é um cliente HTTP. `@ascendra/shared` é TypeScript puro (tipos + regras), sem Fastify e sem React Native — deve permanecer separado.
 
 ## Stack
 
@@ -15,82 +15,99 @@ O projeto é um **monorepo** (npm workspaces) com o front-end (app mobile) separ
 | Navegação | Expo Router |
 | UI | React Native Paper |
 | Estado | Zustand |
-| Dados (API) | PostgreSQL |
+| Dados (API) | PostgreSQL (working set em memória + snapshot JSONB) |
 | Auth | JWT emitido pela API |
 | PDF | expo-print + expo-sharing |
+| Testes de domínio | Vitest em `@ascendra/shared` (`npm test`) |
 
 ## Arquitetura (monorepo)
 
 ```
 ascendra/                    # Raiz do monorepo (npm workspaces)
-├── package.json             # Raiz de workspaces + scripts atalho
+├── package.json             # Workspaces + atalhos (dev, postgres, test)
+├── dev.js                   # npm run dev: Postgres → API → app
+├── docker-compose.yml       # PostgreSQL (e API opcional)
+├── Dockerfile               # Imagem da API
 │
-├── mobile/                  # @ascendra/mobile — app Expo (front-end)
-│   ├── app/                 # Rotas (Expo Router) — camada de apresentação
-│   │   ├── (auth)/          # Login e cadastro
-│   │   └── (app)/           # App autenticado (manager/ e employee/)
+├── mobile/                  # @ascendra/mobile — app Expo
+│   ├── app/                 # Rotas (Expo Router)
+│   │   ├── (auth)/          # Login, cadastro, esqueceu a senha
+│   │   ├── (app)/           # App autenticado + configurações
+│   │   └── privacy.tsx      # Política de privacidade
 │   ├── src/
 │   │   ├── components/      # UI reutilizável
-│   │   ├── config/          # Tema e URL da API (config/api.ts)
-│   │   ├── services/        # api.ts (cliente HTTP tipado) + serviços
-│   │   ├── stores/          # Estado global (Zustand)
+│   │   ├── config/          # Tema, estilos, URL da API
+│   │   ├── i18n/            # pt / en
+│   │   ├── services/        # Cliente HTTP tipado + serviços
+│   │   ├── stores/          # Zustand
 │   │   └── types/           # Reexporta @ascendra/shared
-│   ├── app.config.js · eas.json · metro.config.js · babel.config.js · tsconfig.json
-│   └── .env.example         # copie para .env no aparelho novo
+│   └── .env.example         # Copie para .env no aparelho novo
 │
-├── shared/                  # @ascendra/shared — fonte ÚNICA de tipos + domínio puro
+├── shared/                  # @ascendra/shared — tipos + domínio puro
 │   └── src/
-│       ├── types.ts         # Entidades e contratos canônicos
-│       └── domain/          # Regras puras (sobrecarga, feedback, etapas, datas...)
+│       ├── types.ts
+│       ├── privacy-policy.ts
+│       └── domain/          # Regras puras + testes Vitest
 │
-├── backend/                 # @ascendra/backend — API REST (Fastify)
+├── backend/                 # @ascendra/backend — API REST
 │   └── src/
-│       ├── server.ts        # Bootstrap Fastify + CORS + rotas (prefixo /api)
-│       ├── config.ts        # Porta e CORS
-│       ├── db/              # Repositório PostgreSQL
-│       ├── store/           # Working set em memória (snapshot no PostgreSQL)
-│       ├── services/        # Regras de negócio (processos, feedback, auth)
-│       └── routes/          # Endpoints REST
+│       ├── server.ts        # Fastify + CORS + /api + /health
+│       ├── db/              # PostgreSQL (schema + persistência)
+│       ├── store/           # Working set em memória
+│       ├── services/        # Regras de negócio
+│       ├── routes/          # Endpoints REST
+│       └── security/        # JWT, senhas, cofre, SMTP reset
+│   └── .env.example         # Copie para .env no aparelho novo
 │
-├── docs/                    # Documentação
+└── docs/                    # Arquitetura, Play Store, etc.
 ```
 
 ### Fluxo de dados
 
 ```
-App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  PostgreSQL
+App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  store (RAM)  ──▶  PostgreSQL
    │                        │
-   └── src/services/api.ts  └── usa @ascendra/shared (tipos + regras de domínio)
+   └── src/services/api.ts  └── usa @ascendra/shared (tipos + regras)
 ```
-
-Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via `@ascendra/shared`, sem duplicação.
 
 ## Diferenciais implementados na base
 
 - **Distribuição**: o gestor atribui etapas a colaboradores, a si mesmo ou a outros gestores
+- **Conclusão compartilhada**: todos os responsáveis concluem a etapa; o gestor pode concluir em nome de alguém (o destinatário concorda ou discorda)
+- **Comentários na etapa**: participantes comentam; editar/apagar só nas 3 horas seguintes; os demais são notificados
+- **Conflito de edição**: se outra pessoa salvou antes, a API responde 409 e o app pede para recarregar
+- **Offline**: sem rede o app fica só leitura (faixa de aviso)
 - **Motor de sobrecarga**: acima de 95% a nova atribuição a um colaborador exige aceite ou recusa, com mensagem; gestores assumem a carga extra sem pedido de aceite
 - **Categorização**: tarefas ativas, reativas e preventivas
 - **Etapas sem estimativa**: opcional; não entram em urgência, carga nem avaliação
-- **Estimativa só para o gestor**: o colaborador não vê a estimativa de cada etapa nem o total do processo; informa só o valor realizado na conclusão, na unidade definida pela organização
-- **Unidade de esforço**: números genéricos; o gestor que criou a organização escolhe o texto ao lado (`h`, `min`, `cliques`, `atendimentos`…)
-- **Perfil de eficiência**: ponderado por categoria, mínimo 10 etapas avaliadas
-- **Avaliação coletiva da gestão**: colaboradores dão nota e justificativa por tópico (anônimo para o gestor); o tópico padrão é `Como avalia a gestão de '{nome}'?`; disparo manual ou por frequência; as notas viram eficiência em gestão
-- **Exportação PDF**: pelo próprio usuário — símbolo Ascendra, eficiências em texto e cor (sem percentual), processos realizados, período em atividade e evolução mensal; sem avaliações internas do gestor
-- **Lista de processos**: em andamento, modelos reativos aguardando ativação (retrátil), histórico de concluídos (retrátil) e exclusão com restauração em 7 dias — o colaborador vê só o que o envolve, os reativos que pode ativar e os cancelados em que atuou
-- **Dashboard**: KPIs de carga, gráficos de eficiência da equipe e do colaborador, e status da equipe
-- **Notificações**: o colaborador recebe atualizações dos processos em que atua e das avaliações; o gestor recebe alterações da equipe e solicitações (impedimento, avaliação, ativação)
-- **Papéis**: gestor e funcionário com navegação distinta
+- **Estimativa só para o gestor**: o colaborador não vê a estimativa; informa só o valor realizado na conclusão
+- **Unidade de esforço**: o fundador da organização escolhe o texto ao lado (`h`, `min`, `cliques`…)
+- **Cores da organização**: opcionais no cadastro (só depois de um clique); o tema pode seguir a marca
+- **Idioma, tema e tamanho da fonte**: preferências da conta (pt/en, claro/escuro/organização)
+- **Perfil de eficiência**: ponderado por categoria, mínimo 10 etapas avaliadas; histórico mensal interno
+- **Avaliação coletiva da gestão**: colaboradores dão nota e justificativa por tópico (anônimo para o gestor)
+- **Exportação PDF**: pelo próprio usuário — faixas em texto e cor, sem avaliações internas do gestor
+- **Lista de processos**: em andamento, modelos reativos, histórico e exclusão com restauração em 7 dias
+- **Senha**: mínimo 12 caracteres, campo + repetir no cadastro, convite, troca e redefinição; esqueceu a senha envia código de 6 dígitos (15 min, SMTP)
+- **Convites**: o gestor chama por e-mail; link de 12 horas, uso único
 - **Organizações**: o mesmo app atende várias empresas; cada sessão só vê a própria (`organizationId` no JWT)
-- **Convites**: o gestor chama colaboradores/gestores por e-mail; a API envia o link (12 horas, uso único)
-- **Segurança**: senha com hash scrypt, sessão JWT, PostgreSQL com `organization_id` e textos sensíveis cifrados (AES-GCM), eficiência do perfil assinada e recalculada no servidor
+- **Segurança**: hash scrypt, JWT, PostgreSQL com `organization_id`, textos sensíveis cifrados (AES-GCM), eficiência assinada no servidor
+- **Segredos**: `AUTH_SECRET` e `DATA_SECRET` vazios são gerados e ficam no cofre do SO (não no `.env` do OneDrive)
 
 ## Como executar
 
-Requer **Node 18+**. A instalação é feita uma única vez na raiz (npm workspaces instala mobile, `shared` e `backend`).
+Requer **Node 18+** e **Docker** (PostgreSQL). A instalação é uma vez na raiz.
 
 ```bash
 cd ascendra
 npm install
+```
+
+No aparelho novo, copie os templates (não vão senha SMTP nem cofre no Git):
+
+```
+backend/.env.example  →  backend/.env
+mobile/.env.example   →  mobile/.env
 ```
 
 ### 1) Suba tudo (Postgres, API e app)
@@ -99,50 +116,51 @@ npm install
 npm run dev
 ```
 
-Isso executa `npm run postgres`, `npm run backend` e `npm run mobile`. A API fica em `http://localhost:4000` (health: `http://localhost:4000/health`). Para subir cada parte à parte: `npm run postgres`, `npm run backend` e `npm run mobile`.
+Isso executa `dev.js`: sobe o Postgres, espera aceitar conexão (até 180 s) e então API + app. Health: `http://localhost:4000/health` (`persistence: postgres`). À parte: `npm run postgres`, `npm run backend`, `npm run mobile`.
 
-`npm run postgres` sobe o PostgreSQL em Docker (`localhost:5432`). Sem esse banco a API não inicia.
+`npm run postgres` usa Docker em `localhost:5432`. Sem esse banco a API não inicia.
 
-Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PORT`, `CORS_ORIGIN`, `DATABASE_URL` (padrão `postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra`), `PUBLIC_APP_URL` (base dos links de convite; padrão `http://localhost:8081`) e **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) para o convite chegar na caixa de e-mail. `AUTH_SECRET` e `DATA_SECRET` são gerados automaticamente se estiverem vazios e ficam no cofre do usuário (não no `.env` do projeto).
+Em `backend/.env` (a partir do `.env.example`): `DATABASE_URL`, `PUBLIC_APP_URL` (links de convite; padrão `http://localhost:8081`) e **SMTP** para convite e código de senha. `AUTH_SECRET` / `DATA_SECRET` vazios geram o cofre automaticamente.
 
 ### 2) Aponte o app para a API
 
-Copie `mobile/.env.example` para `mobile/.env` e ajuste a URL conforme o alvo:
+`mobile/.env` (copie de `mobile/.env.example`):
 
 ```bash
 # Web / iOS Simulator
 EXPO_PUBLIC_API_URL=http://localhost:4000/api
 # Emulador Android
 EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api
-# Dispositivo físico (Expo Go): use o IP da sua máquina na rede local
+# Dispositivo físico (Expo Go): IP do PC na LAN
 EXPO_PUBLIC_API_URL=http://192.168.0.10:4000/api
 ```
 
-### 3) Suba o app (front-end)
+No celular, veja também `mobile/CELULAR.md`.
+
+### 3) Suba só o app (se a API já estiver no ar)
 
 ```bash
-npm run mobile            # a partir da raiz (equivale a: cd mobile && npx expo start)
-# na primeira vez, limpe o cache:  cd mobile && npx expo start -c
+npm run mobile
+# na primeira vez após atualizar: cd mobile && npx expo start -c
 ```
 
-> **Importante:** use `-c` na primeira execução após atualizar o projeto (limpa o cache).
+Depois: **`w`** no navegador ou QR no **Expo Go** (SDK 56).
 
-Depois:
-- Pressione **`w`** para abrir no navegador
-- Ou escaneie o QR Code no **Expo Go** (Android)
-
-### Verificação de tipos
+### Verificação e testes
 
 ```bash
 npm run typecheck:shared
 npm run typecheck:backend
+npm test                      # Vitest em @ascendra/shared
 ```
 
 ### Primeiro acesso
 
-Na tela de login, crie uma organização (`Criar organização`) ou entre com uma conta já cadastrada. Não há contas de demonstração: o banco começa vazio até o primeiro cadastro.
+Na tela de login, crie uma organização ou entre com uma conta já cadastrada. Há **Esqueceu a senha** (código no e-mail, se o SMTP estiver configurado). O banco começa vazio.
 
-Para publicar na Google Play, siga `docs/PLAY_STORE.md`.
+Para publicar na Google Play, siga `docs/PLAY_STORE.md`. Arquitetura e regras: `docs/ARQUITETURA_E_REGRAS.md`.
+
+O Git do projeto é a pasta **`ascendra/`**. Commite de lá.
 
 ## Design
 
@@ -154,13 +172,17 @@ Paleta e fluxos baseados no protótipo Figma SIGPTA Mobile App:
 - Success: `#1FBF75`
 - Background: `#F7F8FA`
 
+A organização pode definir cores próprias (opcional). Estilos do app ficam em `mobile/src/config/styles.ts`.
+
 ## Solução de problemas
 
 | Problema | Causa | Solução |
 |----------|-------|---------|
-| Tela branca no navegador | Dependências faltando ou cache antigo | `npm install` e `npx expo start -c` |
-| Erro no celular (Expo Go) | Mesmo problema de build | Feche o Expo Go, rode `npx expo start -c` e escaneie de novo |
-| `babel-preset-expo` não encontrado | Instalação incompleta | `npm install` dentro da pasta `ascendra` |
+| Tela branca no navegador | Dependências ou cache | `npm install` e `npx expo start -c` |
+| Erro no celular (Expo Go) | Build antigo | Feche o Expo Go, `npx expo start -c` e escaneie de novo |
+| `babel-preset-expo` não encontrado | Instalação incompleta | `npm install` dentro de `ascendra` |
+| API não sobe / Postgres | Docker parado ou banco ainda não aceita conexão | Abra o Docker Desktop e rode `npm run dev` (espera até 180 s) |
+| Convite ou código de senha não chega | SMTP vazio ou senha de app incorreta | Preencha `SMTP_*` no `backend/.env` (Gmail: senha de app) |
 
 Se ainda falhar, copie a mensagem de erro do terminal e peça ajuda.
 
