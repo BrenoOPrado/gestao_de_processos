@@ -1,4 +1,4 @@
-# Ascendra (SIGPTA)
+# Ascendra
 
 Sistema de gestão inteligente de processos e tarefas com controle de sobrecarga, perfil de eficiência, feedback ponderado e exportação portátil em PDF.
 
@@ -161,18 +161,6 @@ Na tela de login, crie uma organização ou entre com uma conta já cadastrada. 
 Para publicar na Google Play, siga `docs/PLAY_STORE.md`. Arquitetura e regras: `docs/ARQUITETURA_E_REGRAS.md`.
 
 O Git do projeto é a pasta **`ascendra/`**. Commite de lá.
-
-## Design
-
-Paleta e fluxos baseados no protótipo Figma SIGPTA Mobile App:
-
-- Primary: `#3F51B5`
-- Secondary: `#6C4CE8`
-- Accent: `#F6B93B`
-- Success: `#1FBF75`
-- Background: `#F7F8FA`
-
-A organização pode definir cores próprias (opcional). Estilos do app ficam em `mobile/src/config/styles.ts`.
 
 ## Solução de problemas
 
