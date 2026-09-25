@@ -10,6 +10,8 @@ import {
   WEEKLY_WORK_HOURS,
   resolveInviteStatus,
   validateBrandColors,
+  validateJobTitle,
+  validateWeeklyCapacity,
 } from '@ascendra/shared';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { config } from '../config';
@@ -60,6 +62,8 @@ function toView(invite: OrganizationInvite, acceptUrl?: string): OrganizationInv
     expiresAt: invite.expiresAt,
     createdAt: invite.createdAt,
     invitedBy: invite.invitedBy,
+    jobTitle: invite.jobTitle,
+    weeklyCapacityHours: invite.weeklyCapacityHours,
     status: resolveInviteStatus(invite),
     acceptUrl,
   };
@@ -92,6 +96,7 @@ function issueInvite(
   email: string,
   role: UserRole,
   invitedBy: string,
+  profile: { jobTitle: string; weeklyCapacityHours: number },
 ): { invite: OrganizationInvite; rawToken: string } {
   const rawToken = randomBytes(32).toString('hex');
   const now = new Date();
@@ -101,6 +106,8 @@ function issueInvite(
     email,
     role,
     invitedBy,
+    jobTitle: profile.jobTitle,
+    weeklyCapacityHours: profile.weeklyCapacityHours,
     tokenHash: hashToken(rawToken),
     expiresAt: new Date(now.getTime() + INVITE_TTL_MS).toISOString(),
     createdAt: now.toISOString(),
@@ -142,11 +149,27 @@ export function listInvites(organizationId: string): OrganizationInviteView[] {
     .map((invite) => toView(invite));
 }
 
+function resolveInviteProfile(input: { jobTitle?: string; weeklyCapacityHours?: unknown }): {
+  jobTitle: string;
+  weeklyCapacityHours: number;
+} {
+  try {
+    return {
+      jobTitle: validateJobTitle(input.jobTitle ?? ''),
+      weeklyCapacityHours: validateWeeklyCapacity(input.weeklyCapacityHours),
+    };
+  } catch (error) {
+    throw badRequest(error instanceof Error ? error.message : 'Informe cargo e carga semanal.');
+  }
+}
+
 export async function createInvite(input: {
   organizationId: string;
   invitedBy: string;
   email: string;
   role?: UserRole;
+  jobTitle?: string;
+  weeklyCapacityHours?: unknown;
 }): Promise<OrganizationInviteView> {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email)) {
@@ -154,6 +177,7 @@ export async function createInvite(input: {
   }
 
   const role: UserRole = input.role === 'manager' ? 'manager' : 'employee';
+  const profile = resolveInviteProfile(input);
   const existingUser = db.findUserByEmail(email);
   if (existingUser) {
     if (existingUser.organizationId === input.organizationId) {
@@ -162,7 +186,7 @@ export async function createInvite(input: {
     throw badRequest('Este e-mail já está cadastrado.');
   }
 
-  const { invite, rawToken } = issueInvite(input.organizationId, email, role, input.invitedBy);
+  const { invite, rawToken } = issueInvite(input.organizationId, email, role, input.invitedBy, profile);
   const acceptUrl = buildAcceptUrl(invite.id, rawToken);
   await deliverInvite(invite, acceptUrl);
   revokePendingInvites(input.organizationId, email);
@@ -188,11 +212,22 @@ export async function resendInvite(input: {
     throw badRequest('Este e-mail já está cadastrado.');
   }
 
+  const profile =
+    previous.jobTitle && previous.weeklyCapacityHours != null
+      ? resolveInviteProfile({
+          jobTitle: previous.jobTitle,
+          weeklyCapacityHours: previous.weeklyCapacityHours,
+        })
+      : {
+          jobTitle: previous.jobTitle?.trim() || (previous.role === 'manager' ? 'Gestor' : 'Colaborador'),
+          weeklyCapacityHours: previous.weeklyCapacityHours ?? WEEKLY_WORK_HOURS,
+        };
   const { invite, rawToken } = issueInvite(
     input.organizationId,
     previous.email,
     previous.role,
     input.invitedBy,
+    profile,
   );
   const acceptUrl = buildAcceptUrl(invite.id, rawToken);
   await deliverInvite(invite, acceptUrl);
@@ -239,9 +274,10 @@ export async function acceptInvite(input: {
     name,
     role: invite.role,
     organizationId: invite.organizationId,
-    jobTitle: invite.role === 'manager' ? 'Gestor' : 'Colaborador',
+    jobTitle:
+      invite.jobTitle?.trim() || (invite.role === 'manager' ? 'Gestor' : 'Colaborador'),
     permissions: invite.role === 'manager' ? undefined : { ...EMPTY_USER_PERMISSIONS },
-    maxCapacityHours: WEEKLY_WORK_HOURS,
+    maxCapacityHours: invite.weeklyCapacityHours ?? WEEKLY_WORK_HOURS,
     currentLoadHours: 0,
     createdAt: now,
     updatedAt: now,
@@ -297,6 +333,7 @@ export async function createOrganizationAccount(input: {
     createdAt: now,
     createdBy: userId,
     effortUnitLabel: DEFAULT_EFFORT_UNIT_LABEL,
+    effortMetricKind: 'time',
     brandColors,
   });
 

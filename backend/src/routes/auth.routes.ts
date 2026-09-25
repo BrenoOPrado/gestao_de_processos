@@ -129,7 +129,7 @@ export async function organizationRoutes(app: FastifyInstance) {
     return organizations.getOrganization(actor.organizationId);
   });
 
-  app.patch<{ Body: { effortUnitLabel?: string; brandColors?: { primary?: string; secondary?: string; accent?: string } | null } }>(
+  app.patch<{ Body: { effortUnitLabel?: string; effortMetricKind?: 'time' | 'other'; brandColors?: { primary?: string; secondary?: string; accent?: string } | null } }>(
     '/organization',
     async (request) => {
       const actor = getActor(request);
@@ -137,6 +137,7 @@ export async function organizationRoutes(app: FastifyInstance) {
       const body = request.body ?? {};
       return organizations.updateOrganization(user, {
         effortUnitLabel: body.effortUnitLabel,
+        effortMetricKind: body.effortMetricKind,
         brandColors: body.brandColors,
       });
     },
@@ -147,7 +148,7 @@ export async function organizationRoutes(app: FastifyInstance) {
     return invites.listInvites(actor.organizationId);
   });
 
-  app.post<{ Body: { email?: string; role?: UserRole } }>(
+  app.post<{ Body: { email?: string; role?: UserRole; jobTitle?: string; weeklyCapacityHours?: number } }>(
     '/organizations/invites',
     async (request, reply) => {
       const actor = requireManager(request);
@@ -156,6 +157,8 @@ export async function organizationRoutes(app: FastifyInstance) {
         invitedBy: actor.userId,
         email: request.body?.email ?? '',
         role: request.body?.role,
+        jobTitle: request.body?.jobTitle,
+        weeklyCapacityHours: request.body?.weeklyCapacityHours,
       });
       reply.code(201);
       return created;

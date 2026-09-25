@@ -116,8 +116,8 @@ export function ProcessDistributionModal({
   const nodes = useMemo(() => analyzeProcessSteps(effectiveSteps), [effectiveSteps]);
   const stepLabels = useMemo(() => computeStepDisplayLabels(effectiveSteps), [effectiveSteps]);
   const validation = useMemo(
-    () => validateDistribution(process.steps, draft, team, process.urgency ?? 0),
-    [process.steps, draft, team, process.urgency],
+    () => validateDistribution(process.steps, draft, team, process.urgency ?? 0, effort.usesTimeMetric),
+    [process.steps, draft, team, process.urgency, effort.usesTimeMetric],
   );
 
   const grouped = useMemo(() => groupNodes(nodes), [nodes]);

@@ -26,6 +26,7 @@ import { copyText } from '@/utils/clipboard';
 import { modalKeyboardBehavior } from '@/utils/keyboard';
 import { useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 
 export default function TeamScreen() {
   const { colors, styles: __appStyles } = useAppTheme();
@@ -80,7 +81,10 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerTeamStyles;
   const { t } = useI18n();
+  const effort = useEffortUnit();
   const [email, setEmail] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [weeklyCapacity, setWeeklyCapacity] = useState('');
   const [role, setRole] = useState<UserRole>('employee');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +99,8 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
   useEffect(() => {
     if (!visible) return;
     setEmail('');
+    setJobTitle('');
+    setWeeklyCapacity('');
     setRole('employee');
     setError(null);
     setLastSentTo(null);
@@ -106,10 +112,17 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
     setError(null);
     setSending(true);
     try {
-      const created = await api.organizations.createInvite(email.trim(), role);
+      const created = await api.organizations.createInvite(
+        email.trim(),
+        role,
+        jobTitle.trim(),
+        Number(weeklyCapacity.replace(',', '.')),
+      );
       setLastSentTo(created.email);
       setLastLink(created.acceptUrl ?? null);
       setEmail('');
+      setJobTitle('');
+      setWeeklyCapacity('');
       setTick((value) => value + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.invite'));
@@ -170,13 +183,32 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
               { value: 'manager', label: t('domain.role.manager') },
             ]}
           />
+          <TextInput
+            label={t('team.inviteJobTitle')}
+            value={jobTitle}
+            onChangeText={setJobTitle}
+            mode="outlined"
+            dense
+          />
+          <TextInput
+            label={t('team.inviteWeeklyCapacity', { unit: effort.label })}
+            value={weeklyCapacity}
+            onChangeText={setWeeklyCapacity}
+            keyboardType="decimal-pad"
+            mode="outlined"
+            dense
+          />
 
           {error ? <Text style={styles.inviteError}>{translateKnownError(t, error)}</Text> : null}
 
           <Pressable
             onPress={handleCreate}
-            disabled={sending || !email.trim()}
-            style={[styles.inviteSubmit, (sending || !email.trim()) && styles.inviteSubmitDisabled]}
+            disabled={sending || !email.trim() || !jobTitle.trim() || !weeklyCapacity.trim()}
+            style={[
+              styles.inviteSubmit,
+              (sending || !email.trim() || !jobTitle.trim() || !weeklyCapacity.trim()) &&
+                styles.inviteSubmitDisabled,
+            ]}
           >
             <Text style={styles.inviteSubmitText}>{sending ? t('team.sending') : t('team.sendInvite')}</Text>
           </Pressable>
@@ -205,7 +237,8 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
                   <View style={styles.inviteRowInfo}>
                     <Text style={styles.inviteEmail}>{invite.email}</Text>
                     <Text style={[styles.inviteStatus, { color: INVITE_STATUS_COLORS[invite.status] }]}>
-                      {t(`domain.role.${invite.role}`)} ·{' '}
+                      {t(`domain.role.${invite.role}`)}
+                      {invite.jobTitle ? ` · ${invite.jobTitle}` : ''} ·{' '}
                       {t(`domain.inviteStatus.${invite.status}`)}
                     </Text>
                   </View>

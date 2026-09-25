@@ -231,9 +231,13 @@ export default function EmployeeTasksScreen() {
             <Text style={styles.processLoadTitle} numberOfLines={1}>
               {load.processTitle}
             </Text>
-            <Text style={styles.processLoadHours}>
-              {t('processes.urgency', { pct: Math.round(load.urgency) })}
-            </Text>
+            {effort.usesTimeMetric ? (
+              <Text style={styles.processLoadHours}>
+                {t('processes.urgency', { pct: Math.round(load.urgency) })}
+              </Text>
+            ) : (
+              <Text style={styles.processLoadHours}>{effort.format(load.estimatedHours)}</Text>
+            )}
           </View>
         ))}
         {capacity >= 95 && (

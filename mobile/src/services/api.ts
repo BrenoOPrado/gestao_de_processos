@@ -227,13 +227,14 @@ export const api = {
     get: () => request<Organization>('/organization'),
     update: (input: {
       effortUnitLabel?: string;
+      effortMetricKind?: 'time' | 'other';
       brandColors?: { primary: string; secondary: string; accent: string } | null;
     }) => request<Organization>('/organization', { method: 'PATCH', body: input }),
     listInvites: () => request<OrganizationInviteView[]>('/organizations/invites'),
-    createInvite: (email: string, role: UserRole) =>
+    createInvite: (email: string, role: UserRole, jobTitle: string, weeklyCapacityHours: number) =>
       request<OrganizationInviteView>('/organizations/invites', {
         method: 'POST',
-        body: { email, role },
+        body: { email, role, jobTitle, weeklyCapacityHours },
       }),
     resendInvite: (id: string) =>
       request<OrganizationInviteView>(`/organizations/invites/${id}/resend`, { method: 'POST' }),

@@ -91,8 +91,16 @@ export const en = {
     previewAccent: 'Accent',
     effortHint:
       'Step numbers (estimate, actual and load) use this label beside them. Examples: h, min, clicks, tickets.',
+    effortHintTime:
+      'Time metric: the deadline creates urgency and load weights steps by that urgency.',
+    effortHintOther:
+      'Other metric (clicks, tickets…): no urgency calculation; load uses the raw number.',
+    effortKindTime: 'Time',
+    effortKindOther: 'Other',
     effortUnitLabel: 'Unit',
     effortPlaceholder: 'h, min, clicks...',
+    effortPlaceholderTime: 'h, min',
+    effortPlaceholderOther: 'clicks, tickets…',
     saveError: 'Could not save.',
     effortReadonly:
       'This organization measures in %{unit}. Only the manager who created it can change that.',
@@ -354,6 +362,8 @@ export const en = {
     orgMissing: 'Organization not found.',
     effortOnlyCreator: 'Only the manager who created the organization can change the effort unit.',
     invalidUnit: 'Invalid unit.',
+    inviteJobTitleRequired: 'Enter the invitee’s job title.',
+    inviteWeeklyRequired: 'Enter the weekly capacity (1 to 999).',
     themeOnlyCreator: 'Only the manager who created the organization can change the theme.',
     invalidColors: 'Invalid colors.',
     inviteMissing: 'Invite not found.',
@@ -549,7 +559,9 @@ export const en = {
     invitePeople: 'Invite people',
     inviteTitle: 'Invite to the organization',
     inviteHint:
-      'Enter the email, choose the role and send the invite. The link is valid for 12 hours and can be used only once.',
+      'Enter email, job title, weekly capacity and role. The link is valid for 12 hours and can be used only once.',
+    inviteJobTitle: 'Job title',
+    inviteWeeklyCapacity: 'Weekly capacity (%{unit})',
     sending: 'Sending…',
     sendInvite: 'Send invite',
     sentTo: 'Invite sent to %{email}',

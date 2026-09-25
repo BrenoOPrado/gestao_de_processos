@@ -17,6 +17,7 @@ import {
   ProcessWithSteps,
 } from './types';
 import { resolveProcessDeadline, isProcessInWorkload } from '@/domain/process-instance';
+import { usesTimeEffortMetric } from '@/domain/effort-unit';
 import { getStepAssigneeIds } from '@/domain/step-assignees';
 import { hasAssigneeCompletedStep } from '@/domain/step-completion';
 import { currentYearMonth, upsertCurrentMonthHistory } from '@/domain/monthly-history';
@@ -170,12 +171,15 @@ export function getMockUserWorkloadByProcess(userId: string): UserProcessLoad[] 
   return Array.from(grouped.entries()).map(([processId, data]) => {
     const process = getMockProcessById(processId);
     const urgency = process?.urgency ?? 100;
+    const applyUrgency = usesTimeEffortMetric(
+      MOCK_DATABASE.organizations.find((organization) => organization.id === process?.organizationId),
+    );
 
     return {
       processId,
       processTitle: process?.title ?? processId,
       estimatedHours: Number(data.hours.toFixed(2)),
-      weightedHours: calculateWeightedStepHours(data.hours, urgency),
+      weightedHours: calculateWeightedStepHours(data.hours, urgency, applyUrgency),
       urgency,
       stepCount: data.count,
     };
@@ -365,13 +369,17 @@ function rehydrateDatabase(): void {
     const processSteps = steps.filter((s) => s.processId === process.id);
     const totalEstimatedHours = calculateProcessEstimatedHours(processSteps);
     const effectiveDeadline = resolveProcessDeadline(process, referenceDate);
-    const urgency = isProcessInWorkload(process)
-      ? calculateProcessUrgency({
-          deadline: effectiveDeadline,
-          steps: processSteps,
-          referenceDate,
-        })
-      : 0;
+    const applyUrgency = usesTimeEffortMetric(
+      MOCK_DATABASE.organizations.find((organization) => organization.id === process.organizationId),
+    );
+    const urgency =
+      isProcessInWorkload(process) && applyUrgency
+        ? calculateProcessUrgency({
+            deadline: effectiveDeadline,
+            steps: processSteps,
+            referenceDate,
+          })
+        : 0;
     return { ...process, createdBy: process.createdBy ?? process.managerId, urgency, totalEstimatedHours };
   });
 
@@ -387,6 +395,9 @@ function rehydrateDatabase(): void {
       }),
       user.id,
       urgencyMap,
+      usesTimeEffortMetric(
+        MOCK_DATABASE.organizations.find((organization) => organization.id === user.organizationId),
+      ),
     ),
   }));
 }

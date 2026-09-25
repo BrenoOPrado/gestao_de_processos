@@ -59,6 +59,9 @@ secrets.json
 *.sqlite-shm
 backend/data/
 
+# Extração temporária do relatório TG I (não versionar)
+docs/_tgi_work/
+
 # SO e editores locais
 .DS_Store
 Thumbs.db

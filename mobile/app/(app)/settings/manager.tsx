@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Redirect, router } from 'expo-router';
-import { Button, TextInput } from 'react-native-paper';
+import { Button, SegmentedButtons, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
 import { ThemeAppearanceSettings } from '@/components/settings/ThemeAppearanceSettings';
@@ -13,7 +13,12 @@ import { useAppTheme } from '@/theme';
 import { translateKnownError, useI18n } from '@/i18n';
 import { useAuthStore, useCurrentUser, useCurrentOrganization, useIsManager } from '@/stores';
 import { api } from '@/services/api';
-import { canEditOrganizationEffortUnit, canEditOrganizationTheme, normalizeEffortUnitLabel } from '@/types';
+import {
+  canEditOrganizationEffortUnit,
+  canEditOrganizationTheme,
+  normalizeEffortMetricKind,
+  normalizeEffortUnitLabel,
+} from '@/types';
 
 type SettingsSection = 'theme' | 'org-theme' | 'font-size' | 'language' | 'effort-unit' | 'password';
 
@@ -76,6 +81,7 @@ export default function ManagerSettingsScreen() {
           <EffortUnitSettings
             canEdit={canEditOrganizationEffortUnit(user, organization)}
             currentLabel={normalizeEffortUnitLabel(organization.effortUnitLabel)}
+            currentKind={normalizeEffortMetricKind(organization.effortMetricKind)}
             onSaved={refreshUser}
           />
         </ScrollView>
@@ -163,28 +169,32 @@ export default function ManagerSettingsScreen() {
 function EffortUnitSettings({
   canEdit,
   currentLabel,
+  currentKind,
   onSaved,
 }: {
   canEdit: boolean;
   currentLabel: string;
+  currentKind: 'time' | 'other';
   onSaved: () => Promise<void>;
 }) {
   const { styles } = useAppTheme();
   const { t } = useI18n();
   const profileStyles = styles.profileScreenStyles;
   const [label, setLabel] = useState(currentLabel);
+  const [kind, setKind] = useState<'time' | 'other'>(currentKind);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setLabel(currentLabel);
-  }, [currentLabel]);
+    setKind(currentKind);
+  }, [currentLabel, currentKind]);
 
   const handleSave = async () => {
     setSaving(true);
     setError(null);
     try {
-      await api.organizations.update({ effortUnitLabel: label });
+      await api.organizations.update({ effortUnitLabel: label, effortMetricKind: kind });
       await onSaved();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('settings.saveError'));
@@ -198,7 +208,17 @@ function EffortUnitSettings({
       <Text style={profileStyles.effortTitle}>{t('settings.effortUnit')}</Text>
       {canEdit ? (
         <>
-          <Text style={profileStyles.effortHint}>{t('settings.effortHint')}</Text>
+          <Text style={profileStyles.effortHint}>
+            {kind === 'time' ? t('settings.effortHintTime') : t('settings.effortHintOther')}
+          </Text>
+          <SegmentedButtons
+            value={kind}
+            onValueChange={(value) => setKind(value as 'time' | 'other')}
+            buttons={[
+              { value: 'time', label: t('settings.effortKindTime') },
+              { value: 'other', label: t('settings.effortKindOther') },
+            ]}
+          />
           <TextInput
             label={t('settings.effortUnitLabel')}
             value={label}
@@ -206,7 +226,7 @@ function EffortUnitSettings({
             mode="outlined"
             dense
             maxLength={24}
-            placeholder={t('settings.effortPlaceholder')}
+            placeholder={kind === 'time' ? t('settings.effortPlaceholderTime') : t('settings.effortPlaceholderOther')}
           />
           {error ? <Text style={profileStyles.effortError}>{translateKnownError(t, error)}</Text> : null}
           <Button mode="contained" onPress={handleSave} loading={saving} disabled={saving}>
@@ -219,5 +239,8 @@ function EffortUnitSettings({
         </Text>
       )}
     </Card>
+  );
+}
+</Card>
   );
 }

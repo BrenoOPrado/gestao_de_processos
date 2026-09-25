@@ -758,13 +758,13 @@ function ProcessListItem({
             </Text>
             <Text style={styles.metaText}>{process.scheduleLabel}</Text>
             <Text style={styles.metaText}>{t('processes.until', { date: formatDeadlineLabel(t, process.deadline) })}</Text>
-            {!inHistory && (
+            {!inHistory && effort.usesTimeMetric ? (
               <Text style={[styles.metaText, process.urgency >= 100 && { color: colors.red }]}>
                 {isNoDeadline(process.deadline)
                   ? t('processes.noUrgency')
                   : t('processes.urgency', { pct: Math.round(process.urgency) })}
               </Text>
-            )}
+            ) : null}
           </View>
 
           {(!dormant || onComments) ? (

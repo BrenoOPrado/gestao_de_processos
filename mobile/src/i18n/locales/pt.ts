@@ -91,8 +91,16 @@ export const pt = {
     previewAccent: 'Destaque',
     effortHint:
       'Os números das etapas (estimativa, realizado e carga) usam este texto ao lado. Exemplos: h, min, cliques, atendimentos.',
+    effortHintTime:
+      'Métrica por tempo: o prazo gera urgência e a carga pondera as etapas pela urgência.',
+    effortHintOther:
+      'Outra métrica (cliques, atendimentos…): não há cálculo de urgência; a carga usa o número informado.',
+    effortKindTime: 'Tempo',
+    effortKindOther: 'Outro',
     effortUnitLabel: 'Unidade',
     effortPlaceholder: 'h, min, cliques...',
+    effortPlaceholderTime: 'h, min',
+    effortPlaceholderOther: 'cliques, atendimentos…',
     saveError: 'Não foi possível salvar.',
     effortReadonly:
       'Esta organização mede em %{unit}. Só o gestor que criou a organização pode alterar.',
@@ -354,6 +362,8 @@ export const pt = {
     orgMissing: 'Organização não encontrada.',
     effortOnlyCreator: 'Somente o gestor que criou a organização pode alterar a unidade de esforço.',
     invalidUnit: 'Unidade inválida.',
+    inviteJobTitleRequired: 'Informe o cargo do convidado.',
+    inviteWeeklyRequired: 'Informe a carga semanal (1 a 999).',
     themeOnlyCreator: 'Somente o gestor que criou a organização pode alterar o tema.',
     invalidColors: 'Cores inválidas.',
     inviteMissing: 'Convite não encontrado.',
@@ -548,7 +558,9 @@ export const pt = {
     invitePeople: 'Convidar pessoas',
     inviteTitle: 'Convidar para a organização',
     inviteHint:
-      'Informe o e-mail, escolha o papel e envie o convite. O link vale 12 horas e só pode ser usado uma vez.',
+      'Informe e-mail, cargo, carga semanal e o papel. O link vale 12 horas e só pode ser usado uma vez.',
+    inviteJobTitle: 'Cargo',
+    inviteWeeklyCapacity: 'Carga semanal (%{unit})',
     sending: 'Enviando…',
     sendInvite: 'Enviar convite',
     sentTo: 'Convite enviado para %{email}',

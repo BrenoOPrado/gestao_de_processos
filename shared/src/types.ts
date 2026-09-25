@@ -488,6 +488,8 @@ export interface IndividualProcessRecord {
 
 export type IndividualRecordsByCategory = Record<TaskCategory, IndividualProcessRecord[]>;
 
+export type EffortMetricKind = 'time' | 'other';
+
 export interface Organization {
   id: string;
   name: string;
@@ -499,6 +501,8 @@ export interface Organization {
    * Exemplos: `h`, `min`, `cliques`, `atendimentos`. Padrão: `h`.
    */
   effortUnitLabel?: string;
+  /** `time` usa prazo para urgência; `other` (cliques, atendimentos…) não calcula urgência. */
+  effortMetricKind?: EffortMetricKind;
   /** Três cores principais definidas pelo gestor. Ausente = tema da organização indisponível. */
   brandColors?: OrganizationBrandColors;
 }
@@ -531,6 +535,10 @@ export interface OrganizationInvite {
   role: UserRole;
   invitedBy: string;
   tokenHash: string;
+  /** Cargo definido pelo gestor no convite. */
+  jobTitle?: string;
+  /** Capacidade semanal na unidade da organização. */
+  weeklyCapacityHours?: number;
   expiresAt: string;
   usedAt?: string;
   revokedAt?: string;
@@ -550,6 +558,8 @@ export interface OrganizationInviteView {
   id: string;
   email: string;
   role: UserRole;
+  jobTitle?: string;
+  weeklyCapacityHours?: number;
   expiresAt: string;
   createdAt: string;
   invitedBy: string;

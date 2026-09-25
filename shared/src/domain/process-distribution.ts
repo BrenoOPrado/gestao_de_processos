@@ -134,6 +134,7 @@ export function validateDistribution(
   assigneesByStep: Record<string, string[] | undefined>,
   team: User[],
   processUrgency: number,
+  applyUrgency = true,
 ): DistributionValidation {
   const issues: DistributionIssue[] = [];
   const teamById = new Map(team.map((member) => [member.id, member]));
@@ -148,8 +149,8 @@ export function validateDistribution(
     const member = teamById.get(userId);
     if (!member) return;
     if (member.role === 'manager') return;
-    const previousHours = contributionForUser(originalSteps, undefined, userId, processUrgency);
-    const nextHours = contributionForUser(originalSteps, assigneesByStep, userId, processUrgency);
+    const previousHours = contributionForUser(originalSteps, undefined, userId, processUrgency, applyUrgency);
+    const nextHours = contributionForUser(originalSteps, assigneesByStep, userId, processUrgency, applyUrgency);
     const projected = member.currentLoadHours - previousHours + nextHours;
     const pct = calculateCapacityPercentage(projected, member.maxCapacityHours);
     if (!assignmentRequiresOverloadConsent(pct)) return;
@@ -169,6 +170,7 @@ function contributionForUser(
   assigneesByStep: Record<string, string[] | undefined> | undefined,
   userId: string,
   processUrgency: number,
+  applyUrgency = true,
 ): number {
   return Number(
     steps
@@ -177,7 +179,7 @@ function contributionForUser(
         const ids = assigneesByStep ? (assigneesByStep[step.id] ?? []) : getStepAssigneeIds(step);
         if (!ids.includes(userId)) return total;
         const hoursEach = getStepHoursPerAssignee({ ...step, assigneeIds: ids });
-        return total + calculateWeightedStepHours(hoursEach, processUrgency);
+        return total + calculateWeightedStepHours(hoursEach, processUrgency, applyUrgency);
       }, 0)
       .toFixed(2),
   );

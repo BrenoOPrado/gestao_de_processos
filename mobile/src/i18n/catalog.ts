@@ -261,6 +261,8 @@ const KNOWN_ERROR_KEYS: Record<string, string> = {
   'Organização não encontrada.': 'errors.orgMissing',
   'Somente o gestor que criou a organização pode alterar a unidade de esforço.': 'errors.effortOnlyCreator',
   'Unidade inválida.': 'errors.invalidUnit',
+  'Informe o cargo do convidado.': 'errors.inviteJobTitleRequired',
+  'Informe a carga semanal (1 a 999).': 'errors.inviteWeeklyRequired',
   'Somente o gestor que criou a organização pode alterar o tema.': 'errors.themeOnlyCreator',
   'Cores inválidas.': 'errors.invalidColors',
   'Convite não encontrado.': 'errors.inviteMissing',

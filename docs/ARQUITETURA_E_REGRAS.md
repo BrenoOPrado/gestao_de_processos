@@ -15,7 +15,7 @@ O **Ascendra** é uma aplicação multiplataforma (Expo / React Native) para ges
 
 - Modelar atividades nas classificações **Ativa**, **Reativa** e **Preventiva**
 - Representar fluxos com dependências entre etapas (incluindo ramificações paralelas)
-- Calcular carga de trabalho ponderada por urgência do processo
+- Calcular carga de trabalho; quando a métrica da organização é **Tempo**, ponderar pela urgência do prazo
 - Distribuir feedback do gestor de forma justa entre responsáveis, sem nota individual obrigatória por etapa
 - Garantir rastreabilidade e auditoria das notas derivadas
 - Exportar o perfil de eficiência em PDF (dados não sensíveis, apenas do próprio colaborador)
@@ -86,7 +86,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 │   │   ├── (app)/
 │   │   │   ├── (manager)/   Dashboard, Carga, Processos, Equipe, Feedback, Perfil
 │   │   │   ├── (employee)/  Tarefas, Processos, Gestão (se liberada), Perfil
-│   │   │   └── settings/    Tema, fonte, idioma, senha, unidade, cores
+│   │   │   └── settings/    Tema, fonte, idioma, senha, unidade (Tempo/Outro), cores
 │   │   └── privacy.tsx
 │   ├── src/
 │   │   ├── components/      UI (process/, layout/, ui/, auth/)
@@ -135,7 +135,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 | `monthly-history.ts`    | Upsert do histórico mensal interno                    |
 | `process-deletion.ts`   | Exclusão, restauração 7 dias, consentimentos          |
 | `overload-consent.ts`   | Aceite/recusa de sobrecarga                           |
-| `effort-unit.ts`        | Texto da unidade de esforço da organização            |
+| `effort-unit.ts`        | Texto da unidade, tipo Tempo/Outro, cargo e carga do convite |
 | `date-format.ts`        | Formato único **DD-MM-AAAA**                          |
 | `permissions.ts`        | Acessos do colaborador (criar/editar/excluir os próprios processos) |
 | `efficiency-display.ts` | Faixas de eficiência na UI/PDF (texto e cor, sem percentual) |
@@ -150,12 +150,12 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 
 #### Organização e usuários
 
-- **Organization** — empresa/tenant. Várias organizações usam o mesmo app e a mesma API, sem ver dados umas das outras. Campos: `createdBy` (gestor fundador), `effortUnitLabel` (texto ao lado dos números de esforço, padrão `h`) e `brandColors` opcional (`primary`, `secondary`, `accent`). No cadastro as barras de cor só aparecem depois de um clique; sem cores a organização usa a paleta padrão.
-- **User** — `manager` ou `employee`; possui `organizationId`, `maxCapacityHours` (padrão: 40 unidades/semana), `currentLoadHours` calculada e preferências `themePreference` / `fontSizePreference` / `languagePreference`. O e-mail é único no sistema (uma pessoa, uma organização). Colaboradores têm `permissions` (`createProcesses`, `editOwnProcesses`, `deleteOwnProcesses`), todas **desligadas** por padrão; o gestor liga ou desliga em **Equipe**. Gestores ignoram essas flags e têm acesso completo.
+- **Organization** — empresa/tenant. Várias organizações usam o mesmo app e a mesma API, sem ver dados umas das outras. Campos: `createdBy` (gestor fundador), `effortMetricKind` (`time` \| `other`, padrão `time`), `effortUnitLabel` (texto ao lado dos números, padrão `h`) e `brandColors` opcional (`primary`, `secondary`, `accent`). No cadastro as barras de cor só aparecem depois de um clique; sem cores a organização usa a paleta padrão.
+- **User** — `manager` ou `employee`; possui `organizationId`, `jobTitle`, `maxCapacityHours` (capacidade semanal informada no convite; o fundador nasce com 40), `currentLoadHours` calculada e preferências `themePreference` / `fontSizePreference` / `languagePreference`. O e-mail é único no sistema (uma pessoa, uma organização). Colaboradores têm `permissions` (`createProcesses`, `editOwnProcesses`, `deleteOwnProcesses`), todas **desligadas** por padrão; o gestor liga ou desliga em **Equipe**. Gestores ignoram essas flags e têm acesso completo.
 - Papéis definem rotas e permissões na UI
 - **Cadastro:** o primeiro gestor cria a organização (senha + repetir, mín. 12). Colaboradores e outros gestores entram só por **convite** (e-mail + link; senha + repetir).
-- **Unidade de esforço:** as etapas usam **números** (`estimatedHours` / `actualHours` no modelo). O gestor que criou a organização define, em **Configurações**, o texto que aparece ao lado (`h`, `min`, `cliques`, `atendimentos`, etc.). Só ele pode editar.
-- **Convite:** token aleatório (32 bytes), guardado só como **SHA-256**; vale **12 horas**; **uso único**. Se expirar, for usado ou vazar, o gestor envia outro (o anterior é revogado).
+- **Unidade de esforço:** as etapas usam **números** (`estimatedHours` / `actualHours` no modelo). O fundador, em **Configurações**, escolhe o **tipo** (**Tempo** ou **Outro**) e o texto ao lado (`h`, `min`, `cliques`, `atendimentos`, etc.). Só ele pode editar. **Tempo** aplica urgência de prazo na carga; **Outro** não calcula urgência e usa o número puro.
+- **Convite:** o gestor informa e-mail, papel, **cargo** (2–80 caracteres) e **carga semanal** (1–999 na unidade da organização). Token aleatório (32 bytes), guardado só como **SHA-256**; vale **12 horas**; **uso único**. Ao aceitar, `jobTitle` e `maxCapacityHours` passam para a conta. Se expirar, for usado ou vazar, o gestor envia outro (o anterior é revogado e copia cargo e carga).
 - **Esqueceu a senha:** código de 6 dígitos por e-mail (hash SHA-256, 15 min, no máximo 5 pedidos / 5 tentativas por janela). Exige SMTP.
 
 #### Processo (`Process`)
@@ -171,7 +171,7 @@ Representa uma **atividade** (ou modelo reativo). Campos relevantes:
 | `activationStatus`  | `dormant` \| `active` \| `completed` |
 | `deadline`          | Prazo absoluto (DD-MM-AAAA), opcional |
 | `deadlineRelative*` | Prazo relativo a `activatedAt` / `startedAt` |
-| `urgency`           | % calculado a partir do prazo e horas restantes |
+| `urgency`           | % calculado a partir do prazo e horas restantes **somente** se a organização usa métrica **Tempo**; senão permanece 0 |
 | `managerId`         | Gestor responsável pelo processo na organização (notificações, feedback) |
 | `createdBy`         | Quem cadastrou o processo (colaborador só edita/exclui os que ele criou) |
 | `isReactiveTemplate`| Modelo reativo aguardando ativação |
@@ -301,22 +301,24 @@ Usado em: timeline de processos, distribuição do gestor, tarefas do colaborado
 | `MIN_PASSWORD_LENGTH`        | 12    | Senha de contas novas            |
 | `COMMENT_EDIT_WINDOW_MS`     | 3 h   | Editar/apagar o próprio comentário |
 
-**Urgência do processo:**
+**Urgência do processo** (só se `effortMetricKind === 'time'`):
 
 ```
 urgência (%) = (horas_restantes ÷ horas_disponíveis_até_prazo) × 100
 ```
 
-- `horas_disponíveis` assume 40h/semana entre hoje e o prazo
+- `horas_disponíveis` assume 40h/semana no calendário entre hoje e o prazo (não a carga semanal do convidado)
 - Sem prazo definido → urgência = 0
+- Se a organização usa **Outro**, `calculateProcessUrgency(..., applyUrgency=false)` devolve 0; listas e motor **não** mostram nem aplicam urgência
 - Processos dormantes, cancelados ou concluídos → fora da carga
 - Etapas com `hasTimeEstimate: false` **não entram** no esforço restante, na carga nem no peso da etapa. O restante do processo permanece inalterado.
-- A **estimativa** (`estimatedHours` da etapa e total do processo) é visível **somente ao gestor**. O colaborador vê prazo, urgência, responsáveis e o valor que ele mesmo informa na conclusão. Os endpoints da visão do colaborador omitem as estimativas. O texto ao lado do número (`effortUnitLabel`) é o mesmo para todos.
+- A **estimativa** (`estimatedHours` da etapa e total do processo) é visível **somente ao gestor**. O colaborador vê prazo, responsáveis e o valor que ele mesmo informa na conclusão; urgência só se a métrica for Tempo. Os endpoints da visão do colaborador omitem as estimativas. O texto ao lado do número (`effortUnitLabel`) é o mesmo para todos.
 
 **Carga efetiva do colaborador:**
 
-- Soma do esforço das etapas ativas atribuídas, **ponderado pela urgência** do processo
+- Soma do esforço das etapas ativas atribuídas. Com métrica **Tempo**, o valor é **ponderado pela urgência** do processo; com **Outro**, entra o número puro (`applyUrgency=false`)
 - Etapas compartilhadas dividem o número entre responsáveis
+- A capacidade semanal de cada pessoa (`maxCapacityHours`) vem do convite (cargo + carga); o fundador usa 40 até ser alterada no cadastro da conta
 
 **Validação de distribuição:**
 
@@ -371,7 +373,7 @@ Prioridade: **senha** → **sigilo do feedback** → **integridade da eficiênci
 
 **Redefinição.** `POST /auth/password/forgot` envia um código de 6 dígitos (hash, 15 min). `POST /auth/password/reset` troca a senha. Sem SMTP o pedido é recusado. Troca autenticada: `PATCH /auth/me/password` (senha atual + nova + repetir).
 
-**Convites.** O gestor informa o e-mail e o papel. O servidor gera um token aleatório, persiste só o hash e **envia o link por SMTP** para esse endereço. TTL 12 h, uso único. Token errado, expirado ou já usado: a pessoa precisa pedir um novo envio. Sem `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` o envio é recusado.
+**Convites.** O gestor informa e-mail, papel, **cargo** e **carga semanal**. O servidor valida (`validateJobTitle`, `validateWeeklyCapacity`), gera um token aleatório, persiste só o hash e **envia o link por SMTP**. TTL 12 h, uso único. Ao aceitar, cargo e carga viram `jobTitle` e `maxCapacityHours`. Token errado, expirado ou já usado: a pessoa precisa pedir um novo envio (o reenvio copia cargo e carga). Sem `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` o envio é recusado.
 
 **Feedback (sigiloso).** Só o gestor autenticado registra e lê o formulário interno (`optionalNotes`, comentários por etapa). Comentários são cifrados em repouso com **AES-256-GCM**. O colaborador não recebe a avaliação bruta; vê só o histórico derivado das **próprias** etapas. A notificação não inclui a nota geral.
 
@@ -632,8 +634,8 @@ Gestão de Processos → Excluir → DeleteProcessModal
 | Serviço                 | Responsabilidade |
 |-------------------------|------------------|
 | `auth.service.ts`       | Login, sessão, senha (forgot/reset/change), aparência, exclusão de conta |
-| `invites.service.ts`    | Organização + primeiro gestor, convites SMTP |
-| `organizations.service.ts` | Unidade de esforço e cores da marca |
+| `invites.service.ts`    | Organização + primeiro gestor, convites SMTP (cargo + carga semanal) |
+| `organizations.service.ts` | Unidade de esforço (tipo Tempo/Outro + rótulo) e cores da marca |
 | `processes.service.ts`  | CRUD, 409, exclusão/restauração, distribuição, carga, conclusão e proxy |
 | `comments.service.ts`   | Comentários de etapa (janela de 3 h) |
 | `feedback.service.ts`   | Impedimentos, feedback, auditoria |
@@ -771,7 +773,7 @@ O histórico de processos concluídos fica na lista **Processos**, não no Dashb
 
 Tela `app/(app)/(employee)/profile.tsx` (colaborador) e `app/(app)/(manager)/profile.tsx` (gestor). O colaborador gera o **PDF Portátil** via `profile-export.service.ts`: símbolo Ascendra, nome, cargo, período em atividade, quatro faixas de eficiência (texto e cor, sem percentual), contagem de processos por tipo e evolução mensal.
 
-O gestor que criou a organização edita em **Configurações** o texto da unidade de esforço (`effortUnitLabel`) e, se quiser, as cores da marca. Os demais veem o valor atual, sem editar.
+O gestor que criou a organização edita em **Configurações** o tipo da métrica (**Tempo** ou **Outro**), o texto da unidade (`effortUnitLabel`) e, se quiser, as cores da marca. Os demais veem o valor atual, sem editar.
 
 No perfil do gestor: **eficiência em gestão** (agregado anônimo), tópicos, frequência, disparo manual e justificativas sem autor.
 
@@ -801,10 +803,10 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | GET  | `/auth/me/deletion` | Prévia do que a exclusão da conta remove |
 | DELETE | `/auth/me` | Exclui a própria conta |
 | GET  | `/auth/users/:id` | Perfil público (próprio ou gestor da mesma org) |
-| GET  | `/organization` | Organização da sessão (unidade de esforço e cores) |
-| PATCH | `/organization` | Fundador altera `effortUnitLabel` e/ou `brandColors` |
+| GET  | `/organization` | Organização da sessão (unidade, tipo da métrica e cores) |
+| PATCH | `/organization` | Fundador altera `effortUnitLabel`, `effortMetricKind` e/ou `brandColors` |
 | GET  | `/organizations/invites` | Lista convites da organização (gestor) |
-| POST | `/organizations/invites` | Envia convite por e-mail (12 h, uso único); devolve `acceptUrl` uma vez |
+| POST | `/organizations/invites` | Envia convite (e-mail, papel, cargo, carga semanal; 12 h, uso único); devolve `acceptUrl` uma vez |
 | POST | `/organizations/invites/:id/resend` | Revoga o anterior, emite outro link e reenvia o e-mail |
 
 ### Processos e etapas

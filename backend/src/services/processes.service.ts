@@ -41,6 +41,7 @@ import {
   assignmentRequiresOverloadConsent,
   validateReactiveActivationInput,
   validateUniqueInstanceDescription,
+  usesTimeEffortMetric,
   type OverloadAssignmentConsent,
   type OverloadAssignmentConsentView,
   type OverloadConsentDecision,
@@ -56,6 +57,10 @@ import {
   evaluableUserIds,
   membersInOrganization,
 } from '../security/tenant';
+
+function organizationAppliesTimeUrgency(organizationId: string): boolean {
+  return usesTimeEffortMetric(db.findOrganizationById(organizationId));
+}
 
 // ---------------------------------------------------------------------------
 // Leitura
@@ -154,6 +159,7 @@ export function validateProcessDistribution(processId: string, organizationId: s
     assigneesByStep,
     membersInOrganization(organizationId),
     process.urgency ?? 0,
+    organizationAppliesTimeUrgency(organizationId),
   );
 }
 
@@ -340,7 +346,11 @@ export function getUserWorkloadByProcess(userId: string) {
       processId,
       processTitle: process?.title ?? processId,
       estimatedHours: Number(data.hours.toFixed(2)),
-      weightedHours: calculateWeightedStepHours(data.hours, urgency),
+      weightedHours: calculateWeightedStepHours(
+        data.hours,
+        urgency,
+        organizationAppliesTimeUrgency(process?.organizationId ?? ''),
+      ),
       urgency,
       stepCount: data.count,
     };
@@ -367,6 +377,7 @@ export interface UserWorkloadProcessDetail {
 
 export function getUserWorkloadDetail(userId: string): UserWorkloadProcessDetail[] {
   const activeSteps = listActiveStepsForUser(userId);
+  const applyUrgency = organizationAppliesTimeUrgency(db.findUserById(userId)?.organizationId ?? '');
   const urgencyMap = Object.fromEntries(db.listProcesses().map((p) => [p.id, p.urgency]));
   const byProcess = new Map<string, UserWorkloadStepDetail[]>();
 
@@ -380,7 +391,7 @@ export function getUserWorkloadDetail(userId: string): UserWorkloadProcessDetail
       status: step.status,
       estimatedHours: step.estimatedHours,
       hoursShare,
-      weightedHours: calculateWeightedStepHours(hoursShare, urgency),
+      weightedHours: calculateWeightedStepHours(hoursShare, urgency, applyUrgency),
       assigneeCount,
     };
     const list = byProcess.get(step.processId) ?? [];

@@ -1,8 +1,10 @@
 import {
   Organization,
   User,
+  EffortMetricKind,
   canEditOrganizationEffortUnit,
   canEditOrganizationTheme,
+  normalizeEffortMetricKind,
   normalizeEffortUnitLabel,
   validateBrandColors,
   validateEffortUnitLabel,
@@ -14,6 +16,7 @@ export function toPublicOrganization(organization: Organization): Organization {
   return {
     ...organization,
     effortUnitLabel: normalizeEffortUnitLabel(organization.effortUnitLabel),
+    effortMetricKind: normalizeEffortMetricKind(organization.effortMetricKind),
   };
 }
 
@@ -27,6 +30,7 @@ export function updateOrganization(
   actor: Pick<User, 'id' | 'role' | 'organizationId'>,
   input: {
     effortUnitLabel?: string;
+    effortMetricKind?: EffortMetricKind;
     brandColors?: { primary?: string; secondary?: string; accent?: string } | null;
   },
 ): Organization {
@@ -45,6 +49,13 @@ export function updateOrganization(
     } catch (error) {
       throw badRequest(error instanceof Error ? error.message : 'Unidade inválida.');
     }
+  }
+
+  if (input.effortMetricKind !== undefined) {
+    if (!canEditOrganizationEffortUnit(actor, publicOrganization)) {
+      throw forbidden('Somente o gestor que criou a organização pode alterar a unidade de esforço.');
+    }
+    next.effortMetricKind = normalizeEffortMetricKind(input.effortMetricKind);
   }
 
   if (input.brandColors !== undefined) {

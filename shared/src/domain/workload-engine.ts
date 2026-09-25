@@ -92,7 +92,8 @@ function sumRemainingHours(
 /**
  * Urgência do processo (%) = (horas restantes ÷ horas disponíveis até o prazo) × 100.
  */
-export function calculateProcessUrgency(input: ProcessUrgencyInput): number {
+export function calculateProcessUrgency(input: ProcessUrgencyInput, applyUrgency = true): number {
+  if (!applyUrgency) return 0;
   const remainingHours = sumRemainingHours(input.steps);
   if (remainingHours === 0) return 0;
   if (!input.deadline?.trim()) return 0;
@@ -155,7 +156,9 @@ export function calculateProcessProgress(
 export function calculateWeightedStepHours(
   estimatedHours: number,
   processUrgency: number,
+  applyUrgency = true,
 ): number {
+  if (!applyUrgency) return Number(estimatedHours.toFixed(2));
   const factor = processUrgency / 100;
   return Number((estimatedHours * factor).toFixed(2));
 }
@@ -168,6 +171,7 @@ export function calculateUserLoadHours(
   steps: UserLoadStepInput[],
   userId: string,
   processUrgencyById: Record<string, number>,
+  applyUrgency = true,
 ): number {
   return Number(
     steps
@@ -178,7 +182,7 @@ export function calculateUserLoadHours(
       .reduce((total, step) => {
         const urgency = processUrgencyById[step.processId] ?? 0;
         const hoursEach = getStepHoursPerAssignee(step as Step);
-        return total + calculateWeightedStepHours(hoursEach, urgency);
+        return total + calculateWeightedStepHours(hoursEach, urgency, applyUrgency);
       }, 0)
       .toFixed(2),
   );

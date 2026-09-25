@@ -28,6 +28,7 @@ import { computeStepDisplayLabels } from '@/domain/step-labels';
 import { isCompletedProcess, isReactiveTemplate, processMatchesFilters, resolveProcessDeadline } from '@/domain/process-instance';
 import { formatCompletedOn, formatDeadline } from '@/domain/date-format';
 import { useCurrentUser, useProcessesStore, useAuthStore, useProcessDistributionStore } from '@/stores';
+import { useEffortUnit } from '@/hooks/useEffortUnit';
 import { useAsyncData } from '@/hooks/useApi';
 import { useDeletionCountdown } from '@/hooks/useDeletionCountdown';
 import { useI18n, translateSchedule, type Translate, countLabel, isNoDeadline, formatDeadlineLabel, describeGrantedAccess, translateAssigneeSummary, translateKnownError } from '@/i18n';
@@ -475,6 +476,7 @@ function EmployeeProcessListItem({
   const { colors, categoryColors, styles: __appStyles } = useAppTheme();
   const listStyles = __appStyles.managerProcessesStyles;
   const { t } = useI18n();
+  const effort = useEffortUnit();
   const dormant = isReactiveTemplate(process);
   const categoryColor = categoryColors[process.category];
   const completedOn = formatCompletedOn(process.updatedAt);
@@ -587,13 +589,13 @@ function EmployeeProcessListItem({
                 {t('processes.until', { date: formatDeadlineLabel(t, process.deadline) })}
               </Text>
             )}
-            {!inHistory && !dormant && !cancelled && (
+            {!inHistory && !dormant && !cancelled && effort.usesTimeMetric ? (
               <Text style={[listStyles.metaText, process.urgency >= 100 && { color: colors.red }]}>
                 {isNoDeadline(process.deadline)
                   ? t('processes.noUrgency')
                   : t('processes.urgency', { pct: Math.round(process.urgency) })}
               </Text>
-            )}
+            ) : null}
           </View>
 
           {cancelled && pendingConsent && consent && onRequestEvaluation && onAgreeDisregard ? (

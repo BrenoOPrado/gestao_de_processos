@@ -81,7 +81,7 @@ App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  store (RAM)  ──�
 - **Categorização**: tarefas ativas, reativas e preventivas
 - **Etapas sem estimativa**: opcional; não entram em urgência, carga nem avaliação
 - **Estimativa só para o gestor**: o colaborador não vê a estimativa; informa só o valor realizado na conclusão
-- **Unidade de esforço**: o fundador da organização escolhe o texto ao lado (`h`, `min`, `cliques`…)
+- **Unidade de esforço**: o fundador escolhe o tipo (**Tempo** ou **Outro**) e o texto ao lado (`h`, `min`, `cliques`…). Urgência só entra no cálculo quando a métrica é por tempo; em “Outro”, a carga usa o número puro
 - **Cores da organização**: opcionais no cadastro (só depois de um clique); o tema pode seguir a marca
 - **Idioma, tema e tamanho da fonte**: preferências da conta (pt/en, claro/escuro/organização)
 - **Perfil de eficiência**: ponderado por categoria, mínimo 10 etapas avaliadas; histórico mensal interno
@@ -89,7 +89,7 @@ App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  store (RAM)  ──�
 - **Exportação PDF**: pelo próprio usuário — faixas em texto e cor, sem avaliações internas do gestor
 - **Lista de processos**: em andamento, modelos reativos, histórico e exclusão com restauração em 7 dias
 - **Senha**: mínimo 12 caracteres, campo + repetir no cadastro, convite, troca e redefinição; esqueceu a senha envia código de 6 dígitos (15 min, SMTP)
-- **Convites**: o gestor chama por e-mail; link de 12 horas, uso único
+- **Convites**: o gestor informa e-mail, papel, **cargo** e **carga semanal** (na unidade da organização); link de 12 horas, uso único. Ao aceitar, cargo e capacidade passam para a conta
 - **Organizações**: o mesmo app atende várias empresas; cada sessão só vê a própria (`organizationId` no JWT)
 - **Segurança**: hash scrypt, JWT, PostgreSQL com `organization_id`, textos sensíveis cifrados (AES-GCM), eficiência assinada no servidor
 - **Segredos**: `AUTH_SECRET` e `DATA_SECRET` vazios são gerados e ficam no cofre do SO (não no `.env` do OneDrive)

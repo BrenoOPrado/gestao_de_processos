@@ -118,9 +118,11 @@ export function CollaboratorWorkloadModal({
                     <Text style={styles.processHours}>
                       {effort.format(process.totalWeightedHours)} {t('effort.effective')}
                     </Text>
-                    <Text style={styles.processMeta}>
-                      {t('processes.urgency', { pct: Math.round(process.urgency) })}
-                    </Text>
+                    {effort.usesTimeMetric ? (
+                      <Text style={styles.processMeta}>
+                        {t('processes.urgency', { pct: Math.round(process.urgency) })}
+                      </Text>
+                    ) : null}
                   </View>
                   <Text style={styles.openProcessHint}>{t('workload.openProcess')}</Text>
 
