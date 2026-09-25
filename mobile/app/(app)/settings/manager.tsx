@@ -8,13 +8,14 @@ import { ThemeAppearanceSettings } from '@/components/settings/ThemeAppearanceSe
 import { OrganizationThemeSettings } from '@/components/settings/OrganizationThemeSettings';
 import { FontSizeSettings } from '@/components/settings/FontSizeSettings';
 import { LanguageSettings } from '@/components/settings/LanguageSettings';
+import { ChangePasswordSettings } from '@/components/settings/ChangePasswordSettings';
 import { useAppTheme } from '@/theme';
 import { translateKnownError, useI18n } from '@/i18n';
 import { useAuthStore, useCurrentUser, useCurrentOrganization, useIsManager } from '@/stores';
 import { api } from '@/services/api';
 import { canEditOrganizationEffortUnit, canEditOrganizationTheme, normalizeEffortUnitLabel } from '@/types';
 
-type SettingsSection = 'theme' | 'org-theme' | 'font-size' | 'language' | 'effort-unit';
+type SettingsSection = 'theme' | 'org-theme' | 'font-size' | 'language' | 'effort-unit' | 'password';
 
 export default function ManagerSettingsScreen() {
   const isManager = useIsManager();
@@ -65,6 +66,10 @@ export default function ManagerSettingsScreen() {
       ) : section === 'language' ? (
         <ScrollView contentContainerStyle={ui.scroll}>
           <LanguageSettings />
+        </ScrollView>
+      ) : section === 'password' ? (
+        <ScrollView contentContainerStyle={ui.scroll}>
+          <ChangePasswordSettings />
         </ScrollView>
       ) : section === 'effort-unit' && organization ? (
         <ScrollView contentContainerStyle={ui.scroll}>
@@ -127,6 +132,16 @@ export default function ManagerSettingsScreen() {
           >
             <MaterialCommunityIcons name="clock-outline" size={18} color={colors.nearBlack} />
             <Text style={ui.itemLabel}>{t('settings.effortUnit')}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
+          </Pressable>
+          <View style={ui.itemDivider} />
+          <Pressable
+            onPress={() => setSection('password')}
+            style={({ pressed }) => [ui.item, pressed && ui.itemPressed]}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="lock-reset" size={18} color={colors.nearBlack} />
+            <Text style={ui.itemLabel}>{t('settings.changePassword')}</Text>
             <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
           </Pressable>
           <View style={ui.itemDivider} />

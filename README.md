@@ -15,7 +15,7 @@ O projeto é um **monorepo** (npm workspaces) com o front-end (app mobile) separ
 | Navegação | Expo Router |
 | UI | React Native Paper |
 | Estado | Zustand |
-| Dados (API) | SQLite |
+| Dados (API) | PostgreSQL |
 | Auth | JWT emitido pela API |
 | PDF | expo-print + expo-sharing |
 
@@ -47,18 +47,18 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 │   └── src/
 │       ├── server.ts        # Bootstrap Fastify + CORS + rotas (prefixo /api)
 │       ├── config.ts        # Porta e CORS
-│       ├── db/              # Repositório SQLite
+│       ├── db/              # Repositório PostgreSQL
 │       ├── services/        # Regras de negócio (processos, feedback, auth)
 │       └── routes/          # Endpoints REST
 │
-├── mock/                    # Working set em memória da API (hidratado pelo SQLite)
+├── mock/                    # Working set em memória da API (hidratado pelo PostgreSQL)
 ├── docs/                    # Documentação
 ```
 
 ### Fluxo de dados
 
 ```
-App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  SQLite
+App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  PostgreSQL
    │                        │
    └── src/services/api.ts  └── usa @ascendra/shared (tipos + regras de domínio)
 ```
@@ -82,7 +82,7 @@ Front-end e back-end compartilham exatamente os mesmos tipos e regras puras via 
 - **Papéis**: gestor e funcionário com navegação distinta
 - **Organizações**: o mesmo app atende várias empresas; cada sessão só vê a própria (`organizationId` no JWT)
 - **Convites**: o gestor chama colaboradores/gestores por e-mail; a API envia o link (12 horas, uso único)
-- **Segurança**: senha com hash scrypt, sessão JWT, SQLite com `organization_id` e textos sensíveis cifrados (AES-GCM), eficiência do perfil assinada e recalculada no servidor
+- **Segurança**: senha com hash scrypt, sessão JWT, PostgreSQL com `organization_id` e textos sensíveis cifrados (AES-GCM), eficiência do perfil assinada e recalculada no servidor
 
 ## Como executar
 
@@ -93,14 +93,17 @@ cd ascendra
 npm install
 ```
 
-### 1) Suba a API (back-end)
+### 1) Suba tudo (Postgres, API e app)
 
 ```bash
-npm run backend
-# API em http://localhost:4000  (health: http://localhost:4000/health)
+npm run dev
 ```
 
-Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PORT`, `CORS_ORIGIN`, `AUTH_SECRET`, `DATA_SECRET`, `DATABASE_PATH` (SQLite; padrão `%LOCALAPPDATA%/Ascendra/ascendra.sqlite`), `PUBLIC_APP_URL` (base dos links de convite; padrão `http://localhost:8081`) e **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) para o convite chegar na caixa de e-mail.
+Isso executa `npm run postgres`, `npm run backend` e `npm run mobile`. A API fica em `http://localhost:4000` (health: `http://localhost:4000/health`). Para subir cada parte à parte: `npm run postgres`, `npm run backend` e `npm run mobile`.
+
+`npm run postgres` sobe o PostgreSQL em Docker (`localhost:5432`). Sem esse banco a API não inicia.
+
+Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PORT`, `CORS_ORIGIN`, `DATABASE_URL` (padrão `postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra`), `PUBLIC_APP_URL` (base dos links de convite; padrão `http://localhost:8081`) e **SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) para o convite chegar na caixa de e-mail. `AUTH_SECRET` e `DATA_SECRET` são gerados automaticamente se estiverem vazios e ficam no cofre do usuário (não no `.env` do projeto).
 
 ### 2) Aponte o app para a API
 
@@ -163,7 +166,7 @@ Se ainda falhar, copie a mensagem de erro do terminal e peça ajuda.
 
 ## Roadmap
 
-- [ ] Persistência Postgres gerenciada (o SQLite local já está em uso)
+- [x] Persistência PostgreSQL (`DATABASE_URL` + Docker)
 - [ ] Integração FCM para notificações push
 - [ ] Avaliação mensal do gestor (0–10)
 - [ ] Testes automatizados

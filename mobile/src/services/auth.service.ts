@@ -7,6 +7,7 @@ export interface CreateOrganizationInput {
   name: string;
   email: string;
   password: string;
+  confirmPassword: string;
   jobTitle?: string;
   brandColors?: { primary: string; secondary: string; accent: string };
 }
@@ -16,6 +17,7 @@ export interface AcceptInviteInput {
   token: string;
   name: string;
   password: string;
+  confirmPassword: string;
 }
 
 export interface AuthSession {

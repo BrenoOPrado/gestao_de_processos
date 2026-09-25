@@ -13,7 +13,7 @@ import { initDatabase, persistWorkingDatabase, closeDatabase } from './db';
 import { authenticateRequest } from './security/auth-guard';
 import { bootstrapSecurity } from './security/bootstrap';
 import { ensureReviewerAccount } from './security/reviewer-seed';
-import { securityConfig } from './security/secrets';
+import { initSecuritySecrets } from './security/secrets';
 import { registerPublicPages } from './public-pages';
 
 export function buildServer() {
@@ -43,7 +43,7 @@ export function buildServer() {
   app.get('/health', async () => ({
     status: 'ok',
     service: 'ascendra-api',
-    persistence: 'sqlite',
+    persistence: 'postgres',
     time: new Date().toISOString(),
   }));
 
@@ -61,30 +61,26 @@ export function buildServer() {
   }, { prefix: '/api' });
 
   app.addHook('onResponse', () => {
-    try {
-      persistWorkingDatabase();
-    } catch (error) {
+    void persistWorkingDatabase().catch((error) => {
       app.log.error(error);
-    }
+    });
   });
 
   app.addHook('onClose', async () => {
-    closeDatabase();
+    await closeDatabase();
   });
 
   return app;
 }
 
 async function start() {
-  if (config.isProduction && securityConfig.usingDevSecrets) {
-    throw new Error('AUTH_SECRET e DATA_SECRET (mín. 16 caracteres) são obrigatórios em produção.');
-  }
-  const storage = initDatabase();
+  initSecuritySecrets();
+  const storage = await initDatabase();
   await bootstrapSecurity();
   await ensureReviewerAccount();
-  persistWorkingDatabase();
+  await persistWorkingDatabase();
   const app = buildServer();
-  app.log.info(`Persistência SQLite em ${storage.path}${storage.seeded ? ' (seed inicial)' : ''}`);
+  app.log.info(`Persistência PostgreSQL em ${storage.target}${storage.seeded ? ' (seed inicial)' : ''}`);
   try {
     await app.listen({ port: config.port, host: '0.0.0.0' });
   } catch (err) {

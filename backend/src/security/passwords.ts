@@ -1,4 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'crypto';
+import { MIN_PASSWORD_LENGTH } from '@ascendra/shared';
+import { badRequest } from '../errors';
 
 /** scrypt (OWASP): forte, nativo no Node — sem addon nativo. */
 const N = 16384;
@@ -24,6 +26,15 @@ export async function hashPassword(plain: string): Promise<string> {
   const salt = randomBytes(16);
   const key = await scryptKey(plain, salt, N, R, P, KEY_LEN);
   return `${PREFIX}${salt.toString('base64url')}$${key.toString('base64url')}`;
+}
+
+export function assertPasswordPair(password: string, confirmPassword: string): void {
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    throw badRequest(`A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`);
+  }
+  if (password !== confirmPassword) {
+    throw badRequest('As senhas não coincidem.');
+  }
 }
 
 export async function verifyPassword(plain: string, stored: string): Promise<boolean> {

@@ -72,6 +72,9 @@ export default function LoginScreen() {
             {t('auth.enter')}
           </Button>
 
+          <Link href="/(auth)/forgot-password" asChild>
+            <Button mode="text">{t('auth.forgotPassword')}</Button>
+          </Link>
           <Link href="/(auth)/register" asChild>
             <Button mode="text">{t('auth.createOrganization')}</Button>
           </Link>

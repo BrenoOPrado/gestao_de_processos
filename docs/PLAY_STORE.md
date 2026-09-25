@@ -17,14 +17,14 @@ O código já está preparado para um AAB de produção. O que falta é conta, s
 ## 1. Subir a API na internet
 
 1. Copie `backend/.env.example` para `backend/.env`.
-2. Preencha `AUTH_SECRET`, `DATA_SECRET` (mín. 16 caracteres, únicos, não commitar).
+2. Se `AUTH_SECRET` e `DATA_SECRET` não vierem do ambiente do servidor, a API gera e guarda fora do git (no Windows, DPAPI). Não coloque essas chaves no `.env` versionado nem no OneDrive.
 3. `PUBLIC_APP_URL=https://api.seudominio.com` (origem pública da API, sem `/api`).
 4. `SUPPORT_EMAIL`, SMTP (convites) e a conta `REVIEWER_*`.
 5. `NODE_ENV=production`.
 6. Publique com Docker, Railway, Render ou um VPS. Confira `https://api.seudominio.com/health` e `https://api.seudominio.com/privacy`.
 7. Coloque HTTPS na frente (Caddy, nginx, o próprio provedor).
 
-Disco persistente no SQLite (`DATABASE_PATH` / volume `/data`). Sem volume, cada redeploy apaga as organizações.
+Disco persistente no PostgreSQL (`DATABASE_URL` + volume do Postgres). Sem volume, cada redeploy apaga as organizações.
 
 ## 2. Conta Expo e EAS
 

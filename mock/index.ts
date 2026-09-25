@@ -50,7 +50,7 @@ function buildProcessWithSteps(process: Process, steps: Step[]): ProcessWithStep
   return { ...process, steps: processSteps, progressPercentage };
 }
 
-/** Working set em memória, persistido no SQLite. Sem seed de demonstração. */
+/** Working set em memória, persistido no PostgreSQL. Sem seed de demonstração. */
 export const MOCK_DATABASE: MockDatabase = {
   organizations: [],
   invites: [],
@@ -74,7 +74,7 @@ export const MOCK_DATABASE: MockDatabase = {
   managementReviewResponses: [],
 };
 
-// ─── Consultas (repositório em memória, persistido no SQLite) ─────────────────
+// ─── Consultas (repositório em memória, persistido no PostgreSQL) ──────────────
 
 export function getMockUsers(): MockUser[] {
   return MOCK_DATABASE.users;

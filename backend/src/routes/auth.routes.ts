@@ -21,6 +21,7 @@ export async function authRoutes(app: FastifyInstance) {
       name?: string;
       email?: string;
       password?: string;
+      confirmPassword?: string;
       jobTitle?: string;
       brandColors?: { primary?: string; secondary?: string; accent?: string };
     };
@@ -31,6 +32,7 @@ export async function authRoutes(app: FastifyInstance) {
       name: body.name ?? '',
       email: body.email ?? '',
       password: body.password ?? '',
+      confirmPassword: body.confirmPassword ?? body.password ?? '',
       jobTitle: body.jobTitle,
       brandColors: body.brandColors,
     });
@@ -45,7 +47,7 @@ export async function authRoutes(app: FastifyInstance) {
   );
 
   app.post<{
-    Body: { inviteId?: string; token?: string; name?: string; password?: string };
+    Body: { inviteId?: string; token?: string; name?: string; password?: string; confirmPassword?: string };
   }>('/auth/register/invite', { config: { public: true } }, async (request, reply) => {
     const body = request.body ?? {};
     const accepted = await invites.acceptInvite({
@@ -53,10 +55,43 @@ export async function authRoutes(app: FastifyInstance) {
       token: body.token ?? '',
       name: body.name ?? '',
       password: body.password ?? '',
+      confirmPassword: body.confirmPassword ?? body.password ?? '',
     });
     reply.code(201);
     return accepted;
   });
+
+  app.post<{ Body: { email?: string } }>(
+    '/auth/password/forgot',
+    { config: { public: true } },
+    async (request) => auth.requestPasswordReset(request.body?.email ?? ''),
+  );
+
+  app.post<{ Body: { email?: string; code?: string; password?: string; confirmPassword?: string } }>(
+    '/auth/password/reset',
+    { config: { public: true } },
+    async (request) => {
+      const body = request.body ?? {};
+      return auth.resetPassword({
+        email: body.email ?? '',
+        code: body.code ?? '',
+        password: body.password ?? '',
+        confirmPassword: body.confirmPassword ?? '',
+      });
+    },
+  );
+
+  app.patch<{ Body: { currentPassword?: string; password?: string; confirmPassword?: string } }>(
+    '/auth/me/password',
+    async (request) => {
+      const body = request.body ?? {};
+      return auth.changePassword(getActor(request), {
+        currentPassword: body.currentPassword ?? '',
+        password: body.password ?? '',
+        confirmPassword: body.confirmPassword ?? '',
+      });
+    },
+  );
 
   app.get('/auth/me', async (request) => {
     return auth.getSession(getActor(request));

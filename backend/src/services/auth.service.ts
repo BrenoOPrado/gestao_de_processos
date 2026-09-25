@@ -1,7 +1,10 @@
 import { User, UserPermissions, Organization, normalizeThemePreference, normalizeFontSizePreference, normalizeLanguagePreference } from '@ascendra/shared';
 import * as db from '../db';
-import { badRequest, notFound, unauthorized } from '../errors';
-import { hashPassword, isHashedPassword, verifyPassword } from '../security/passwords';
+import { badRequest, notFound, serviceUnavailable, unauthorized } from '../errors';
+import { sendPasswordResetEmail } from '../mail';
+import { isSmtpConfigured } from '../config';
+import { assertPasswordPair, hashPassword, isHashedPassword, verifyPassword } from '../security/passwords';
+import { assertResetRequestAllowed, consumeResetCode, issueResetCode } from '../security/password-reset';
 import { assertLoginAllowed, clearLoginFailures, registerLoginFailure } from '../security/rate-limit';
 import { AuthActor, issueToken } from '../security/tokens';
 import { normalizeEmployeePermissions } from '../security/access';
@@ -123,6 +126,78 @@ export function updateAppearance(
     updatedAt: new Date().toISOString(),
   });
   return getSession(actor);
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export async function requestPasswordReset(email: string): Promise<{ ok: true }> {
+  const normalized = normalizeEmail(email);
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    throw badRequest('Informe um e-mail válido.');
+  }
+  if (!isSmtpConfigured()) {
+    throw serviceUnavailable(
+      'O envio de e-mail não está configurado. Defina SMTP_HOST, SMTP_USER e SMTP_PASS em backend/.env e reinicie a API.',
+    );
+  }
+
+  assertResetRequestAllowed(normalized);
+  const stored = db.findUserByEmail(normalized);
+  if (stored) {
+    const issued = issueResetCode(normalized);
+    await sendPasswordResetEmail({ to: stored.email, code: issued.code, expiresAt: issued.expiresAt });
+  }
+  return { ok: true };
+}
+
+export async function resetPassword(input: {
+  email: string;
+  code: string;
+  password: string;
+  confirmPassword: string;
+}): Promise<{ ok: true }> {
+  const normalized = normalizeEmail(input.email);
+  if (!normalized) {
+    throw badRequest('Informe um e-mail válido.');
+  }
+  assertPasswordPair(input.password, input.confirmPassword);
+  consumeResetCode(normalized, input.code);
+
+  const stored = db.findUserByEmail(normalized);
+  if (!stored) {
+    throw badRequest('Código inválido ou expirado.');
+  }
+
+  db.replaceUser({
+    ...stored,
+    password: await hashPassword(input.password),
+    updatedAt: new Date().toISOString(),
+  });
+  clearLoginFailures(normalized);
+  return { ok: true };
+}
+
+export async function changePassword(
+  actor: AuthActor,
+  input: { currentPassword: string; password: string; confirmPassword: string },
+): Promise<{ ok: true }> {
+  assertPasswordPair(input.password, input.confirmPassword);
+  const stored = db.findUserById(actor.userId);
+  if (!stored || stored.organizationId !== actor.organizationId) {
+    throw notFound('Usuário não encontrado.');
+  }
+  if (!input.currentPassword || !(await verifyPassword(input.currentPassword, stored.password))) {
+    throw unauthorized('Senha atual incorreta.');
+  }
+
+  db.replaceUser({
+    ...stored,
+    password: await hashPassword(input.password),
+    updatedAt: new Date().toISOString(),
+  });
+  return { ok: true };
 }
 
 export function updateEmployeePermissions(

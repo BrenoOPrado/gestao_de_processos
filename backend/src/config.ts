@@ -6,8 +6,8 @@ export const config = {
   isProduction,
   port: Number(process.env.PORT ?? 4000),
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
-  /** Caminho do SQLite. Vazio = pasta de dados do usuário (fora do OneDrive). */
-  databasePath: process.env.DATABASE_PATH?.trim() ?? '',
+  /** URL do PostgreSQL. Padrão local: postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra */
+  databaseUrl: process.env.DATABASE_URL?.trim() || 'postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra',
   databaseReset: process.env.DATABASE_RESET === '1',
   /**
    * Origem pública HTTPS da API (páginas /privacy e /invite, links de convite).

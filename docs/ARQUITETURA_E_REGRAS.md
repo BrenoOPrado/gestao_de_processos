@@ -36,7 +36,7 @@ O projeto é um **monorepo (npm workspaces)** com front-end e back-end separados
 | UI                        | React Native Paper, componentes em `src/components`    |
 | Estado global (app)       | Zustand (`src/stores`)                                 |
 | Cliente HTTP (app)        | `src/services/api.ts` (tipado sobre `fetch`)           |
-| Dados (API)               | SQLite (repositório em `backend/src/db`) |
+| Dados (API)               | PostgreSQL (repositório em `backend/src/db`) |
 | Auth                      | JWT emitido pela API (`AUTH_SECRET`)                   |
 
 ---
@@ -65,7 +65,7 @@ FRONT-END (app Expo)                         BACK-END (API Fastify)
 
 1. **Separação front/back** — o app não acessa dados nem executa regras robustas diretamente; ele chama a API REST via `src/services/api.ts`.
 2. **Domínio compartilhado** — fórmulas, validações e rotulagem vivem em `@ascendra/shared` e são usadas **igualmente** pelo back-end (autoridade) e pelo app (exibição/validação de formulário). Sem duplicação.
-3. **Back-end dono da verdade** — `backend/src/services` orquestra as regras e `backend/src/db` é o único ponto que conhece a origem dos dados (SQLite durável; seed de `mock/` só na primeira execução).
+3. **Back-end dono da verdade** — `backend/src/services` orquestra as regras e `backend/src/db` é o único ponto que conhece a origem dos dados (PostgreSQL durável; seed de `mock/` só na primeira execução).
 4. **Tipos centralizados** — entidades e contratos em `@ascendra/shared`; o app importa via `@/types` e `@/domain`.
 
 ---
@@ -99,10 +99,10 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 │   │   ├── server.ts        Bootstrap Fastify + CORS + rotas (prefixo /api)
 │   │   ├── config.ts        PORT, CORS_ORIGIN
 │   │   ├── errors.ts        HttpError → status HTTP
-│   │   ├── db/              Repositório SQLite (schema + persistência; seed via mock)
+│   │   ├── db/              Repositório PostgreSQL (schema + persistência; seed via mock)
 │   │   │   ├── index.ts     Contrato usado pelos serviços
-│   │   │   ├── schema.ts    DDL (tenant, FKs, JSON de domínio)
-│   │   │   └── sqlite.ts    Conexão, migração, load/save
+│   │   │   ├── schema.ts    DDL (tenant, FKs, JSONB de domínio)
+│   │   │   └── postgres.ts  Conexão, migração, load/save
 │   │   ├── services/        auth, processes, feedback (regras de negócio)
 │   │   └── routes/          auth, processes, team, feedback (endpoints)
 │   └── .env.example
@@ -352,7 +352,7 @@ Prioridade: **senha** → **sigilo do feedback** → **integridade da eficiênci
 
 **Eficiência (não falsificável).** Cada `IndividualProcessRecord` leva um HMAC do servidor. A eficiência do perfil é **recalculada no back-end** só com registros cuja assinatura confere. Não existe rota para o cliente enviar percentual de eficiência. Alterar um número no banco sem a chave invalida o registro.
 
-Chaves: `AUTH_SECRET` e `DATA_SECRET` (ver `backend/.env.example`).
+Chaves: `AUTH_SECRET` e `DATA_SECRET`. Preferência: variáveis de ambiente do servidor. Se vazias, a API gera 32 bytes aleatórios e guarda fora do repositório (`%LOCALAPPDATA%\Ascendra`, no Windows com DPAPI). Não gravar no `.env` do OneDrive.
 
 ### 6.9 Impedimento herdado (etapa anterior)
 
@@ -613,18 +613,17 @@ Gestão de Processos → Excluir → DeleteProcessModal
 
 ## 10. Persistência
 
-A API usa **SQLite** como fonte durável. Os serviços continuam falando só com `backend/src/db` — as mesmas funções de antes. Um banco vazio permanece vazio até o primeiro cadastro.
+A API usa **PostgreSQL** como fonte durável. Os serviços continuam falando só com `backend/src/db` — as mesmas funções de antes. Um banco vazio permanece vazio até o primeiro cadastro.
 
 ```
 serviços  →  backend/src/db (contrato)  →  working set (mock/index.ts)
-                                         →  SQLite (schema + payload JSON)
+                                         →  PostgreSQL (schema + payload JSONB)
 ```
 
-Arquivo padrão (fora do OneDrive, para não corromper o banco nem vazar o arquivo no repositório):
+Conexão (`DATABASE_URL` em `backend/.env`):
 
-- Windows: `%LOCALAPPDATA%\Ascendra\ascendra.sqlite`
-- Linux/macOS: `~/.local/share/ascendra/ascendra.sqlite`
-- Override: `DATABASE_PATH` em `backend/.env`
+- Local: `postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra` (`npm run postgres`)
+- Docker da API: `postgresql://ascendra:ascendra@postgres:5432/ascendra`
 - Recriar vazio: `DATABASE_RESET=1`
 
 ### Segurança em repouso
@@ -633,12 +632,12 @@ Arquivo padrão (fora do OneDrive, para não corromper o banco nem vazar o arqui
 |------|----------|
 | Senhas | scrypt (nunca texto plano após o bootstrap) |
 | Notas/comentários de feedback e justificativas da avaliação coletiva | AES-256-GCM (`DATA_SECRET`) |
-| Comentários, impedimentos e mensagens de sobrecarga | AES-256-GCM no arquivo SQLite |
+| Comentários, impedimentos e mensagens de sobrecarga | AES-256-GCM no payload do PostgreSQL |
 | Convites | só o hash do token é guardado |
 | Eficiência individual | HMAC de integridade no servidor |
 | Isolamento entre empresas | `organization_id` em toda tabela de negócio + JWT |
 
-Consultas usam statements parametrizados. O arquivo não vai para o git.
+Consultas usam statements parametrizados. A senha do banco não vai para o git.
 
 ### Seed (`mock/`)
 
@@ -745,6 +744,9 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | POST | `/auth/register/organization` | Cria organização + primeiro gestor (público) |
 | GET  | `/invites/:id/preview` | Prévia do convite (`?token=`) (público) |
 | POST | `/auth/register/invite` | Aceita convite e cria a conta (público) |
+| POST | `/auth/password/forgot` | Envia código de 6 dígitos por e-mail (público) |
+| POST | `/auth/password/reset` | Troca a senha com e-mail, código e senha repetida (público) |
+| PATCH | `/auth/me/password` | Troca a senha da sessão (senha atual + nova + repetir) |
 | GET  | `/auth/me` | Perfil e organização da sessão atual |
 | GET  | `/auth/users/:id` | Perfil público (próprio ou gestor da mesma org) |
 | GET  | `/organization` | Organização da sessão (unidade de esforço) |
@@ -843,7 +845,7 @@ Padrão único do projeto:
 
 1. **Front/back separados** — o app consome a API; regras robustas e dados ficam no back-end
 2. **Domínio compartilhado** — `@ascendra/shared` evita duplicação entre app e API
-3. **Repositório plugável** — serviços/rotas não conhecem SQLite; só `backend/src/db` fala com o arquivo
+3. **Repositório plugável** — serviços/rotas não conhecem PostgreSQL; só `backend/src/db` fala com o banco
 4. **Fatores de feedback configuráveis** — constantes em `shared/src/types.ts`
 5. **Grafo de etapas** — `dependsOn` suporta paralelismo e convergência sem alterar o modelo
 6. **Rastreabilidade** — toda nota derivada guarda motivo e fórmula aplicada
@@ -869,7 +871,7 @@ Padrão único do projeto:
 | Gráficos do Dashboard | `mobile/src/components/dashboard/EfficiencyCharts.tsx` |
 | Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |
-| Repositório (dados)   | `backend/src/db/` (SQLite) + working set em `mock/` |
+| Repositório (dados)   | `backend/src/db/` (PostgreSQL) + working set em `mock/` |
 
 ---
 

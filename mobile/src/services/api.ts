@@ -204,14 +204,21 @@ export const api = {
       name: string;
       email: string;
       password: string;
+      confirmPassword: string;
       jobTitle?: string;
       brandColors?: { primary: string; secondary: string; accent: string };
     }) =>
       request<AuthResult>('/auth/register/organization', { method: 'POST', body: input }),
     previewInvite: (id: string, token: string) =>
       request<OrganizationInvitePreview>(`/invites/${id}/preview`, { query: { token } }),
-    acceptInvite: (input: { inviteId: string; token: string; name: string; password: string }) =>
+    acceptInvite: (input: { inviteId: string; token: string; name: string; password: string; confirmPassword: string }) =>
       request<AuthResult>('/auth/register/invite', { method: 'POST', body: input }),
+    forgotPassword: (email: string) =>
+      request<{ ok: true }>('/auth/password/forgot', { method: 'POST', body: { email } }),
+    resetPassword: (input: { email: string; code: string; password: string; confirmPassword: string }) =>
+      request<{ ok: true }>('/auth/password/reset', { method: 'POST', body: input }),
+    changePassword: (input: { currentPassword: string; password: string; confirmPassword: string }) =>
+      request<{ ok: true }>('/auth/me/password', { method: 'PATCH', body: input }),
     deletionPreview: () => request<{ deletesOrganization: boolean }>('/auth/me/deletion'),
     deleteAccount: () => request<{ deletedOrganization: boolean }>('/auth/me', { method: 'DELETE' }),
   },

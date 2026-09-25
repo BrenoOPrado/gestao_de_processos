@@ -2,9 +2,9 @@
  * Camada de acesso a dados (repositório).
  *
  * Os serviços dependem só destas funções. O working set em memória fica em
- * `mock/`; o SQLite é a fonte durável, com o mesmo contrato.
+ * `mock/`; o PostgreSQL é a fonte durável, com o mesmo contrato.
  */
-export { initDatabase, persistWorkingDatabase, closeDatabase, getDatabaseInfo } from './sqlite';
+export { initDatabase, persistWorkingDatabase, closeDatabase, getDatabaseInfo } from './postgres';
 export {
   MOCK_DATABASE as database,
   getMockUsers as listUsers,

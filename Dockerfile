@@ -1,9 +1,5 @@
 FROM node:20-bookworm-slim
 
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ \
-  && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -21,7 +17,7 @@ RUN npm --workspace @ascendra/backend run build
 
 ENV NODE_ENV=production
 ENV PORT=4000
-ENV DATABASE_PATH=/data/ascendra.sqlite
+ENV DATABASE_URL=postgresql://ascendra:ascendra@postgres:5432/ascendra
 
 EXPOSE 4000
 VOLUME ["/data"]

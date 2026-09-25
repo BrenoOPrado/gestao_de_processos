@@ -4,9 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, TextInput, HelperText } from 'react-native-paper';
 import { useAuthStore } from '@/stores';
 import { api } from '@/services/api';
-import { MIN_PASSWORD_LENGTH, OrganizationInvitePreview, isHexColor } from '@/types';
+import { OrganizationInvitePreview, isHexColor } from '@/types';
 import { useAppTheme } from '@/theme';
 import { ColorSwatchField } from '@/components/settings/ColorSwatchField';
+import { PasswordConfirmFields } from '@/components/auth/PasswordConfirmFields';
 import { lightPalette } from '@/config/theme';
 import { screenKeyboardBehavior } from '@/utils/keyboard';
 import { useI18n, translateKnownError } from '@/i18n';
@@ -30,6 +31,9 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [definingColors, setDefiningColors] = useState(false);
   const [primary, setPrimary] = useState(lightPalette.indigo);
   const [secondary, setSecondary] = useState(lightPalette.purple);
   const [accent, setAccent] = useState(lightPalette.green);
@@ -72,17 +76,23 @@ export default function RegisterScreen() {
 
   const handleSubmit = async () => {
     clearError();
+    setLocalError(null);
+    if (password !== confirmPassword) {
+      setLocalError(t('errors.passwordsMismatch'));
+      return;
+    }
     try {
       if (isInvite) {
-        await acceptInvite({ inviteId, token, name: name.trim(), password });
+        await acceptInvite({ inviteId, token, name: name.trim(), password, confirmPassword });
       } else {
         await createOrganization({
           organizationName: organizationName.trim(),
           name: name.trim(),
           email: email.trim(),
           password,
+          confirmPassword,
           brandColors:
-            isHexColor(primary) && isHexColor(secondary) && isHexColor(accent)
+            definingColors && isHexColor(primary) && isHexColor(secondary) && isHexColor(accent)
               ? { primary, secondary, accent }
               : undefined,
         });
@@ -141,10 +151,30 @@ export default function RegisterScreen() {
               mode="outlined"
               style={styles.input}
             />
-            <Text style={styles.hint}>{t('auth.brandHint')}</Text>
-            <ColorSwatchField label={t('color.primary')} value={primary} onChange={setPrimary} />
-            <ColorSwatchField label={t('color.secondary')} value={secondary} onChange={setSecondary} />
-            <ColorSwatchField label={t('color.accent')} value={accent} onChange={setAccent} />
+            {definingColors ? (
+              <>
+                <Text style={styles.hint}>{t('auth.brandHint')}</Text>
+                <ColorSwatchField label={t('color.primary')} value={primary} onChange={setPrimary} />
+                <ColorSwatchField label={t('color.secondary')} value={secondary} onChange={setSecondary} />
+                <ColorSwatchField label={t('color.accent')} value={accent} onChange={setAccent} />
+                <Button
+                  mode="text"
+                  onPress={() => {
+                    setDefiningColors(false);
+                    setPrimary(lightPalette.indigo);
+                    setSecondary(lightPalette.purple);
+                    setAccent(lightPalette.green);
+                  }}
+                  style={styles.colorToggle}
+                >
+                  {t('auth.skipColors')}
+                </Button>
+              </>
+            ) : (
+              <Button mode="outlined" onPress={() => setDefiningColors(true)} style={styles.colorToggle}>
+                {t('auth.defineColors')}
+              </Button>
+            )}
           </>
         ) : null}
 
@@ -155,16 +185,16 @@ export default function RegisterScreen() {
           mode="outlined"
           style={styles.input}
         />
-        <TextInput
-          label={t('auth.password')}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          mode="outlined"
-          style={styles.input}
+        <PasswordConfirmFields
+          password={password}
+          confirmPassword={confirmPassword}
+          onPasswordChange={setPassword}
+          onConfirmChange={setConfirmPassword}
+          inputStyle={styles.input}
+          hintStyle={styles.hint}
         />
-        <Text style={styles.hint}>{t('auth.minPassword', { count: MIN_PASSWORD_LENGTH })}</Text>
 
+        {localError ? <HelperText type="error">{localError}</HelperText> : null}
         {error ? <HelperText type="error">{translateKnownError(t, error)}</HelperText> : null}
 
         <Button

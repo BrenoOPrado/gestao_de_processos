@@ -1071,6 +1071,7 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
   input: { marginTop: spacing.sm },
   segment: { marginVertical: spacing.md },
   hint: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  colorToggle: { marginTop: spacing.sm },
   submit: { marginTop: spacing.md },
   privacyLink: { marginTop: spacing.xs },
   inviteBox: {
@@ -1746,6 +1747,7 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
   securityText: { flex: 1, fontSize: 10, color: colors.green, lineHeight: 14 },
   effortCard: { gap: 10 },
   effortTitle: { fontSize: 14, fontWeight: '700', color: colors.nearBlack },
+  effortInput: { marginTop: spacing.sm },
   effortHint: { fontSize: 12, color: colors.darkGray, lineHeight: 18 },
   effortError: { fontSize: 11, color: colors.red },
   effortReadonly: { fontSize: 13, color: colors.darkGray, lineHeight: 20 },

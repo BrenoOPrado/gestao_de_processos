@@ -2,13 +2,17 @@ import * as db from '../db';
 import { hashPassword, isHashedPassword } from './passwords';
 import { sealFeedback, sealRecordComment } from './feedback-crypto';
 import { signRecord } from './integrity';
-import { securityConfig } from './secrets';
+import { initSecuritySecrets, securityConfig } from './secrets';
 import { isSmtpConfigured } from '../config';
 
 export async function bootstrapSecurity(): Promise<void> {
-  if (securityConfig.usingDevSecrets) {
-    console.warn(
-      '[ascendra] AUTH_SECRET/DATA_SECRET não definidos. Usando chaves de desenvolvimento — defina-as em produção.',
+  initSecuritySecrets();
+  if (securityConfig.createdSecretsThisRun) {
+    const lock = securityConfig.secretsProtectedAtRest
+      ? 'protegidas pelo Windows (DPAPI, só este usuário)'
+      : 'com permissão restrita do arquivo';
+    console.info(
+      `[ascendra] AUTH_SECRET e DATA_SECRET gerados (256 bits), ${lock}. Cofre: ${securityConfig.secretsStorePath}`,
     );
   }
   if (!isSmtpConfigured()) {

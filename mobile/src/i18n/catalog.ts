@@ -265,6 +265,10 @@ const KNOWN_ERROR_KEYS: Record<string, string> = {
   'Cores inválidas.': 'errors.invalidColors',
   'Convite não encontrado.': 'errors.inviteMissing',
   'Este convite já foi usado ou expirou. Peça ao gestor que envie novamente.': 'auth.inviteUsed',
+  'As senhas não coincidem.': 'errors.passwordsMismatch',
+  'Senha atual incorreta.': 'errors.currentPasswordWrong',
+  'Código inválido ou expirado.': 'errors.resetCodeInvalid',
+  'Muitas tentativas com este código. Peça um novo.': 'errors.resetCodeUsedUp',
   'Informe um e-mail válido.': 'errors.invalidEmail',
   'Este e-mail já faz parte da organização.': 'errors.emailInOrg',
   'Este e-mail já está cadastrado.': 'errors.emailTaken',
@@ -288,6 +292,8 @@ const KNOWN_ERROR_KEYS: Record<string, string> = {
   'Registro de impedimento não encontrado.': 'errors.claimMissing',
   'Comentário obrigatório para etapas com impacto negativo.': 'errors.negativeComment',
   'Não foi possível enviar o e-mail para este endereço. Confira o SMTP e tente novamente.': 'errors.mailFailed',
+  'O servidor de e-mail recusou o login. Conta Hotmail/Outlook pessoal não aceita senha no SMTP. Use Gmail com senha de app em SMTP_USER e SMTP_PASS.':
+    'errors.mailAuthFailed',
   'O envio de e-mail não está configurado. Defina SMTP_HOST, SMTP_USER e SMTP_PASS em backend/.env e reinicie a API.':
     'errors.mailUnconfigured',
   'Esta etapa já foi concluída.': 'errors.stepAlreadyDone',
@@ -322,6 +328,7 @@ const ERROR_TOPIC_JUST = /^A justificativa de "(.+)" precisa ter pelo menos (\d+
 const ERROR_PROJECTED =
   /^(.+) ficaria com (\d+(?:\.\d+)?)% de capacidade\. A atribuição só vale se a pessoa aceitar ou recusar, com uma mensagem\.$/;
 const ERROR_RATE_LIMIT = /^Muitas tentativas\. Tente de novo em (\d+) min\.$/;
+const ERROR_RESET_WAIT = /^Aguarde (\d+) segundos para pedir outro código\.$/;
 const ERROR_DB_VERSION = /^Banco de dados na versão (\d+), mas a API espera (\d+)\. Atualize o back-end\.$/;
 
 export function translateKnownError(t: Translate, message: string): string {
@@ -382,6 +389,9 @@ export function translateKnownError(t: Translate, message: string): string {
 
   const rateLimit = ERROR_RATE_LIMIT.exec(message);
   if (rateLimit) return t('errors.rateLimit', { count: Number(rateLimit[1]) });
+
+  const resetWait = ERROR_RESET_WAIT.exec(message);
+  if (resetWait) return t('errors.resetCodeWait', { count: Number(resetWait[1]) });
 
   const dbVersion = ERROR_DB_VERSION.exec(message);
   if (dbVersion) return t('errors.dbVersion', { version: dbVersion[1], expected: dbVersion[2] });

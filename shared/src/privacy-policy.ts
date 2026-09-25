@@ -34,7 +34,7 @@ const PT: PrivacyPolicyDocument = {
       heading: 'Como usamos',
       paragraphs: [
         'Operar o login, a organização e as funcionalidades de gestão (distribuição de etapas, feedback, gráficos, exportação de PDF pelo próprio usuário).',
-        'Enviar o e-mail de convite quando a instância estiver com SMTP configurado.',
+        'Enviar o e-mail de convite e o código de redefinição de senha quando a instância estiver com SMTP configurado.',
         'Não vendemos dados, não exibimos anúncios e não usamos os dados para treinar modelos de terceiros.',
       ],
     },
@@ -94,7 +94,7 @@ const EN: PrivacyPolicyDocument = {
       heading: 'How we use data',
       paragraphs: [
         'To operate sign-in, the organization and management features (step assignment, feedback, charts, PDF export by the user).',
-        'To send invite email when SMTP is configured on the instance.',
+        'To send invite email and password-reset codes when SMTP is configured on the instance.',
         'We do not sell data, show ads, or use the data to train third-party models.',
       ],
     },

@@ -78,16 +78,50 @@ export async function sendInviteEmail(input: {
     <p style="color:#8A90A2;font-size:12px">Se você não esperava este e-mail, ignore-o.</p>
   `;
 
+  await sendAscendraMail({ to: input.to, subject, text, html });
+}
+
+export async function sendPasswordResetEmail(input: { to: string; code: string; expiresAt: string }): Promise<void> {
+  const expires = formatExpiry(input.expiresAt);
+  const subject = 'Código para redefinir sua senha no Ascendra';
+  const text = [
+    'Use este código para redefinir sua senha no Ascendra:',
+    input.code,
+    '',
+    `O código vale por 15 minutos e expira em ${expires} (horário de Brasília).`,
+    'Se você não pediu esta troca, ignore este e-mail. Sua senha permanece a mesma.',
+  ].join('\n');
+  const html = `
+    <p>Use este código para redefinir sua senha no Ascendra:</p>
+    <p style="font-size:28px;font-weight:700;letter-spacing:6px">${escapeHtml(input.code)}</p>
+    <p>O código vale <strong>15 minutos</strong> e expira em ${escapeHtml(expires)} (horário de Brasília).</p>
+    <p style="color:#8A90A2;font-size:12px">Se você não pediu esta troca, ignore este e-mail. Sua senha permanece a mesma.</p>
+  `;
+  await sendAscendraMail({ to: input.to, subject, text, html });
+}
+
+async function sendAscendraMail(input: { to: string; subject: string; text: string; html: string }): Promise<void> {
   try {
     await getTransporter().sendMail({
       from: `Ascendra <${config.smtp.from}>`,
       to: input.to,
-      subject,
-      text,
-      html,
+      subject: input.subject,
+      text: input.text,
+      html: input.html,
     });
   } catch (error) {
-    console.error('[ascendra] Falha ao enviar convite por e-mail:', error);
+    console.error('[ascendra] Falha ao enviar e-mail:', error);
+    const code = typeof error === 'object' && error && 'code' in error ? String((error as { code?: string }).code) : '';
+    const responseCode =
+      typeof error === 'object' && error && 'responseCode' in error
+        ? Number((error as { responseCode?: number }).responseCode)
+        : 0;
+    if (code === 'EAUTH' || responseCode === 535) {
+      throw new HttpError(
+        502,
+        'O servidor de e-mail recusou o login. Conta Hotmail/Outlook pessoal não aceita senha no SMTP. Use Gmail com senha de app em SMTP_USER e SMTP_PASS.',
+      );
+    }
     throw new HttpError(502, 'Não foi possível enviar o e-mail para este endereço. Confira o SMTP e tente novamente.');
   }
 }

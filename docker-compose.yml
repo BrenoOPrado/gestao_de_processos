@@ -1,4 +1,21 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ascendra
+      POSTGRES_PASSWORD: ascendra
+      POSTGRES_DB: ascendra
+    ports:
+      - "5432:5432"
+    volumes:
+      - ascendra-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ascendra -d ascendra"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   api:
     build: .
     ports:
@@ -8,10 +25,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_PATH: /data/ascendra.sqlite
+      DATABASE_URL: postgresql://ascendra:ascendra@postgres:5432/ascendra
+      SECRETS_DIR: /data
     volumes:
-      - ascendra-data:/data
+      - ascendra-secrets:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  ascendra-data:
+  ascendra-pg:
+  ascendra-secrets:

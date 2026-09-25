@@ -35,8 +35,9 @@ yarn-error.*
 
 .env
 .env.local
+secrets.json
 
-# sqlite (dados locais; o arquivo real fica fora do repositório por padrão)
+# restos locais de SQLite (o banco atual é PostgreSQL)
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

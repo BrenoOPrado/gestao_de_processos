@@ -1,6 +1,5 @@
 import {
   INVITE_TTL_MS,
-  MIN_PASSWORD_LENGTH,
   EMPTY_USER_PERMISSIONS,
   DEFAULT_EFFORT_UNIT_LABEL,
   OrganizationInvite,
@@ -16,7 +15,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { config } from '../config';
 import * as db from '../db';
 import { badRequest, notFound } from '../errors';
-import { hashPassword } from '../security/passwords';
+import { assertPasswordPair, hashPassword } from '../security/passwords';
 import { sendInviteEmail } from '../mail';
 import { toAuthResult, AuthResult } from './auth.service';
 
@@ -215,6 +214,7 @@ export async function acceptInvite(input: {
   token: string;
   name: string;
   password: string;
+  confirmPassword?: string;
 }): Promise<AuthResult> {
   const invite = db.findInviteById(input.inviteId);
   if (!invite) {
@@ -226,9 +226,7 @@ export async function acceptInvite(input: {
   if (name.length < 2) {
     throw badRequest('Informe o nome completo.');
   }
-  if (!input.password || input.password.length < MIN_PASSWORD_LENGTH) {
-    throw badRequest(`A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`);
-  }
+  assertPasswordPair(input.password, input.confirmPassword ?? input.password);
   if (db.findUserByEmail(invite.email)) {
     throw badRequest('Este e-mail já está cadastrado.');
   }
@@ -259,6 +257,7 @@ export async function createOrganizationAccount(input: {
   name: string;
   email: string;
   password: string;
+  confirmPassword?: string;
   jobTitle?: string;
   brandColors?: { primary?: string; secondary?: string; accent?: string };
 }): Promise<AuthResult> {
@@ -275,9 +274,7 @@ export async function createOrganizationAccount(input: {
   if (!isValidEmail(email)) {
     throw badRequest('Informe um e-mail válido.');
   }
-  if (!input.password || input.password.length < MIN_PASSWORD_LENGTH) {
-    throw badRequest(`A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`);
-  }
+  assertPasswordPair(input.password, input.confirmPassword ?? input.password);
   if (db.findUserByEmail(email)) {
     throw badRequest('Este e-mail já está cadastrado.');
   }

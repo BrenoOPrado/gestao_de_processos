@@ -5,11 +5,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ThemeAppearanceSettings } from '@/components/settings/ThemeAppearanceSettings';
 import { FontSizeSettings } from '@/components/settings/FontSizeSettings';
 import { LanguageSettings } from '@/components/settings/LanguageSettings';
+import { ChangePasswordSettings } from '@/components/settings/ChangePasswordSettings';
 import { useAppTheme } from '@/theme';
 import { useIsManager } from '@/stores';
 import { useI18n } from '@/i18n';
 
-type SettingsSection = 'theme' | 'font-size' | 'language';
+type SettingsSection = 'theme' | 'font-size' | 'language' | 'password';
 
 export default function EmployeeSettingsScreen() {
   const isManager = useIsManager();
@@ -49,6 +50,10 @@ export default function EmployeeSettingsScreen() {
         <ScrollView contentContainerStyle={ui.scroll}>
           <LanguageSettings />
         </ScrollView>
+      ) : section === 'password' ? (
+        <ScrollView contentContainerStyle={ui.scroll}>
+          <ChangePasswordSettings />
+        </ScrollView>
       ) : (
         <View style={ui.list}>
           <Pressable
@@ -78,6 +83,16 @@ export default function EmployeeSettingsScreen() {
           >
             <MaterialCommunityIcons name="translate" size={18} color={colors.nearBlack} />
             <Text style={ui.itemLabel}>{t('settings.language')}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
+          </Pressable>
+          <View style={ui.itemDivider} />
+          <Pressable
+            onPress={() => setSection('password')}
+            style={({ pressed }) => [ui.item, pressed && ui.itemPressed]}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="lock-reset" size={18} color={colors.nearBlack} />
+            <Text style={ui.itemLabel}>{t('settings.changePassword')}</Text>
             <MaterialCommunityIcons name="chevron-right" size={18} color={colors.muted} />
           </Pressable>
           <View style={ui.itemDivider} />
