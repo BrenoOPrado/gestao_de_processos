@@ -11,7 +11,6 @@ RUN npm ci
 
 COPY shared ./shared
 COPY backend ./backend
-COPY mock ./mock
 
 RUN npm --workspace @ascendra/backend run build
 

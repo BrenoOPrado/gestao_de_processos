@@ -65,7 +65,7 @@ FRONT-END (app Expo)                         BACK-END (API Fastify)
 
 1. **Separação front/back** — o app não acessa dados nem executa regras robustas diretamente; ele chama a API REST via `src/services/api.ts`.
 2. **Domínio compartilhado** — fórmulas, validações e rotulagem vivem em `@ascendra/shared` e são usadas **igualmente** pelo back-end (autoridade) e pelo app (exibição/validação de formulário). Sem duplicação.
-3. **Back-end dono da verdade** — `backend/src/services` orquestra as regras e `backend/src/db` é o único ponto que conhece a origem dos dados (PostgreSQL durável; seed de `mock/` só na primeira execução).
+3. **Back-end dono da verdade** — `backend/src/services` orquestra as regras e `backend/src/db` é o único ponto que conhece a origem dos dados (PostgreSQL durável).
 4. **Tipos centralizados** — entidades e contratos em `@ascendra/shared`; o app importa via `@/types` e `@/domain`.
 
 ---
@@ -99,18 +99,15 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 │   │   ├── server.ts        Bootstrap Fastify + CORS + rotas (prefixo /api)
 │   │   ├── config.ts        PORT, CORS_ORIGIN
 │   │   ├── errors.ts        HttpError → status HTTP
-│   │   ├── db/              Repositório PostgreSQL (schema + persistência; seed via mock)
+│   │   ├── db/              Repositório PostgreSQL (schema + persistência)
 │   │   │   ├── index.ts     Contrato usado pelos serviços
 │   │   │   ├── schema.ts    DDL (tenant, FKs, JSONB de domínio)
 │   │   │   └── postgres.ts  Conexão, migração, load/save
+│   │   ├── store/           Working set em memória (snapshot no PostgreSQL)
 │   │   ├── services/        auth, processes, feedback (regras de negócio)
 │   │   └── routes/          auth, processes, team, feedback (endpoints)
 │   └── .env.example
 │
-├── mock/
-│   ├── data/                Seeds estáticos (usados pela API como dados iniciais)
-│   ├── index.ts             Consultas e mutações do working set
-│   └── types.ts             Tipos específicos do seed
 └── docs/                    Documentação
 ```
 
@@ -616,7 +613,7 @@ Gestão de Processos → Excluir → DeleteProcessModal
 A API usa **PostgreSQL** como fonte durável. Os serviços continuam falando só com `backend/src/db` — as mesmas funções de antes. Um banco vazio permanece vazio até o primeiro cadastro.
 
 ```
-serviços  →  backend/src/db (contrato)  →  working set (mock/index.ts)
+serviços  →  backend/src/db (contrato)  →  working set (backend/src/store)
                                          →  PostgreSQL (schema + payload JSONB)
 ```
 
@@ -639,9 +636,9 @@ Conexão (`DATABASE_URL` em `backend/.env`):
 
 Consultas usam statements parametrizados. A senha do banco não vai para o git.
 
-### Seed (`mock/`)
+### Working set (`backend/src/store`)
 
-`MOCK_DATABASE` em `mock/index.ts` continua sendo o working set (mutações e `rehydrateDatabase()`). Isso preserva urgência, carga e o restante das regras.
+O working set em memória (mutações e `rehydrateDatabase()`) vive no backend. O PostgreSQL persiste o snapshot.
 
 ---
 
@@ -871,7 +868,7 @@ Padrão único do projeto:
 | Gráficos do Dashboard | `mobile/src/components/dashboard/EfficiencyCharts.tsx` |
 | Exportação PDF        | `mobile/src/services/profile-export.service.ts` |
 | Cliente HTTP (app)    | `mobile/src/services/api.ts` |
-| Repositório (dados)   | `backend/src/db/` (PostgreSQL) + working set em `mock/` |
+| Repositório (dados)   | `backend/src/db/` (PostgreSQL) + working set em `backend/src/store/` |
 
 ---
 

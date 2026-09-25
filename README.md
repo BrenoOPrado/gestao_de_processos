@@ -36,7 +36,7 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 │   │   ├── stores/          # Estado global (Zustand)
 │   │   └── types/           # Reexporta @ascendra/shared
 │   ├── app.config.js · eas.json · metro.config.js · babel.config.js · tsconfig.json
-│   └── .env.example
+│   └── .env.example         # copie para .env no aparelho novo
 │
 ├── shared/                  # @ascendra/shared — fonte ÚNICA de tipos + domínio puro
 │   └── src/
@@ -48,10 +48,10 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 │       ├── server.ts        # Bootstrap Fastify + CORS + rotas (prefixo /api)
 │       ├── config.ts        # Porta e CORS
 │       ├── db/              # Repositório PostgreSQL
+│       ├── store/           # Working set em memória (snapshot no PostgreSQL)
 │       ├── services/        # Regras de negócio (processos, feedback, auth)
 │       └── routes/          # Endpoints REST
 │
-├── mock/                    # Working set em memória da API (hidratado pelo PostgreSQL)
 ├── docs/                    # Documentação
 ```
 
@@ -107,7 +107,7 @@ Configuração opcional em `backend/.env` (copie de `backend/.env.example`): `PO
 
 ### 2) Aponte o app para a API
 
-Crie um `.env` em **`mobile/`** definindo a URL base conforme o alvo:
+Copie `mobile/.env.example` para `mobile/.env` e ajuste a URL conforme o alvo:
 
 ```bash
 # Web / iOS Simulator
@@ -163,13 +163,6 @@ Paleta e fluxos baseados no protótipo Figma SIGPTA Mobile App:
 | `babel-preset-expo` não encontrado | Instalação incompleta | `npm install` dentro da pasta `ascendra` |
 
 Se ainda falhar, copie a mensagem de erro do terminal e peça ajuda.
-
-## Roadmap
-
-- [x] Persistência PostgreSQL (`DATABASE_URL` + Docker)
-- [ ] Integração FCM para notificações push
-- [ ] Avaliação mensal do gestor (0–10)
-- [ ] Testes automatizados
 
 ## Licença
 

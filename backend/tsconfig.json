@@ -15,10 +15,8 @@
       "@ascendra/shared": ["../shared/src/index.ts"],
       "@ascendra/shared/*": ["../shared/src/*"],
       "@/types": ["../shared/src/types.ts"],
-      "@/domain/*": ["../shared/src/domain/*"],
-      "@mock": ["../mock/index.ts"],
-      "@mock/*": ["../mock/*"]
+      "@/domain/*": ["../shared/src/domain/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "../mock/**/*.ts", "../shared/src/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "../shared/src/**/*.ts"]
 }

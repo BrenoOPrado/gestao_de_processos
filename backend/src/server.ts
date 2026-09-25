@@ -80,7 +80,7 @@ async function start() {
   await ensureReviewerAccount();
   await persistWorkingDatabase();
   const app = buildServer();
-  app.log.info(`Persistência PostgreSQL em ${storage.target}${storage.seeded ? ' (seed inicial)' : ''}`);
+  app.log.info(`Persistência PostgreSQL em ${storage.target}`);
   try {
     await app.listen({ port: config.port, host: '0.0.0.0' });
   } catch (err) {

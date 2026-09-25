@@ -12,7 +12,7 @@
     "android": "npm --workspace @ascendra/mobile run android",
     "ios": "npm --workspace @ascendra/mobile run ios",
     "web": "npm --workspace @ascendra/mobile run web",
-    "dev": "node scripts/dev.js",
+    "dev": "node dev.js",
     "postgres": "docker compose up -d postgres",
     "backend": "npm --workspace @ascendra/backend run dev",
     "backend:build": "npm --workspace @ascendra/backend run build",

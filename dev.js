@@ -1,7 +1,7 @@
 const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 
-const root = path.resolve(__dirname, '..');
+const root = __dirname;
 const DATABASE_URL =
   process.env.DATABASE_URL?.trim() || 'postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra';
 const READY_TIMEOUT_MS = 180_000;

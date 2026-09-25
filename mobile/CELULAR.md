@@ -31,7 +31,7 @@ npm run start:tunnel
 1. Aguarde aparecer **Tunnel ready** e o **QR Code** (pode levar 1–2 min)
 2. Abra o **Expo Go SDK 56** no celular
 3. Escaneie o QR Code
-4. Na login: **Entrar como Gestor**
+4. Na tela de login, crie uma organização ou entre com uma conta já cadastrada.
 
 ---
 

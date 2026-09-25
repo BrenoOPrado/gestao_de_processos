@@ -2,7 +2,7 @@
  * Camada de acesso a dados (repositório).
  *
  * Os serviços dependem só destas funções. O working set em memória fica em
- * `mock/`; o PostgreSQL é a fonte durável, com o mesmo contrato.
+ * `store/`; o PostgreSQL é a fonte durável.
  */
 export { initDatabase, persistWorkingDatabase, closeDatabase, getDatabaseInfo } from './postgres';
 export {
@@ -90,4 +90,4 @@ export {
   respondMockProxyConsent as respondProxyConsent,
   previewMockAccountDeletion as previewAccountDeletion,
   deleteMockUserAccount as deleteUserAccount,
-} from '@mock';
+} from '../store';

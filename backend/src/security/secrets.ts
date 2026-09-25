@@ -237,9 +237,6 @@ export const securityConfig = {
   get tokenTtlSeconds(): number {
     return initSecuritySecrets().tokenTtlSeconds;
   },
-  get usingDevSecrets(): boolean {
-    return false;
-  },
   get createdSecretsThisRun(): boolean {
     return initSecuritySecrets().createdThisRun;
   },

@@ -50,7 +50,7 @@ function buildProcessWithSteps(process: Process, steps: Step[]): ProcessWithStep
   return { ...process, steps: processSteps, progressPercentage };
 }
 
-/** Working set em memória, persistido no PostgreSQL. Sem seed de demonstração. */
+/** Working set em memória, persistido no PostgreSQL. */
 export const MOCK_DATABASE: MockDatabase = {
   organizations: [],
   invites: [],

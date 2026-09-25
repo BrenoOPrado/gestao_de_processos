@@ -1,51 +1,70 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
-# dependencies
+# Dependências (recriadas com npm ci)
 node_modules/
 
-# Expo
+# Builds e caches
+dist/
+web-build/
+coverage/
+.cache/
+.turbo/
+.eslintcache
+*.tsbuildinfo
+
+# Expo / Metro
 .expo/
 .expo-web-test/
 .expo-android-test/
 .expo-android-check/
-dist/
-web-build/
 expo-env.d.ts
-
-# Native
+.metro-health-check*
 .kotlin/
-*.orig.*
+
+# Pastas nativas geradas (workflow gerenciado do Expo)
+/ios
+/android
+mobile/ios
+mobile/android
+
+# Logs
+logs/
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Ambiente local — .env.example (backend e mobile) permanece no git
+.env
+.env.local
+.env.development
+.env.development.local
+.env.production
+.env.production.local
+.env.test
+.env.test.local
+.env.staging
+
+# Segredos e certificados (EAS / cofre do SO, não o repositório)
+secrets.json
+*.pem
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
+*.orig.*
 
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
-.DS_Store
-*.pem
-
-.env
-.env.local
-secrets.json
-
-# restos locais de SQLite (o banco atual é PostgreSQL)
+# Restos locais de SQLite (o banco atual é PostgreSQL)
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
 backend/data/
 
-# typescript
-*.tsbuildinfo
-
-# generated native folders
-/ios
-/android
+# SO e editores locais
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+.idea/
+.vscode/
+.claude/
+*.code-workspace

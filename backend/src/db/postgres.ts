@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
 import { Pool, type PoolClient } from 'pg';
 import { encryptText, decryptText } from '../security/feedback-crypto';
-import { applyPersistedDatabase, MOCK_DATABASE, sanitizeMockNotifications } from '@mock';
-import type { MockDatabase, MockUser } from '@mock/types';
+import { applyPersistedDatabase, MOCK_DATABASE, sanitizeMockNotifications } from '../store';
+import type { MockDatabase, MockUser } from '../store/types';
 import { config } from '../config';
 import { SCHEMA_SQL, SCHEMA_VERSION } from './schema';
 
@@ -12,7 +12,6 @@ const CONNECT_WAIT_MS = 1000;
 
 let pool: Pool | null = null;
 let lastSnapshotHash = '';
-let seededOnOpen = false;
 let persistChain: Promise<void> = Promise.resolve();
 
 const WIPE_TABLES = [
@@ -38,13 +37,6 @@ const WIPE_TABLES = [
   'organizations',
 ] as const;
 
-const DISCARDED_TABLES = [
-  'manager_evaluations',
-  'comments',
-  'feedbacks',
-  'conflict_notifications',
-] as const;
-
 export function resolveDatabaseUrl(): string {
   return (process.env.DATABASE_URL?.trim() || config.databaseUrl || DEFAULT_DATABASE_URL).trim();
 }
@@ -59,8 +51,8 @@ export function redactDatabaseUrl(url: string): string {
   }
 }
 
-export function getDatabaseInfo(): { engine: 'postgres'; target: string; seeded: boolean } {
-  return { engine: 'postgres', target: redactDatabaseUrl(resolveDatabaseUrl()), seeded: seededOnOpen };
+export function getDatabaseInfo(): { engine: 'postgres'; target: string } {
+  return { engine: 'postgres', target: redactDatabaseUrl(resolveDatabaseUrl()) };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -172,14 +164,6 @@ async function writeMeta(client: PoolClient, key: string, value: string): Promis
 async function countOrganizations(client: Pool | PoolClient): Promise<number> {
   const result = await client.query<{ total: string }>('SELECT COUNT(*)::int AS total FROM organizations');
   return Number(result.rows[0]?.total ?? 0);
-}
-
-async function tableExists(client: Pool | PoolClient, table: string): Promise<boolean> {
-  const result = await client.query<{ exists: boolean }>(
-    'SELECT to_regclass($1) IS NOT NULL AS exists',
-    [`public.${table}`],
-  );
-  return Boolean(result.rows[0]?.exists);
 }
 
 async function insertAll(client: PoolClient, snapshot: MockDatabase): Promise<void> {
@@ -392,11 +376,6 @@ async function loadAll(client: Pool | PoolClient): Promise<MockDatabase> {
     return result.rows.map((row) => parsePayload<T>(row.payload));
   };
 
-  const payloadIfExists = async <T>(table: string, sql: string): Promise<T[]> => {
-    if (!(await tableExists(client, table))) return [];
-    return payload<T>(sql);
-  };
-
   return fromStorage({
     organizations: await payload('SELECT payload FROM organizations'),
     invites: await payload('SELECT payload FROM invites'),
@@ -407,11 +386,8 @@ async function loadAll(client: Pool | PoolClient): Promise<MockDatabase> {
     individualRecords: await payload('SELECT payload FROM individual_records'),
     taskPerformances: await payload('SELECT payload FROM task_performances'),
     monthlyHistory: await payload('SELECT payload FROM monthly_history'),
-    stepComments: await payloadIfExists('step_comments', 'SELECT payload FROM step_comments'),
-    proxyCompletionConsents: await payloadIfExists(
-      'proxy_completion_consents',
-      'SELECT payload FROM proxy_completion_consents',
-    ),
+    stepComments: await payload('SELECT payload FROM step_comments'),
+    proxyCompletionConsents: await payload('SELECT payload FROM proxy_completion_consents'),
     notifications: await payload('SELECT payload FROM notifications'),
     inheritedProblems: await payload('SELECT payload FROM inherited_problems'),
     activityFeedbacks: await payload('SELECT payload FROM activity_feedbacks'),
@@ -448,12 +424,6 @@ async function replaceSnapshot(snapshot: MockDatabase): Promise<void> {
   }
 }
 
-async function dropDiscardedTables(active: Pool): Promise<void> {
-  for (const table of DISCARDED_TABLES) {
-    await active.query(`DROP TABLE IF EXISTS ${table}`);
-  }
-}
-
 async function persistNow(): Promise<void> {
   if (!pool) return;
   sanitizeMockNotifications();
@@ -468,12 +438,11 @@ export function persistWorkingDatabase(): Promise<void> {
   return persistChain;
 }
 
-export async function initDatabase(): Promise<{ engine: 'postgres'; target: string; seeded: boolean }> {
+export async function initDatabase(): Promise<{ engine: 'postgres'; target: string }> {
   const databaseUrl = resolveDatabaseUrl();
   pool = new Pool({ connectionString: databaseUrl, max: 8 });
   await waitForDatabase(pool);
   await pool.query(SCHEMA_SQL);
-  await dropDiscardedTables(pool);
 
   if (process.env.DATABASE_RESET === '1' || config.databaseReset) {
     const client = await pool.connect();
@@ -501,14 +470,12 @@ export async function initDatabase(): Promise<{ engine: 'postgres'; target: stri
   if ((await countOrganizations(pool)) === 0) {
     lastSnapshotHash = '';
     await persistWorkingDatabase();
-    seededOnOpen = false;
-    return { engine: 'postgres', target: redactDatabaseUrl(databaseUrl), seeded: false };
+    return { engine: 'postgres', target: redactDatabaseUrl(databaseUrl) };
   }
 
   applyPersistedDatabase(await loadAll(pool));
   lastSnapshotHash = snapshotHash(MOCK_DATABASE);
-  seededOnOpen = false;
-  return { engine: 'postgres', target: redactDatabaseUrl(databaseUrl), seeded: false };
+  return { engine: 'postgres', target: redactDatabaseUrl(databaseUrl) };
 }
 
 export async function closeDatabase(): Promise<void> {
