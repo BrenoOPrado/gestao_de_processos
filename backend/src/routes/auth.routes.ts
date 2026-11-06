@@ -148,7 +148,15 @@ export async function organizationRoutes(app: FastifyInstance) {
     return invites.listInvites(actor.organizationId);
   });
 
-  app.post<{ Body: { email?: string; role?: UserRole; jobTitle?: string; weeklyCapacityHours?: number } }>(
+  app.post<{
+    Body: {
+      email?: string;
+      role?: UserRole;
+      jobTitle?: string;
+      weeklyCapacityHours?: number;
+      capacityPeriod?: string;
+    };
+  }>(
     '/organizations/invites',
     async (request, reply) => {
       const actor = requireManager(request);
@@ -159,6 +167,7 @@ export async function organizationRoutes(app: FastifyInstance) {
         role: request.body?.role,
         jobTitle: request.body?.jobTitle,
         weeklyCapacityHours: request.body?.weeklyCapacityHours,
+        capacityPeriod: request.body?.capacityPeriod,
       });
       reply.code(201);
       return created;

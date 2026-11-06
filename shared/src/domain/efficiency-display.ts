@@ -47,6 +47,6 @@ export const EMPTY_CATEGORY_EFFICIENCY: Record<TaskCategory, number> = {
 };
 
 export function averageCategoryEfficiency(map: Record<TaskCategory, number>): number {
-  const values = Object.values(map);
+  const values = Object.values(map).filter((value) => Number.isFinite(value) && value > 0);
   return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
 }

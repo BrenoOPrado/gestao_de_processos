@@ -113,7 +113,7 @@ function EfficiencyChartsComponent() {
         <Text style={styles.chartTitle}>{t('charts.teamTitle')}</Text>
         <Text style={styles.chartHint}>{t('charts.teamHint')}</Text>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
           {months.map((month) => {
             const selected = month === effectiveMonth;
             return (
@@ -226,7 +226,7 @@ function EfficiencyChartsComponent() {
         <Text style={styles.chartTitle}>{t('charts.userTitle')}</Text>
         <Text style={styles.chartHint}>{t('charts.userHint')}</Text>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
           {collaborators.map((collaborator) => {
             const selected = collaborator.id === effectiveUserId;
             return (

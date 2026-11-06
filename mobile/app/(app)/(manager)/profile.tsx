@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
+import { router } from 'expo-router';
 import { Button, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
+import { BackButton } from '@/components/layout/BackButton';
+import { managerHomeHref } from '@/navigation/safe-back';
 import { Avatar } from '@/components/ui/Avatar';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAppTheme } from '@/theme';
@@ -42,6 +45,7 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={__appStyles.screenFill} contentContainerStyle={styles.content}>
+      <BackButton onPress={() => router.navigate(managerHomeHref())} />
       <Card style={styles.headerCard}>
         <Avatar name={user.name} size="lg" />
         <View>

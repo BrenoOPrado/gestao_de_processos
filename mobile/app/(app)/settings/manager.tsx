@@ -4,6 +4,8 @@ import { Redirect, router } from 'expo-router';
 import { Button, SegmentedButtons, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
+import { BackButton } from '@/components/layout/BackButton';
+import { appHomeHref, useSafeBack } from '@/navigation/safe-back';
 import { ThemeAppearanceSettings } from '@/components/settings/ThemeAppearanceSettings';
 import { OrganizationThemeSettings } from '@/components/settings/OrganizationThemeSettings';
 import { FontSizeSettings } from '@/components/settings/FontSizeSettings';
@@ -31,6 +33,7 @@ export default function ManagerSettingsScreen() {
   const organization = useCurrentOrganization();
   const refreshUser = useAuthStore((s) => s.refreshUser);
   const [section, setSection] = useState<SettingsSection | null>(null);
+  const leaveSettings = useSafeBack(appHomeHref(true), true);
 
   if (!isManager) {
     return <Redirect href="/(app)/settings/employee" />;
@@ -43,17 +46,14 @@ export default function ManagerSettingsScreen() {
       setSection(null);
       return;
     }
-    router.back();
+    leaveSettings();
   };
 
   const canEditTheme = organization ? canEditOrganizationTheme(user, organization) : false;
 
   return (
     <View style={ui.screen}>
-      <Pressable onPress={goBack} style={ui.back} accessibilityLabel={t('common.back')}>
-        <MaterialCommunityIcons name="chevron-left" size={24} color={colors.nearBlack} />
-        <Text style={ui.backLabel}>{t('common.back')}</Text>
-      </Pressable>
+      <BackButton onPress={goBack} />
       <Text style={ui.title}>{t('settings.title')}</Text>
 
       {section === 'theme' ? (
@@ -239,8 +239,5 @@ function EffortUnitSettings({
         </Text>
       )}
     </Card>
-  );
-}
-</Card>
   );
 }

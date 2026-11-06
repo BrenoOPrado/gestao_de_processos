@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { INVITE_TTL_HOURS, UserRole } from '@ascendra/shared';
-import { config, isSmtpConfigured } from './config';
+import { config, isConsumerMicrosoftMailbox, isSmtpConfigured } from './config';
 import { HttpError, serviceUnavailable } from './errors';
 
 const ROLE_LABEL: Record<UserRole, string> = {
@@ -35,15 +35,26 @@ function getTransporter(): nodemailer.Transporter {
       'O envio de e-mail não está configurado. Defina SMTP_HOST, SMTP_USER e SMTP_PASS em backend/.env e reinicie a API.',
     );
   }
+  if (isConsumerMicrosoftMailbox(config.smtp.user) || isConsumerMicrosoftMailbox(config.smtp.from)) {
+    throw new HttpError(
+      502,
+      'O servidor de e-mail recusou o login. Conta Hotmail/Outlook pessoal não aceita senha no SMTP. Use Gmail com senha de app em SMTP_USER e SMTP_PASS.',
+    );
+  }
   if (!transporter) {
     transporter = nodemailer.createTransport({
       host: config.smtp.host,
       port: config.smtp.port,
       secure: config.smtp.secure,
+      requireTLS: !config.smtp.secure,
       auth: { user: config.smtp.user, pass: config.smtp.pass },
     });
   }
   return transporter;
+}
+
+export async function verifySmtpConnection(): Promise<void> {
+  await getTransporter().verify();
 }
 
 export async function sendInviteEmail(input: {
@@ -102,13 +113,14 @@ export async function sendPasswordResetEmail(input: { to: string; code: string; 
 
 async function sendAscendraMail(input: { to: string; subject: string; text: string; html: string }): Promise<void> {
   try {
-    await getTransporter().sendMail({
+    const sent = await getTransporter().sendMail({
       from: `Ascendra <${config.smtp.from}>`,
       to: input.to,
       subject: input.subject,
       text: input.text,
       html: input.html,
     });
+    console.info(`[ascendra] E-mail enviado para ${input.to} (${sent.messageId || 'sem id'}).`);
   } catch (error) {
     console.error('[ascendra] Falha ao enviar e-mail:', error);
     const code = typeof error === 'object' && error && 'code' in error ? String((error as { code?: string }).code) : '';
@@ -117,9 +129,15 @@ async function sendAscendraMail(input: { to: string; subject: string; text: stri
         ? Number((error as { responseCode?: number }).responseCode)
         : 0;
     if (code === 'EAUTH' || responseCode === 535) {
+      if (isConsumerMicrosoftMailbox(config.smtp.user) || isConsumerMicrosoftMailbox(config.smtp.from)) {
+        throw new HttpError(
+          502,
+          'O servidor de e-mail recusou o login. Conta Hotmail/Outlook pessoal não aceita senha no SMTP. Use Gmail com senha de app em SMTP_USER e SMTP_PASS.',
+        );
+      }
       throw new HttpError(
         502,
-        'O servidor de e-mail recusou o login. Conta Hotmail/Outlook pessoal não aceita senha no SMTP. Use Gmail com senha de app em SMTP_USER e SMTP_PASS.',
+        'O Gmail recusou o login. Use uma senha de app (não a senha da conta) em SMTP_PASS, com verificação em duas etapas ligada.',
       );
     }
     throw new HttpError(502, 'Não foi possível enviar o e-mail para este endereço. Confira o SMTP e tente novamente.');

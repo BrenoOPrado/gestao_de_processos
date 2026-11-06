@@ -206,7 +206,7 @@ export default function RegisterScreen() {
         >
           {isInvite ? t('auth.joinOrganization') : t('auth.createOrganization')}
         </Button>
-        <Button mode="text" onPress={() => router.back()}>
+        <Button mode="text" onPress={() => router.replace('/(auth)/login')}>
           {t('auth.backToLogin')}
         </Button>
         <Button mode="text" onPress={() => router.push('/privacy')} style={styles.privacyLink}>

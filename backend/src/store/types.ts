@@ -55,6 +55,8 @@ export interface ProcessWithSteps extends Process {
   steps: Step[];
   /** Progresso calculado: etapas concluídas / total de etapas (0–100). */
   progressPercentage: number;
+  /** Algum colaborador ainda precisa aceitar atribuição acima da capacidade. */
+  hasPendingAssignmentConsent?: boolean;
 }
 
 export interface MockDatabase {

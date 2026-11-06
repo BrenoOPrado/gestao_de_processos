@@ -1,10 +1,11 @@
 import React, { memo } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { Alert, View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAppTheme } from '@/theme';
 import { useAuthStore, useIsManager } from '@/stores';
 import { useI18n } from '@/i18n';
+import { profileHref, settingsHref } from '@/navigation/safe-back';
 
 interface AccountMenuProps {
   visible: boolean;
@@ -22,17 +23,26 @@ function AccountMenuComponent({ visible, onClose }: AccountMenuProps) {
 
   const goToProfile = () => {
     onClose();
-    router.navigate(isManager ? '/(app)/(manager)/profile' : '/(app)/(employee)/profile');
+    router.navigate(profileHref(isManager));
   };
 
   const goToSettings = () => {
     onClose();
-    router.navigate(isManager ? '/(app)/settings/manager' : '/(app)/settings/employee');
+    router.push(settingsHref(isManager));
   };
 
   const handleLogout = () => {
-    onClose();
-    void logout();
+    Alert.alert(t('account.logoutTitle'), t('account.logoutBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('account.logout'),
+        style: 'destructive',
+        onPress: () => {
+          onClose();
+          void logout();
+        },
+      },
+    ]);
   };
 
   return (

@@ -61,7 +61,7 @@ export function CollaboratorWorkloadModal({
   const handleOpenProcess = (processId: string) => {
     onDismiss();
     requestOpenProcess(processId);
-    router.push('/(app)/(manager)/processes');
+    router.navigate('/(app)/(manager)/processes');
   };
 
   return (
@@ -90,7 +90,7 @@ export function CollaboratorWorkloadModal({
         <CapacityBar percentage={capacityPct} />
         <Text style={styles.loadSummary}>
           {effort.format(member.currentLoadHours)} {t('effort.effective')} /{' '}
-          {effort.weeklyCapacity(member.maxCapacityHours)} {t('effort.weekly')} ·{' '}
+          {effort.formatCapacity(member.maxCapacityHours, member.capacityPeriod)} ·{' '}
           {countLabel(t, 'counts.processOne', 'counts.processMany', workloadByProcess.length)}
         </Text>
 

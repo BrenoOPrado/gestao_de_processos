@@ -18,11 +18,15 @@ import {
   cloneStepsForProcess,
   computeStepDisplayLabels,
   editConflictMessage,
+  effortVariancePercent,
+  effortVariesFromEstimate,
+  formatEffortValue,
   getInitialActivationForCategory,
   getPreviousStepCandidates,
   getProcessAssigneeSummary,
   getStepAssigneeIds,
   getStepHoursPerAssignee,
+  hasStepTimeEstimate,
   hasEditConflict,
   hasAssigneeCompletedStep,
   isProcessInWorkload,
@@ -879,6 +883,30 @@ function persistAssigneeCompletion(input: {
   return { now, fullyDone };
 }
 
+function notifyEffortVarianceIfNeeded(input: {
+  process: Process;
+  step: Step;
+  actor: User;
+  actualHours: number;
+}) {
+  if (input.actor.role !== 'employee') return;
+  if (!hasStepTimeEstimate(input.step)) return;
+  const expected = getStepHoursPerAssignee(input.step);
+  if (!effortVariesFromEstimate(expected, input.actualHours)) return;
+
+  const organization = db.findOrganizationById(input.process.organizationId);
+  const unit = organization?.effortUnitLabel;
+  const percent = effortVariancePercent(expected, input.actualHours);
+  const direction = input.actualHours > expected ? 'acima' : 'abaixo';
+  notifyRecipients([input.process.managerId], {
+    type: 'effort_variance',
+    title: 'Desvio de esforço',
+    body: `${userDisplayName(input.actor.id)} informou ${formatEffortValue(input.actualHours, unit)} em "${input.step.title}" de "${input.process.title}" (esperado: ${formatEffortValue(expected, unit)}, ${percent}% ${direction}).`,
+    metadata: { processId: input.process.id, stepId: input.step.id },
+    actorId: input.actor.id,
+  });
+}
+
 function notifyStepCompletion(input: {
   processId: string;
   stepTitle: string;
@@ -919,7 +947,7 @@ export function completeStep(input: {
     description: string;
   };
 }) {
-  const { step, process, allSteps } = assertCompletableStep({
+  const { step, actor, process, allSteps } = assertCompletableStep({
     stepId: input.stepId,
     actorId: input.userId,
     actualHours: input.actualHours,
@@ -1001,6 +1029,12 @@ export function completeStep(input: {
     stepTitle: step.title,
     actorId: input.userId,
     fullyDone: isStepFullyCompletedByAssignees(db.listSteps(step.processId).find((item) => item.id === step.id) ?? step),
+  });
+  notifyEffortVarianceIfNeeded({
+    process,
+    step,
+    actor,
+    actualHours: input.actualHours,
   });
 
   return db.findProcessWithSteps(step.processId);
@@ -1211,7 +1245,7 @@ export function respondOverloadConsent(
   decision: Extract<OverloadConsentDecision, 'accepted' | 'declined'>,
   message: string,
 ) {
-  const messageError = validateOverloadConsentMessage(message);
+  const messageError = validateOverloadConsentMessage(message, decision === 'declined');
   if (messageError) throw badRequest(messageError);
 
   try {
@@ -1219,13 +1253,14 @@ export function respondOverloadConsent(
     const process = db.findProcessById(consent.processId);
     const step = db.listSteps(consent.processId).find((item) => item.id === consent.stepId);
     if (process) {
+      const note = message.trim();
       notifyRecipients([process.managerId, process.createdBy].filter(Boolean) as string[], {
         type: 'overload',
         title: decision === 'accepted' ? 'Atribuição aceita' : 'Atribuição recusada',
         body:
           decision === 'accepted'
-            ? `${userDisplayName(userId)} aceitou a etapa "${step?.title ?? consent.stepId}" em "${process.title}": ${message.trim()}`
-            : `${userDisplayName(userId)} recusou a etapa "${step?.title ?? consent.stepId}" em "${process.title}": ${message.trim()}`,
+            ? `${userDisplayName(userId)} aceitou a etapa "${step?.title ?? consent.stepId}" em "${process.title}"${note ? `: ${note}` : '.'}`
+            : `${userDisplayName(userId)} recusou a etapa "${step?.title ?? consent.stepId}" em "${process.title}": ${note}`,
         metadata: { processId: consent.processId, stepId: consent.stepId },
         actorId: userId,
       });

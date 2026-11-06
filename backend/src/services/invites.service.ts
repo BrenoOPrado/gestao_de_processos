@@ -12,6 +12,9 @@ import {
   validateBrandColors,
   validateJobTitle,
   validateWeeklyCapacity,
+  validateCapacityPeriod,
+  normalizeCapacityPeriod,
+  type CapacityPeriod,
 } from '@ascendra/shared';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { config } from '../config';
@@ -64,6 +67,7 @@ function toView(invite: OrganizationInvite, acceptUrl?: string): OrganizationInv
     invitedBy: invite.invitedBy,
     jobTitle: invite.jobTitle,
     weeklyCapacityHours: invite.weeklyCapacityHours,
+    capacityPeriod: normalizeCapacityPeriod(invite.capacityPeriod),
     status: resolveInviteStatus(invite),
     acceptUrl,
   };
@@ -96,7 +100,7 @@ function issueInvite(
   email: string,
   role: UserRole,
   invitedBy: string,
-  profile: { jobTitle: string; weeklyCapacityHours: number },
+  profile: { jobTitle: string; weeklyCapacityHours: number; capacityPeriod: CapacityPeriod },
 ): { invite: OrganizationInvite; rawToken: string } {
   const rawToken = randomBytes(32).toString('hex');
   const now = new Date();
@@ -108,6 +112,7 @@ function issueInvite(
     invitedBy,
     jobTitle: profile.jobTitle,
     weeklyCapacityHours: profile.weeklyCapacityHours,
+    capacityPeriod: profile.capacityPeriod,
     tokenHash: hashToken(rawToken),
     expiresAt: new Date(now.getTime() + INVITE_TTL_MS).toISOString(),
     createdAt: now.toISOString(),
@@ -149,17 +154,25 @@ export function listInvites(organizationId: string): OrganizationInviteView[] {
     .map((invite) => toView(invite));
 }
 
-function resolveInviteProfile(input: { jobTitle?: string; weeklyCapacityHours?: unknown }): {
+function resolveInviteProfile(input: {
+  jobTitle?: string;
+  weeklyCapacityHours?: unknown;
+  capacityPeriod?: unknown;
+}): {
   jobTitle: string;
   weeklyCapacityHours: number;
+  capacityPeriod: CapacityPeriod;
 } {
   try {
     return {
       jobTitle: validateJobTitle(input.jobTitle ?? ''),
       weeklyCapacityHours: validateWeeklyCapacity(input.weeklyCapacityHours),
+      capacityPeriod: input.capacityPeriod
+        ? validateCapacityPeriod(input.capacityPeriod)
+        : 'week',
     };
   } catch (error) {
-    throw badRequest(error instanceof Error ? error.message : 'Informe cargo e carga semanal.');
+    throw badRequest(error instanceof Error ? error.message : 'Informe cargo e capacidade.');
   }
 }
 
@@ -170,6 +183,7 @@ export async function createInvite(input: {
   role?: UserRole;
   jobTitle?: string;
   weeklyCapacityHours?: unknown;
+  capacityPeriod?: unknown;
 }): Promise<OrganizationInviteView> {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email)) {
@@ -217,10 +231,12 @@ export async function resendInvite(input: {
       ? resolveInviteProfile({
           jobTitle: previous.jobTitle,
           weeklyCapacityHours: previous.weeklyCapacityHours,
+          capacityPeriod: previous.capacityPeriod,
         })
       : {
           jobTitle: previous.jobTitle?.trim() || (previous.role === 'manager' ? 'Gestor' : 'Colaborador'),
           weeklyCapacityHours: previous.weeklyCapacityHours ?? WEEKLY_WORK_HOURS,
+          capacityPeriod: normalizeCapacityPeriod(previous.capacityPeriod),
         };
   const { invite, rawToken } = issueInvite(
     input.organizationId,
@@ -278,6 +294,7 @@ export async function acceptInvite(input: {
       invite.jobTitle?.trim() || (invite.role === 'manager' ? 'Gestor' : 'Colaborador'),
     permissions: invite.role === 'manager' ? undefined : { ...EMPTY_USER_PERMISSIONS },
     maxCapacityHours: invite.weeklyCapacityHours ?? WEEKLY_WORK_HOURS,
+    capacityPeriod: normalizeCapacityPeriod(invite.capacityPeriod),
     currentLoadHours: 0,
     createdAt: now,
     updatedAt: now,
@@ -347,6 +364,7 @@ export async function createOrganizationAccount(input: {
     jobTitle: input.jobTitle?.trim() || 'Gestor',
     themePreference: brandColors ? 'organization' : 'light',
     maxCapacityHours: WEEKLY_WORK_HOURS,
+    capacityPeriod: 'week',
     currentLoadHours: 0,
     createdAt: now,
     updatedAt: now,

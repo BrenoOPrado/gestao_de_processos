@@ -12,7 +12,6 @@ import { GrantedAccessCard } from '@/components/process/GrantedAccessCard';
 import { useCategoryFilterChipOptions, useScheduleFilterChipOptions } from '@/components/process/process-filter-options';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
-import { StepCommentsModal } from '@/components/process/StepCommentsModal';
 import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModal';
 import { useAppTheme } from '@/theme';
 import {
@@ -93,7 +92,7 @@ export default function EmployeeProcessesScreen() {
 
   const openManagement = (create = false) => {
     if (create) requestCreateProcess();
-    router.push('/(app)/(employee)/manage');
+    router.navigate('/(app)/(employee)/manage');
   };
 
   const { data: related = [] } = useAsyncData(
@@ -134,7 +133,6 @@ export default function EmployeeProcessesScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedProcessId, setSelectedProcessId] = useState<string | null>(null);
   const [completeStepId, setCompleteStepId] = useState<string | null>(null);
-  const [commentStep, setCommentStep] = useState<{ processId: string; stepId: string; title: string } | null>(null);
   const [activateTemplateId, setActivateTemplateId] = useState<string | null>(null);
   const [consentError, setConsentError] = useState<string | null>(null);
 
@@ -383,6 +381,7 @@ export default function EmployeeProcessesScreen() {
               </Text>
               <ScrollView nestedScrollEnabled style={styles.modalScroll}>
                 <ProcessStepsTimeline
+                  processId={detail.process.id}
                   steps={detail.process.steps}
                   labels={labels}
                   teamById={teamById}
@@ -391,14 +390,6 @@ export default function EmployeeProcessesScreen() {
                   readOnly={selectedIsCompleted || selectedIsCancelled}
                   showEstimates={false}
                   onCompleteStep={setCompleteStepId}
-                  onComments={(stepId) => {
-                    const step = detail.process.steps.find((item) => item.id === stepId);
-                    setCommentStep({
-                      processId: detail.process.id,
-                      stepId,
-                      title: step?.title ?? '',
-                    });
-                  }}
                 />
               </ScrollView>
             </>
@@ -419,18 +410,6 @@ export default function EmployeeProcessesScreen() {
           }}
         />
       )}
-
-      {user ? (
-        <StepCommentsModal
-          processId={commentStep?.processId ?? null}
-          stepId={commentStep?.stepId ?? null}
-          stepTitle={commentStep?.title}
-          currentUserId={user.id}
-          teamById={teamById}
-          visible={Boolean(commentStep)}
-          onDismiss={() => setCommentStep(null)}
-        />
-      ) : null}
 
       {activateTemplate && user && (
         <ActivateReactiveModal
@@ -506,6 +485,7 @@ function EmployeeProcessListItem({
         dormant && listStyles.processCardDormant,
         inHistory && listStyles.processCardHistory,
         cancelled && listStyles.processCardDeleted,
+        process.hasPendingAssignmentConsent && !inHistory && !dormant && !cancelled && listStyles.processCardPendingConsent,
       ]}
     >
       <Pressable onPress={onToggleExpand} style={listStyles.collapsedRow}>
@@ -570,6 +550,12 @@ function EmployeeProcessListItem({
               <Text style={listStyles.dormantBannerText}>{t('processes.dormantEmployee')}</Text>
             </View>
           )}
+          {process.hasPendingAssignmentConsent && !inHistory && !dormant && !cancelled ? (
+            <View style={listStyles.pendingConsentBanner}>
+              <MaterialCommunityIcons name="account-clock-outline" size={14} color={colors.gold} />
+              <Text style={listStyles.pendingConsentBannerText}>{t('processes.pendingConsent')}</Text>
+            </View>
+          ) : null}
 
           {process.instanceDescription ? (
             <Text style={listStyles.instanceDesc}>{process.instanceDescription}</Text>

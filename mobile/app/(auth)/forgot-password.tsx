@@ -122,7 +122,7 @@ export default function ForgotPasswordScreen() {
               </Button>
             </>
           )}
-          <Button mode="text" onPress={() => router.back()}>
+          <Button mode="text" onPress={() => router.replace('/(auth)/login')}>
             {t('auth.backToLogin')}
           </Button>
         </ScrollView>

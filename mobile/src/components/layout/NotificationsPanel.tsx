@@ -26,6 +26,7 @@ const NOTIFICATION_ICON_NAMES: Record<AppNotification['type'], keyof typeof Mate
   management_review: 'account-star-outline',
   comment: 'comment-outline',
   proxy_completion: 'account-check-outline',
+  effort_variance: 'percent-outline',
 };
 
 function NotificationsPanelComponent({ visible, onClose }: NotificationsPanelProps) {
@@ -44,6 +45,7 @@ function NotificationsPanelComponent({ visible, onClose }: NotificationsPanelPro
       management_review: { name: NOTIFICATION_ICON_NAMES.management_review, color: colors.gold },
       comment: { name: NOTIFICATION_ICON_NAMES.comment, color: colors.indigo },
       proxy_completion: { name: NOTIFICATION_ICON_NAMES.proxy_completion, color: colors.gold },
+      effort_variance: { name: NOTIFICATION_ICON_NAMES.effort_variance, color: colors.gold },
     }),
     [colors.gold, colors.red, colors.green, colors.indigo],
   );

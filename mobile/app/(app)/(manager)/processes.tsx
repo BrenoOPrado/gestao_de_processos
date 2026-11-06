@@ -16,7 +16,6 @@ import { ActivateReactiveModal } from '@/components/process/ActivateReactiveModa
 import { DeleteProcessModal } from '@/components/process/DeleteProcessModal';
 import { ProcessStepsTimeline } from '@/components/process/ProcessStepsTimeline';
 import { CompleteStepModal } from '@/components/process/CompleteStepModal';
-import { StepCommentsModal } from '@/components/process/StepCommentsModal';
 import { useAppTheme } from '@/theme';
 import {
   listProcessesWithProgress,
@@ -240,7 +239,6 @@ export default function ProcessesScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [completeStepId, setCompleteStepId] = useState<string | null>(null);
   const [completeOnBehalfUserId, setCompleteOnBehalfUserId] = useState<string | null>(null);
-  const [commentStep, setCommentStep] = useState<{ processId: string; stepId: string; title: string } | null>(null);
 
   const completeStep = useMemo(
     () => processes.flatMap((process) => process.steps).find((step) => step.id === completeStepId) ?? null,
@@ -392,9 +390,6 @@ export default function ProcessesScreen() {
                   }
                 : undefined
             }
-            onComments={(stepId, title) =>
-              setCommentStep({ processId: process.id, stepId, title })
-            }
             actionsAlwaysVisible={isEmployee}
             onToggleExpand={() => toggleExpanded(process.id)}
             onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
@@ -420,9 +415,6 @@ export default function ProcessesScreen() {
                 showEstimates={showEstimates}
                 currentUserId={user?.id}
                 teamById={teamById}
-                onComments={(stepId, title) =>
-                  setCommentStep({ processId: process.id, stepId, title })
-                }
                 actionsAlwaysVisible={isEmployee}
                 onToggleExpand={() => toggleExpanded(process.id)}
                 onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
@@ -451,9 +443,6 @@ export default function ProcessesScreen() {
                 showEstimates={showEstimates}
                 currentUserId={user?.id}
                 teamById={teamById}
-                onComments={(stepId, title) =>
-                  setCommentStep({ processId: process.id, stepId, title })
-                }
                 actionsAlwaysVisible={isEmployee}
                 onToggleExpand={() => toggleExpanded(process.id)}
                 onEdit={user && canEditProcess(user, process) ? () => openEditForm(process.id) : undefined}
@@ -521,18 +510,6 @@ export default function ProcessesScreen() {
         />
       )}
 
-      {user ? (
-        <StepCommentsModal
-          processId={commentStep?.processId ?? null}
-          stepId={commentStep?.stepId ?? null}
-          stepTitle={commentStep?.title}
-          currentUserId={user.id}
-          teamById={teamById}
-          visible={Boolean(commentStep)}
-          onDismiss={() => setCommentStep(null)}
-        />
-      ) : null}
-
       {activateTemplate && user && (
         <ActivateReactiveModal
           template={activateTemplate}
@@ -573,9 +550,7 @@ export default function ProcessesScreen() {
           onDismiss={closeForm}
           onSaved={(processId) => {
             syncProcesses();
-            if (formMode === 'create' && user && canEditProcess(user, { createdBy: user.id, managerId: user.id })) {
-              setSelectedProcessId(processId);
-            }
+            setExpandedProcessId(processId);
           }}
         />
       )}
@@ -603,7 +578,6 @@ interface ProcessListItemProps {
   teamById?: Record<string, string>;
   onCompleteStep?: (stepId: string) => void;
   onCompleteOnBehalf?: (stepId: string, userId: string) => void;
-  onComments?: (stepId: string, title: string) => void;
   onToggleExpand: () => void;
   onEdit?: () => void;
   onDistribute?: () => void;
@@ -621,7 +595,6 @@ function ProcessListItem({
   teamById = {},
   onCompleteStep,
   onCompleteOnBehalf,
-  onComments,
   onToggleExpand,
   onEdit,
   onDistribute,
@@ -681,6 +654,7 @@ function ProcessListItem({
       style={[
         expanded ? styles.processCard : styles.processCardCollapsed,
         process.unassignedStepCount > 0 && !inHistory && styles.processCardUnassigned,
+        process.hasPendingAssignmentConsent && !inHistory && !dormant && styles.processCardPendingConsent,
         dormant && styles.processCardDormant,
         inHistory && styles.processCardHistory,
       ]}
@@ -738,6 +712,12 @@ function ProcessListItem({
               </Text>
             </View>
           )}
+          {process.hasPendingAssignmentConsent && !inHistory && !dormant ? (
+            <View style={styles.pendingConsentBanner}>
+              <MaterialCommunityIcons name="account-clock-outline" size={14} color={colors.gold} />
+              <Text style={styles.pendingConsentBannerText}>{t('processes.pendingConsent')}</Text>
+            </View>
+          ) : null}
 
           {process.instanceDescription ? (
             <Text style={styles.instanceDesc}>{process.instanceDescription}</Text>
@@ -767,14 +747,14 @@ function ProcessListItem({
             ) : null}
           </View>
 
-          {(!dormant || onComments) ? (
-            <View style={styles.ownSteps}>
+          <View style={styles.ownSteps}>
               {myStepIds.length > 0 && !dormant ? (
                 <Text style={styles.ownStepsLabel}>
                   {inHistory ? t('processes.ownStepsHistory') : t('processes.ownStepsActive')}
                 </Text>
               ) : null}
               <ProcessStepsTimeline
+                processId={process.id}
                 steps={process.steps}
                 labels={stepLabels}
                 teamById={teamById}
@@ -784,13 +764,8 @@ function ProcessListItem({
                 showEstimates={showEstimates}
                 onCompleteStep={onCompleteStep}
                 onCompleteOnBehalf={inHistory || dormant ? undefined : onCompleteOnBehalf}
-                onComments={onComments ? (stepId) => {
-                  const step = process.steps.find((item) => item.id === stepId);
-                  onComments(stepId, step?.title ?? '');
-                } : undefined}
               />
             </View>
-          ) : null}
 
           {hasActions ? actionRow : null}
         </View>

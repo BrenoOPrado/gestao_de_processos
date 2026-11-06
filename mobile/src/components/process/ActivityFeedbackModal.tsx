@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Button, Modal, Portal, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -30,11 +30,20 @@ export function ActivityFeedbackModal({
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.activityFeedbackModalStyles;
   const { t } = useI18n();
-  const [overallScore, setOverallScore] = useState(8);
+  const [overallScore, setOverallScore] = useState<number | null>(null);
   const [optionalNotes, setOptionalNotes] = useState('');
   const [impacts, setImpacts] = useState<Record<string, StepImpactCause>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!visible) return;
+    setOverallScore(null);
+    setOptionalNotes('');
+    setImpacts({});
+    setComments({});
+    setErrors([]);
+  }, [visible, process?.id]);
 
   const scoreOptions = useMemo(
     () => Array.from({ length: FEEDBACK_SCORE_MAX + 1 }, (_, index) => index),
@@ -47,7 +56,7 @@ export function ActivityFeedbackModal({
   );
 
   const preview = useMemo(() => {
-    if (!process) return [];
+    if (!process || overallScore == null) return [];
     const attributions: StepCauseAttribution[] = process.steps.map((step) => ({
       stepId: step.id,
       impact: impacts[step.id] ?? 'neutral',
@@ -72,7 +81,10 @@ export function ActivityFeedbackModal({
   };
 
   const handleSubmit = () => {
-    if (!process) return;
+    if (!process || overallScore == null) {
+      setErrors([t('activity.pickScore')]);
+      return;
+    }
 
     const attributions: StepCauseAttribution[] = process.steps.map((step) => ({
       stepId: step.id,
@@ -117,6 +129,7 @@ export function ActivityFeedbackModal({
           ))}
 
           <Text style={styles.section}>{t('activity.overall', { max: FEEDBACK_SCORE_MAX })}</Text>
+          {overallScore == null ? <Text style={styles.hint}>{t('activity.pickScore')}</Text> : null}
           <View style={styles.scoreGrid}>
             {scoreOptions.map((score) => {
               const selected = overallScore === score;
@@ -216,7 +229,7 @@ export function ActivityFeedbackModal({
           <Button mode="outlined" onPress={onDismiss} style={styles.btn}>
             {t('common.cancel')}
           </Button>
-          <Button mode="contained" onPress={handleSubmit} style={styles.btn}>
+          <Button mode="contained" onPress={handleSubmit} style={styles.btn} disabled={overallScore == null}>
             {t('activity.submit')}
           </Button>
         </View>

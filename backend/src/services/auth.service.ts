@@ -4,7 +4,7 @@ import { badRequest, notFound, serviceUnavailable, unauthorized } from '../error
 import { sendPasswordResetEmail } from '../mail';
 import { isSmtpConfigured } from '../config';
 import { assertPasswordPair, hashPassword, isHashedPassword, verifyPassword } from '../security/passwords';
-import { assertResetRequestAllowed, consumeResetCode, issueResetCode } from '../security/password-reset';
+import { assertResetRequestAllowed, consumeResetCode, discardResetCode, issueResetCode } from '../security/password-reset';
 import { assertLoginAllowed, clearLoginFailures, registerLoginFailure } from '../security/rate-limit';
 import { AuthActor, issueToken } from '../security/tokens';
 import { normalizeEmployeePermissions } from '../security/access';
@@ -137,6 +137,12 @@ export async function requestPasswordReset(email: string): Promise<{ ok: true }>
   if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
     throw badRequest('Informe um e-mail válido.');
   }
+
+  const stored = db.findUserByEmail(normalized);
+  if (!stored) {
+    throw notFound('Não existe uma conta com este e-mail.');
+  }
+
   if (!isSmtpConfigured()) {
     throw serviceUnavailable(
       'O envio de e-mail não está configurado. Defina SMTP_HOST, SMTP_USER e SMTP_PASS em backend/.env e reinicie a API.',
@@ -144,10 +150,12 @@ export async function requestPasswordReset(email: string): Promise<{ ok: true }>
   }
 
   assertResetRequestAllowed(normalized);
-  const stored = db.findUserByEmail(normalized);
-  if (stored) {
-    const issued = issueResetCode(normalized);
+  const issued = issueResetCode(normalized);
+  try {
     await sendPasswordResetEmail({ to: stored.email, code: issued.code, expiresAt: issued.expiresAt });
+  } catch (error) {
+    discardResetCode(normalized);
+    throw error;
   }
   return { ok: true };
 }

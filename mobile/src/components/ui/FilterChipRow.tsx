@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Pressable, ScrollView, Text, type ViewStyle } from 'react-native';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { washColor } from '@/config/theme';
 import { useAppTheme } from '@/theme';
 
@@ -26,7 +26,7 @@ function FilterChipRowComponent<T extends string>({
   const { colors, styles, isDark } = useAppTheme();
   const ui = styles.managerProcessesStyles;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={ui.filters}>
+    <View style={ui.filters}>
       {options.map((option) => {
         const active = value === option.key;
         const accent = colorActive ? option.color ?? colors.indigo : colors.indigo;
@@ -45,13 +45,14 @@ function FilterChipRowComponent<T extends string>({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
           >
-            <Text style={[ui.chipText, active && { color: accent }]}>{option.label}</Text>
+            <Text style={[ui.chipText, active && { color: accent }]} numberOfLines={1}>
+              {option.label}
+            </Text>
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 export const FilterChipRow = memo(FilterChipRowComponent) as typeof FilterChipRowComponent;
-

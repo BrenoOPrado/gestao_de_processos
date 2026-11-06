@@ -3,6 +3,7 @@ import {
   OVERLOAD_WARNING_THRESHOLD,
   TaskCategory,
   CapacityStatus,
+  CapacityPeriod,
   MIN_TASKS_FOR_PROFILE,
   WEEKLY_WORK_HOURS,
   Step,
@@ -17,12 +18,36 @@ export interface StepWeightInput {
   processRemainingHours: number;
   referenceDate?: Date;
   hasTimeEstimate?: boolean;
+  capacityHours?: number;
+  capacityPeriod?: CapacityPeriod;
 }
 
 export interface ProcessUrgencyInput {
   deadline?: string;
   steps: Array<{ estimatedHours: number; status: string; hasTimeEstimate?: boolean }>;
   referenceDate?: Date;
+  capacityHours?: number;
+  capacityPeriod?: CapacityPeriod;
+}
+
+export const CAPACITY_PERIOD_DAYS: Record<CapacityPeriod, number> = {
+  day: 1,
+  week: 7,
+  month: 30,
+};
+
+export function normalizeCapacityPeriod(value?: string | null): CapacityPeriod {
+  if (value === 'day' || value === 'month' || value === 'week') return value;
+  return 'week';
+}
+
+export function capacityHoursPerDay(
+  capacityHours = WEEKLY_WORK_HOURS,
+  period: CapacityPeriod = 'week',
+): number {
+  const days = CAPACITY_PERIOD_DAYS[normalizeCapacityPeriod(period)];
+  if (capacityHours <= 0 || days <= 0) return WEEKLY_WORK_HOURS / 7;
+  return capacityHours / days;
 }
 
 export interface UserLoadStepInput {
@@ -53,24 +78,25 @@ function isActiveStep(status: string): boolean {
 }
 
 /**
- * Horas disponíveis até o prazo, assumindo 40h de trabalho por semana.
+ * Horas disponíveis até o prazo, na capacidade e no período informados.
  */
 export function calculateAvailableHoursUntilDeadline(
   deadline: string,
   referenceDate = new Date(),
+  capacityHours = WEEKLY_WORK_HOURS,
+  period: CapacityPeriod = 'week',
 ): number {
   const deadlineDate = parseDate(deadline);
-  if (!deadlineDate) return WEEKLY_WORK_HOURS;
+  if (!deadlineDate) return capacityHours;
 
   const msRemaining = deadlineDate.getTime() - referenceDate.getTime();
   const daysRemaining = Math.max(msRemaining / (1000 * 60 * 60 * 24), 1);
-  const weeksRemaining = daysRemaining / 7;
-  return Number((weeksRemaining * WEEKLY_WORK_HOURS).toFixed(2));
+  return Number((daysRemaining * capacityHoursPerDay(capacityHours, period)).toFixed(2));
 }
 
 /**
  * Razão entre horas restantes e horas disponíveis até o prazo.
- * Valor > 1 indica que o processo não cabe no prazo com 40h/semana.
+ * Valor > 1 indica que o processo não cabe no prazo com a capacidade informada.
  */
 export function calculateProcessUrgencyRatio(
   remainingHours: number,
@@ -101,6 +127,8 @@ export function calculateProcessUrgency(input: ProcessUrgencyInput, applyUrgency
   const availableHours = calculateAvailableHoursUntilDeadline(
     input.deadline,
     input.referenceDate,
+    input.capacityHours,
+    input.capacityPeriod,
   );
   const ratio = calculateProcessUrgencyRatio(remainingHours, availableHours);
   return Number((ratio * 100).toFixed(2));
@@ -120,6 +148,8 @@ export function calculateStepWeight(input: StepWeightInput): number {
   const availableHours = calculateAvailableHoursUntilDeadline(
     input.processDeadline,
     input.referenceDate,
+    input.capacityHours,
+    input.capacityPeriod,
   );
   if (availableHours <= 0) return 0;
 
@@ -219,7 +249,7 @@ export function validateAssignment(
     projectedLoadHours,
     projectedPercentage,
     reason: requiresConsent
-      ? `Capacidade em ${projectedPercentage}% (com urgência). O colaborador precisa aceitar ou recusar, com uma mensagem.`
+      ? `Capacidade em ${projectedPercentage}%. O colaborador precisa aceitar ou recusar.`
       : undefined,
   };
 }

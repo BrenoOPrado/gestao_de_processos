@@ -142,6 +142,21 @@ export default function EmployeeTasksScreen() {
     }
   };
 
+  const handleAcceptOverload = async (consent: OverloadAssignmentConsentView) => {
+    setConsentBusy(true);
+    setConsentError(null);
+    try {
+      await respondOverloadConsent(consent.id, 'accepted', '');
+      closeConsent();
+      syncProcesses();
+      await refreshUser();
+    } catch (caught) {
+      setConsentError(caught instanceof Error ? caught.message : t('errors.consent'));
+    } finally {
+      setConsentBusy(false);
+    }
+  };
+
   const handleOverloadRespond = async (message: string) => {
     if (!consentTarget || !consentDecision) return;
     setConsentBusy(true);
@@ -201,7 +216,7 @@ export default function EmployeeTasksScreen() {
                     variant: 'primary' as const,
                     onPress: () => {
                       requestCreateProcess();
-                      router.push('/(app)/(employee)/manage');
+                      router.navigate('/(app)/(employee)/manage');
                     },
                   },
                 ]
@@ -211,14 +226,19 @@ export default function EmployeeTasksScreen() {
               label: t('tasks.openManage'),
               icon: 'folder-edit-outline' as const,
               variant: 'secondary' as const,
-              onPress: () => router.push('/(app)/(employee)/manage'),
+              onPress: () => router.navigate('/(app)/(employee)/manage'),
             },
           ]}
         />
       ) : null}
 
       <Card>
-        <Text style={styles.capacityLabel}>{t('tasks.weeklyCapacity', { capacity: effort.weeklyCapacity() })}</Text>
+        <Text style={styles.capacityLabel}>
+          {t('tasks.capacityLabel', {
+            period: t(`domain.capacityPeriod.${user?.capacityPeriod === 'day' || user?.capacityPeriod === 'month' ? user.capacityPeriod : 'week'}`),
+            capacity: effort.weeklyCapacity(user?.maxCapacityHours),
+          })}
+        </Text>
         <CapacityBar percentage={capacity} />
         <Text style={styles.loadSummary}>
           {t('tasks.loadSummary', {
@@ -259,10 +279,7 @@ export default function EmployeeTasksScreen() {
               </Text>
               <View style={styles.overloadActions}>
                 <Pressable
-                  onPress={() => {
-                    setConsentTarget(consent);
-                    setConsentDecision('accepted');
-                  }}
+                  onPress={() => void handleAcceptOverload(consent)}
                   style={styles.overloadAccept}
                 >
                   <Text style={styles.overloadAcceptText}>{t('common.accept')}</Text>

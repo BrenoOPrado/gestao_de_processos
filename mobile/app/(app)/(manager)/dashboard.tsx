@@ -3,6 +3,7 @@ import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { EfficiencyCharts } from '@/components/dashboard/EfficiencyCharts';
@@ -71,11 +72,22 @@ export default function DashboardScreen() {
       <View>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>{t('dashboard.teamStatus')}</Text>
-          <Pressable onPress={() => router.push('/(app)/(manager)/workload')}>
+          <Pressable onPress={() => router.navigate('/(app)/(manager)/workload')}>
             <Text style={styles.link}>{t('dashboard.loadEngine')}</Text>
           </Pressable>
         </View>
 
+        {statusTeam.length === 0 ? (
+          <EmptyState
+            icon="account-group-outline"
+            title={t('dashboard.emptyTitle')}
+            text={t('dashboard.emptyHint')}
+          >
+            <Pressable onPress={() => router.navigate('/(app)/(manager)/team')} style={styles.link}>
+              <Text style={styles.link}>{t('dashboard.inviteNow')}</Text>
+            </Pressable>
+          </EmptyState>
+        ) : null}
         {statusTeam.map((member, index) => {
           const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
           return (

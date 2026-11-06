@@ -60,10 +60,12 @@ export function buildServer() {
     await managementReviewRoutes(api);
   }, { prefix: '/api' });
 
-  app.addHook('onResponse', () => {
-    void persistWorkingDatabase().catch((error) => {
+  app.addHook('onResponse', async () => {
+    try {
+      await persistWorkingDatabase();
+    } catch (error) {
       app.log.error(error);
-    });
+    }
   });
 
   app.addHook('onClose', async () => {
@@ -81,6 +83,22 @@ async function start() {
   await persistWorkingDatabase();
   const app = buildServer();
   app.log.info(`Persistência PostgreSQL em ${storage.target}`);
+  const shutdown = async () => {
+    try {
+      await persistWorkingDatabase();
+      await app.close();
+    } catch (error) {
+      app.log.error(error);
+    } finally {
+      process.exit(0);
+    }
+  };
+  process.once('SIGINT', () => {
+    void shutdown();
+  });
+  process.once('SIGTERM', () => {
+    void shutdown();
+  });
   try {
     await app.listen({ port: config.port, host: '0.0.0.0' });
   } catch (err) {

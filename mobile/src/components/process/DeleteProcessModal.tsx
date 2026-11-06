@@ -123,7 +123,7 @@ export function DeleteProcessModal({
             loading={submitting}
             disabled={submitting}
           >
-            {t('common.confirm')}
+            {t('deleteModal.confirmAction')}
           </Button>
         </View>
       </Modal>

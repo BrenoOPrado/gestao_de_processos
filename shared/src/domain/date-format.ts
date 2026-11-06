@@ -46,6 +46,15 @@ export function formatCompletedOn(iso?: string): string {
   return formatDate(date);
 }
 
+export function formatDateTime(iso?: string): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${formatDate(date)} ${hours}:${minutes}`;
+}
+
 export const MONTH_SHORT_NAMES = [
   'jan',
   'fev',

@@ -95,3 +95,7 @@ export function consumeResetCode(email: string, code: string): void {
 
   pending.delete(key);
 }
+
+export function discardResetCode(email: string): void {
+  pending.delete(normalizeEmail(email));
+}

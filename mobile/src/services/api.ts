@@ -4,6 +4,7 @@ import { translate } from '@/i18n/catalog';
 import type {
   ActivityFeedback,
   AppNotification,
+  CapacityPeriod,
   IndividualProcessRecord,
   InheritedProblemClaim,
   MonthlyEfficiencyEntry,
@@ -231,10 +232,16 @@ export const api = {
       brandColors?: { primary: string; secondary: string; accent: string } | null;
     }) => request<Organization>('/organization', { method: 'PATCH', body: input }),
     listInvites: () => request<OrganizationInviteView[]>('/organizations/invites'),
-    createInvite: (email: string, role: UserRole, jobTitle: string, weeklyCapacityHours: number) =>
+    createInvite: (
+      email: string,
+      role: UserRole,
+      jobTitle: string,
+      weeklyCapacityHours: number,
+      capacityPeriod: CapacityPeriod,
+    ) =>
       request<OrganizationInviteView>('/organizations/invites', {
         method: 'POST',
-        body: { email, role, jobTitle, weeklyCapacityHours },
+        body: { email, role, jobTitle, weeklyCapacityHours, capacityPeriod },
       }),
     resendInvite: (id: string) =>
       request<OrganizationInviteView>(`/organizations/invites/${id}/resend`, { method: 'POST' }),

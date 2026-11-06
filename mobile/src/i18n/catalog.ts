@@ -272,6 +272,7 @@ const KNOWN_ERROR_KEYS: Record<string, string> = {
   'Código inválido ou expirado.': 'errors.resetCodeInvalid',
   'Muitas tentativas com este código. Peça um novo.': 'errors.resetCodeUsedUp',
   'Informe um e-mail válido.': 'errors.invalidEmail',
+  'Não existe uma conta com este e-mail.': 'errors.noAccountForEmail',
   'Este e-mail já faz parte da organização.': 'errors.emailInOrg',
   'Este e-mail já está cadastrado.': 'errors.emailTaken',
   'Este convite já foi utilizado. Envie um novo se a pessoa precisar entrar de novo.': 'errors.inviteAlreadyUsed',
@@ -296,6 +297,8 @@ const KNOWN_ERROR_KEYS: Record<string, string> = {
   'Não foi possível enviar o e-mail para este endereço. Confira o SMTP e tente novamente.': 'errors.mailFailed',
   'O servidor de e-mail recusou o login. Conta Hotmail/Outlook pessoal não aceita senha no SMTP. Use Gmail com senha de app em SMTP_USER e SMTP_PASS.':
     'errors.mailAuthFailed',
+  'O Gmail recusou o login. Use uma senha de app (não a senha da conta) em SMTP_PASS, com verificação em duas etapas ligada.':
+    'errors.mailGmailAuthFailed',
   'O envio de e-mail não está configurado. Defina SMTP_HOST, SMTP_USER e SMTP_PASS em backend/.env e reinicie a API.':
     'errors.mailUnconfigured',
   'Esta etapa já foi concluída.': 'errors.stepAlreadyDone',
@@ -432,6 +435,7 @@ const NOTIFICATION_TITLES: Record<string, string> = {
   'Etapa concluída em seu nome': 'notifications.inbox.proxyCompletion',
   'Conclusão em seu nome aceita': 'notifications.inbox.proxyAgreed',
   'Conclusão em seu nome recusada': 'notifications.inbox.proxyDisagreed',
+  'Desvio de esforço': 'notifications.inbox.effortVariance',
 };
 
 function titleOrProcess(t: Translate, value: string): string {
@@ -523,6 +527,19 @@ const NOTIFICATION_BODY_PATTERNS: Array<[RegExp, NotificationBodyBuilder]> = [
   [
     /^(.+) discordou da conclusão em seu nome em "(.+)"\. Essa etapa não terá impacto na avaliação\.$/,
     (t, m) => t('notifications.inbox.proxyDisagreedBody', { name: m[1], title: m[2] }),
+  ],
+  [
+    /^(.+) informou (.+) em "(.+)" de "(.+)" \(esperado: (.+), (\d+)% (acima|abaixo)\)\.$/,
+    (t, m) =>
+      t('notifications.inbox.effortVarianceBody', {
+        name: m[1],
+        actual: m[2],
+        step: m[3],
+        title: m[4],
+        expected: m[5],
+        percent: m[6],
+        direction: m[7] === 'acima' ? t('notifications.inbox.effortAbove') : t('notifications.inbox.effortBelow'),
+      }),
   ],
 ];
 

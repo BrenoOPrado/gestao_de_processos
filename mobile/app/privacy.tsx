@@ -1,21 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { Button, HelperText } from 'react-native-paper';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getPrivacyPolicy } from '@ascendra/shared';
 import { useAppTheme } from '@/theme';
 import { useI18n } from '@/i18n';
-import { useAuthStore } from '@/stores';
+import { useAuthStore, useIsManager } from '@/stores';
 import { api } from '@/services/api';
 import { LanguageBar } from '@/components/settings/LanguageBar';
+import { BackButton } from '@/components/layout/BackButton';
+import { settingsHref, useSafeBack } from '@/navigation/safe-back';
 
 export default function PrivacyScreen() {
   const { colors, styles: allStyles } = useAppTheme();
   const styles = allStyles.privacyScreenStyles;
   const { t, language } = useI18n();
   const session = useAuthStore((state) => state.session);
+  const isManager = useIsManager();
   const deleteAccount = useAuthStore((state) => state.deleteAccount);
+  const goBack = useSafeBack(session ? settingsHref(isManager) : '/(auth)/login');
   const policy = getPrivacyPolicy(language === 'en' ? 'en' : 'pt');
   const [confirming, setConfirming] = useState(false);
   const [deletesOrganization, setDeletesOrganization] = useState(false);
@@ -53,10 +56,7 @@ export default function PrivacyScreen() {
 
   return (
     <View style={styles.screen}>
-      <Pressable onPress={() => router.back()} style={styles.back} accessibilityLabel={t('common.back')}>
-        <MaterialCommunityIcons name="chevron-left" size={24} color={colors.nearBlack} />
-        <Text style={styles.backLabel}>{t('common.back')}</Text>
-      </Pressable>
+      <BackButton onPress={goBack} />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{policy.title}</Text>
         <Text style={styles.updated}>

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { BackButton } from '@/components/layout/BackButton';
+import { appHomeHref, useSafeBack } from '@/navigation/safe-back';
 import { ThemeAppearanceSettings } from '@/components/settings/ThemeAppearanceSettings';
 import { FontSizeSettings } from '@/components/settings/FontSizeSettings';
 import { LanguageSettings } from '@/components/settings/LanguageSettings';
@@ -18,6 +20,7 @@ export default function EmployeeSettingsScreen() {
   const ui = styles.settingsScreenStyles;
   const { t } = useI18n();
   const [section, setSection] = useState<SettingsSection | null>(null);
+  const leaveSettings = useSafeBack(appHomeHref(false), true);
 
   if (isManager) {
     return <Redirect href="/(app)/settings/manager" />;
@@ -28,15 +31,12 @@ export default function EmployeeSettingsScreen() {
       setSection(null);
       return;
     }
-    router.back();
+    leaveSettings();
   };
 
   return (
     <View style={ui.screen}>
-      <Pressable onPress={goBack} style={ui.back} accessibilityLabel={t('common.back')}>
-        <MaterialCommunityIcons name="chevron-left" size={24} color={colors.nearBlack} />
-        <Text style={ui.backLabel}>{t('common.back')}</Text>
-      </Pressable>
+      <BackButton onPress={goBack} />
       <Text style={ui.title}>{t('settings.title')}</Text>
       {section === 'theme' ? (
         <ScrollView contentContainerStyle={ui.scroll}>

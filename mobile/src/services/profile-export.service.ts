@@ -54,6 +54,20 @@ function buildBandTimeline(labels: string[], values: number[], t: (key: string) 
     .join('')}</div>`;
 }
 
+async function waitForPrintableDocument(frameWindow: Window, frameDocument: Document): Promise<void> {
+  if (frameDocument.readyState !== 'complete') {
+    await new Promise<void>((resolve) => {
+      frameWindow.addEventListener('load', () => resolve(), { once: true });
+    });
+  }
+  const images = Array.from(frameDocument.images);
+  await Promise.all(
+    images.map((image) =>
+      image.decode ? image.decode().catch(() => undefined) : Promise.resolve(),
+    ),
+  );
+}
+
 function printHtmlOnWeb(html: string): Promise<void> {
   const doc = (globalThis as { document?: Document }).document;
   if (!doc?.body) {
@@ -64,11 +78,14 @@ function printHtmlOnWeb(html: string): Promise<void> {
     const iframe = doc.createElement('iframe');
     iframe.setAttribute('aria-hidden', 'true');
     iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
+    iframe.style.left = '0';
+    iframe.style.top = '0';
+    iframe.style.width = '794px';
+    iframe.style.height = '1123px';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
     iframe.style.border = '0';
+    iframe.style.zIndex = '-1';
     doc.body.appendChild(iframe);
 
     const frameWindow = iframe.contentWindow;
@@ -92,10 +109,15 @@ function printHtmlOnWeb(html: string): Promise<void> {
     };
 
     frameWindow.addEventListener('afterprint', finish);
-    globalThis.setTimeout(() => {
-      frameWindow.focus();
-      frameWindow.print();
-    }, 350);
+    void waitForPrintableDocument(frameWindow, frameDocument)
+      .then(() => {
+        frameWindow.focus();
+        frameWindow.print();
+      })
+      .catch(() => {
+        iframe.remove();
+        reject(new Error(translate('errors.pdfPrepare')));
+      });
     globalThis.setTimeout(finish, 120000);
   });
 }

@@ -43,7 +43,7 @@ export function OverloadConsentModal({
   }, [visible, consent?.id, decision]);
 
   const handleConfirm = () => {
-    const invalid = validateOverloadConsentMessage(message);
+    const invalid = validateOverloadConsentMessage(message, !accepting);
     if (invalid) {
       setLocalError(invalid);
       return;
@@ -61,18 +61,22 @@ export function OverloadConsentModal({
           {consent.processTitle} · {consent.stepTitle}
         </Text>
         <Text style={styles.hint}>
-          {t('overload.hint', { count: OVERLOAD_CONSENT_MIN_MESSAGE })}
+          {accepting
+            ? t('overload.acceptHint')
+            : t('overload.hint', { count: OVERLOAD_CONSENT_MIN_MESSAGE })}
         </Text>
-        <TextInput
-          mode="outlined"
-          value={message}
-          onChangeText={setMessage}
-          placeholder={accepting ? t('overload.acceptPlaceholder') : t('overload.declinePlaceholder')}
-          multiline
-          numberOfLines={4}
-          outlineColor={colors.border}
-          activeOutlineColor={colors.indigo}
-        />
+        {accepting ? null : (
+          <TextInput
+            mode="outlined"
+            value={message}
+            onChangeText={setMessage}
+            placeholder={t('overload.declinePlaceholder')}
+            multiline
+            numberOfLines={4}
+            outlineColor={colors.border}
+            activeOutlineColor={colors.indigo}
+          />
+        )}
         {displayError ? <Text style={styles.error}>{translateKnownError(t, displayError)}</Text> : null}
         <View style={styles.actions}>
           <Button mode="outlined" onPress={onDismiss} style={styles.btn} disabled={submitting}>

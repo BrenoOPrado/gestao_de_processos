@@ -75,6 +75,7 @@ App (Expo)  ──HTTP──▶  API (Fastify)  ──▶  store (RAM)  ──�
 - **Distribuição**: o gestor atribui etapas a colaboradores, a si mesmo ou a outros gestores
 - **Conclusão compartilhada**: todos os responsáveis concluem a etapa; o gestor pode concluir em nome de alguém (o destinatário concorda ou discorda)
 - **Comentários na etapa**: participantes comentam; editar/apagar só nas 3 horas seguintes; os demais são notificados
+- **Desvio de esforço**: se o colaborador informa realizado ≥ 30% acima ou abaixo da estimativa, o gestor recebe aviso
 - **Conflito de edição**: se outra pessoa salvou antes, a API responde 409 e o app pede para recarregar
 - **Offline**: sem rede o app fica só leitura (faixa de aviso)
 - **Motor de sobrecarga**: acima de 95% a nova atribuição a um colaborador exige aceite ou recusa, com mensagem; gestores assumem a carga extra sem pedido de aceite
@@ -118,7 +119,7 @@ npm run dev
 
 Isso executa `dev.js`: sobe o Postgres, espera aceitar conexão (até 180 s) e então API + app. Health: `http://localhost:4000/health` (`persistence: postgres`). À parte: `npm run postgres`, `npm run backend`, `npm run mobile`.
 
-`npm run postgres` usa Docker em `localhost:5432`. Sem esse banco a API não inicia.
+`npm run postgres` usa Docker em `localhost:5432`. Os dados ficam no volume Docker e **permanecem** ao reiniciar o PC ou parar os containers. Sem esse banco a API não inicia. Não rode `docker compose down -v` se quiser manter as organizações.
 
 Em `backend/.env` (a partir do `.env.example`): `DATABASE_URL`, `PUBLIC_APP_URL` (links de convite; padrão `http://localhost:8081`) e **SMTP** para convite e código de senha. `AUTH_SECRET` / `DATA_SECRET` vazios geram o cofre automaticamente.
 

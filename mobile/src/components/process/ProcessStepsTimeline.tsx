@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Step } from '@/types';
@@ -9,6 +9,7 @@ import {
   isStepCurrentlyActionable,
   remainingAssigneesForStep,
 } from '@/domain/step-completion';
+import { formatDateTime } from '@/domain/date-format';
 import { useEffortUnit } from '@/hooks/useEffortUnit';
 import { useAppTheme } from '@/theme';
 import {
@@ -20,6 +21,7 @@ import {
   useI18n,
 } from '@/i18n';
 import { useOffline } from '@/offline/OfflineProvider';
+import { StepCommentsThread } from '@/components/process/StepCommentsThread';
 
 interface ProcessStepsTimelineProps {
   steps: Step[];
@@ -27,6 +29,7 @@ interface ProcessStepsTimelineProps {
   teamById: Record<string, string>;
   highlightStepIds?: string[];
   currentUserId?: string;
+  processId?: string;
   onCompleteStep?: (stepId: string) => void;
   onCompleteOnBehalf?: (stepId: string, userId: string) => void;
   onComments?: (stepId: string) => void;
@@ -41,6 +44,7 @@ export function ProcessStepsTimeline({
   teamById,
   highlightStepIds = [],
   currentUserId,
+  processId,
   onCompleteStep,
   onCompleteOnBehalf,
   onComments,
@@ -52,6 +56,7 @@ export function ProcessStepsTimeline({
   const { t } = useI18n();
   const effort = useEffortUnit();
   const { offline } = useOffline();
+  const [expandedCommentsId, setExpandedCommentsId] = useState<string | null>(null);
   const statusColors: Record<Step['status'], string> = {
     pending: colors.muted,
     assigned: colors.indigo,
@@ -88,6 +93,11 @@ export function ProcessStepsTimeline({
           !readOnly && !offline && onCompleteOnBehalf && actionable
             ? remaining.filter((id) => id !== currentUserId)
             : [];
+        const completedAt = step.completedAt && (step.status === 'completed' || step.status === 'completed_with_caveat')
+          ? formatDateTime(step.completedAt)
+          : '';
+        const commentsOpen = expandedCommentsId === step.id;
+        const canShowComments = Boolean(processId && currentUserId) || Boolean(onComments);
 
         return (
           <View
@@ -127,6 +137,12 @@ export function ProcessStepsTimeline({
                 </Text>
               ) : null}
             </View>
+            {completedAt ? (
+              <Text style={styles.meta}>
+                <MaterialCommunityIcons name="calendar-check-outline" size={11} />{' '}
+                {t('timeline.completedAt', { datetime: completedAt })}
+              </Text>
+            ) : null}
             {getStepAssigneeIds(step).length > 1 ? (
               <Text style={styles.meta}>
                 {t('timeline.sharedProgress', {
@@ -140,10 +156,25 @@ export function ProcessStepsTimeline({
             ) : null}
 
             <View style={styles.actionsRow}>
-              {onComments ? (
-                <Pressable onPress={() => onComments(step.id)} style={styles.commentsButton}>
-                  <MaterialCommunityIcons name="comment-outline" size={16} color={colors.indigo} />
-                  <Text style={styles.commentsButtonText}>{t('timeline.comments')}</Text>
+              {canShowComments ? (
+                <Pressable
+                  onPress={() => {
+                    if (processId && currentUserId) {
+                      setExpandedCommentsId((current) => (current === step.id ? null : step.id));
+                      return;
+                    }
+                    onComments?.(step.id);
+                  }}
+                  style={[styles.commentsButton, commentsOpen && styles.commentsButtonActive]}
+                >
+                  <MaterialCommunityIcons
+                    name={commentsOpen ? 'comment-text-outline' : 'comment-outline'}
+                    size={16}
+                    color={colors.indigo}
+                  />
+                  <Text style={styles.commentsButtonText}>
+                    {commentsOpen ? t('timeline.hideComments') : t('timeline.comments')}
+                  </Text>
                 </Pressable>
               ) : null}
 
@@ -154,6 +185,17 @@ export function ProcessStepsTimeline({
                 </Pressable>
               ) : null}
             </View>
+
+            {commentsOpen && processId && currentUserId ? (
+              <View style={styles.commentsPanel}>
+                <StepCommentsThread
+                  processId={processId}
+                  stepId={step.id}
+                  currentUserId={currentUserId}
+                  teamById={teamById}
+                />
+              </View>
+            ) : null}
 
             {proxyTargets.map((userId) => (
               <Pressable

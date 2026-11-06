@@ -3,7 +3,8 @@ import { hashPassword, isHashedPassword } from './passwords';
 import { sealFeedback, sealRecordComment } from './feedback-crypto';
 import { signRecord } from './integrity';
 import { initSecuritySecrets, securityConfig } from './secrets';
-import { isSmtpConfigured } from '../config';
+import { config, isConsumerMicrosoftMailbox, isSmtpConfigured, smtpConfigStatus } from '../config';
+import { verifySmtpConnection } from '../mail';
 
 export async function bootstrapSecurity(): Promise<void> {
   initSecuritySecrets();
@@ -17,8 +18,20 @@ export async function bootstrapSecurity(): Promise<void> {
   }
   if (!isSmtpConfigured()) {
     console.warn(
-      '[ascendra] SMTP não configurado. Convites por e-mail não serão enviados até definir SMTP_HOST, SMTP_USER e SMTP_PASS em backend/.env.',
+      `[ascendra] SMTP não configurado (${smtpConfigStatus()}). Convites e código de senha não saem até preencher SMTP_HOST, SMTP_USER e SMTP_PASS em backend/.env e reiniciar a API.`,
     );
+  } else if (isConsumerMicrosoftMailbox(config.smtp.user) || isConsumerMicrosoftMailbox(config.smtp.from)) {
+    console.warn(
+      `[ascendra] SMTP lido (${smtpConfigStatus()}), mas Hotmail/Outlook.com pessoal recusa senha no SMTP. Use Gmail com senha de app.`,
+    );
+  } else {
+    try {
+      await verifySmtpConnection();
+      console.info(`[ascendra] SMTP ok: ${smtpConfigStatus()}.`);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.warn(`[ascendra] SMTP lido (${smtpConfigStatus()}), mas o login falhou: ${detail}`);
+    }
   }
 
   for (const user of db.listUsers()) {

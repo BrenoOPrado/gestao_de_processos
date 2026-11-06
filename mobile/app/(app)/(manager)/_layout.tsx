@@ -39,6 +39,7 @@ export default function ManagerLayout() {
       tabBarActiveTintColor: colors.indigo,
       tabBarInactiveTintColor: colors.muted,
       sceneStyle: { backgroundColor: colors.canvas },
+      tabBarShowLabel: true,
       tabBarStyle,
       tabBarLabelStyle,
     }),

@@ -468,8 +468,7 @@ export async function initDatabase(): Promise<{ engine: 'postgres'; target: stri
   }
 
   if ((await countOrganizations(pool)) === 0) {
-    lastSnapshotHash = '';
-    await persistWorkingDatabase();
+    lastSnapshotHash = snapshotHash(MOCK_DATABASE);
     return { engine: 'postgres', target: redactDatabaseUrl(databaseUrl) };
   }
 

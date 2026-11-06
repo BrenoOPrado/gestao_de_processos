@@ -64,7 +64,8 @@ export type NotificationType =
   | 'feedback'
   | 'management_review'
   | 'comment'
-  | 'proxy_completion';
+  | 'proxy_completion'
+  | 'effort_variance';
 
 export type CapacityStatus = 'available' | 'warning' | 'overloaded';
 
@@ -97,6 +98,8 @@ export interface User {
   organizationId: string;
   jobTitle?: string;
   maxCapacityHours: number;
+  /** Período da capacidade informada. Padrão: semana. */
+  capacityPeriod?: CapacityPeriod;
   currentLoadHours: number;
   /** Acessos liberados pelo gestor. Gestores ignoram e têm acesso completo. */
   permissions?: UserPermissions;
@@ -537,8 +540,9 @@ export interface OrganizationInvite {
   tokenHash: string;
   /** Cargo definido pelo gestor no convite. */
   jobTitle?: string;
-  /** Capacidade semanal na unidade da organização. */
+  /** Capacidade na unidade da organização, no período `capacityPeriod`. */
   weeklyCapacityHours?: number;
+  capacityPeriod?: CapacityPeriod;
   expiresAt: string;
   usedAt?: string;
   revokedAt?: string;
@@ -560,6 +564,7 @@ export interface OrganizationInviteView {
   role: UserRole;
   jobTitle?: string;
   weeklyCapacityHours?: number;
+  capacityPeriod?: CapacityPeriod;
   expiresAt: string;
   createdAt: string;
   invitedBy: string;
@@ -583,6 +588,8 @@ export interface ProcessWithSteps extends Process {
   steps: Step[];
   /** Progresso calculado: etapas concluídas / total de etapas (0–100). */
   progressPercentage: number;
+  /** Algum colaborador ainda precisa aceitar atribuição acima da capacidade. */
+  hasPendingAssignmentConsent?: boolean;
 }
 
 export const CATEGORY_LABELS: Record<TaskCategory, string> = {
@@ -647,6 +654,9 @@ export interface ProxyCompletionConsentView extends ProxyCompletionConsent {
   stepTitle: string;
   completedByName: string;
 }
+
+export const CAPACITY_PERIODS = ['day', 'week', 'month'] as const;
+export type CapacityPeriod = (typeof CAPACITY_PERIODS)[number];
 
 export const DELETION_RESTORE_DAYS = 7;
 export const MIN_TASKS_FOR_PROFILE = 10;

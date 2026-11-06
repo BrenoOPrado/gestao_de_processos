@@ -5,7 +5,7 @@
   "description": "API REST do Ascendra (Fastify + TypeScript). Concentra regras de negócio, lógicas robustas e acesso ao banco de dados.",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only -r tsconfig-paths/register src/server.ts",
+    "dev": "ts-node-dev --respawn --transpile-only --watch src,.env -r tsconfig-paths/register src/server.ts",
     "build": "tsup src/server.ts --format cjs --clean --sourcemap --external pg",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit"

@@ -1,4 +1,4 @@
-import { Process, Step, TaskCategory, User, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, ManagementReviewTopic, ManagementReviewSettings, ManagementReviewCycle, ManagementReviewResponse, StepComment, ProxyCompletionConsent, ProxyCompletionDecision, MonthlyHistory, EfficiencyProfile } from '@/types';
+import { Process, Step, TaskCategory, User, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, ManagementReviewTopic, ManagementReviewSettings, ManagementReviewCycle, ManagementReviewResponse, StepComment, ProxyCompletionConsent, ProxyCompletionDecision, MonthlyHistory, EfficiencyProfile, WEEKLY_WORK_HOURS, CapacityPeriod } from '@/types';
 import {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
@@ -8,6 +8,7 @@ import {
   calculateStepWeight,
   isProfileAvailable,
   tasksRemainingForProfile,
+  normalizeCapacityPeriod,
 } from '@/domain/workload-engine';
 import {
   IndividualProcessRecord,
@@ -44,11 +45,32 @@ export interface UserProcessLoad {
   stepCount: number;
 }
 
+function resolveUserCapacity(user?: Pick<User, 'maxCapacityHours' | 'capacityPeriod'>): {
+  hours: number;
+  period: CapacityPeriod;
+} {
+  return {
+    hours: user?.maxCapacityHours && user.maxCapacityHours > 0 ? user.maxCapacityHours : WEEKLY_WORK_HOURS,
+    period: normalizeCapacityPeriod(user?.capacityPeriod),
+  };
+}
+
+function resolveCapacityForSteps(steps: Step[]): { hours: number; period: CapacityPeriod } {
+  const firstAssigneeId = steps.flatMap((step) => getStepAssigneeIds(step))[0];
+  const user = firstAssigneeId
+    ? MOCK_DATABASE.users.find((item) => item.id === firstAssigneeId)
+    : undefined;
+  return resolveUserCapacity(user);
+}
+
 function buildProcessWithSteps(process: Process, steps: Step[]): ProcessWithSteps {
   const processSteps = steps.filter((s) => s.processId === process.id);
   const progressPercentage = calculateProcessProgress(processSteps);
+  const hasPendingAssignmentConsent = MOCK_DATABASE.overloadConsents.some(
+    (consent) => consent.processId === process.id && consent.decision === 'pending',
+  );
 
-  return { ...process, steps: processSteps, progressPercentage };
+  return { ...process, steps: processSteps, progressPercentage, hasPendingAssignmentConsent };
 }
 
 /** Working set em memória, persistido no PostgreSQL. */
@@ -372,12 +394,15 @@ function rehydrateDatabase(): void {
     const applyUrgency = usesTimeEffortMetric(
       MOCK_DATABASE.organizations.find((organization) => organization.id === process.organizationId),
     );
+    const capacity = resolveCapacityForSteps(processSteps);
     const urgency =
       isProcessInWorkload(process) && applyUrgency
         ? calculateProcessUrgency({
             deadline: effectiveDeadline,
             steps: processSteps,
             referenceDate,
+            capacityHours: capacity.hours,
+            capacityPeriod: capacity.period,
           })
         : 0;
     return { ...process, createdBy: process.createdBy ?? process.managerId, urgency, totalEstimatedHours };
@@ -406,12 +431,15 @@ function buildStepWeightForProcess(step: Step, process: Process, allProcessSteps
   const processRemainingHours = allProcessSteps
     .filter((s) => s.status !== 'completed')
     .reduce((sum, s) => sum + s.estimatedHours, 0);
+  const capacity = resolveCapacityForSteps([step]);
 
   return calculateStepWeight({
     estimatedHours: step.estimatedHours,
     status: step.status,
     processDeadline: resolveProcessDeadline(process),
     processRemainingHours,
+    capacityHours: capacity.hours,
+    capacityPeriod: capacity.period,
   });
 }
 

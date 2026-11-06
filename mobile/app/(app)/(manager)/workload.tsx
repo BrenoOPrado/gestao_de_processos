@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
@@ -32,7 +33,7 @@ export default function WorkloadScreen() {
       <View>
         <Text style={styles.title}>{t('workload.title')}</Text>
         <Text style={styles.subtitle}>
-          {t('workload.subtitle', { capacity: effort.weeklyCapacity() })}
+          {t('workload.subtitle')}
         </Text>
       </View>
 
@@ -49,6 +50,13 @@ export default function WorkloadScreen() {
         ))}
       </View>
 
+      {visibleTeam.length === 0 ? (
+        <EmptyState
+          icon="account-group-outline"
+          title={t('workload.emptyTeamTitle')}
+          text={t('workload.emptyTeamHint')}
+        />
+      ) : null}
       {visibleTeam.map((member, index) => (
         <WorkloadMemberCard
           key={member.id}
@@ -132,7 +140,7 @@ function WorkloadMemberCard({
         <Text style={styles.loadSummary}>
           {t('workload.summary', {
             load: effort.format(member.currentLoadHours),
-            capacity: effort.weeklyCapacity(member.maxCapacityHours),
+            capacity: effort.formatCapacity(member.maxCapacityHours, member.capacityPeriod),
             processes: countLabel(t, 'counts.processOne', 'counts.processMany', processLoads.length),
             steps: countLabel(t, 'counts.stepOne', 'counts.stepMany', totalSteps),
           })}

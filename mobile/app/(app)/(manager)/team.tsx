@@ -3,10 +3,13 @@ import { View, Text, ScrollView, Pressable, Alert, KeyboardAvoidingView } from '
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Portal, SegmentedButtons, TextInput } from 'react-native-paper';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAppTheme } from '@/theme';
 import { translateKnownError, useI18n } from '@/i18n';
 import {
+  CAPACITY_PERIODS,
+  CapacityPeriod,
   EMPTY_CATEGORY_EFFICIENCY,
   EMPTY_USER_PERMISSIONS,
   INVITE_STATUS_COLORS,
@@ -61,15 +64,23 @@ export default function TeamScreen() {
           </Pressable>
         </View>
 
-        {team.map((member, index) => (
-          <TeamMemberCard
-            key={member.id}
-            member={member}
-            index={index}
-            version={version}
-            managementEfficiency={managementById[member.id]?.efficiency ?? 0}
-          />
-        ))}
+        {team.length === 0 ? (
+          <EmptyState icon="account-plus-outline" title={t('team.emptyTitle')} text={t('team.emptyHint')}>
+            <Pressable onPress={() => setInviteOpen(true)} style={styles.inviteSubmit}>
+              <Text style={styles.inviteSubmitText}>{t('team.invitePeople')}</Text>
+            </Pressable>
+          </EmptyState>
+        ) : (
+          team.map((member, index) => (
+            <TeamMemberCard
+              key={member.id}
+              member={member}
+              index={index}
+              version={version}
+              managementEfficiency={managementById[member.id]?.efficiency ?? 0}
+            />
+          ))
+        )}
       </ScrollView>
 
       <InviteModal visible={inviteOpen} onDismiss={() => setInviteOpen(false)} />
@@ -85,6 +96,7 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
   const [email, setEmail] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [weeklyCapacity, setWeeklyCapacity] = useState('');
+  const [capacityPeriod, setCapacityPeriod] = useState<CapacityPeriod>('week');
   const [role, setRole] = useState<UserRole>('employee');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +113,7 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
     setEmail('');
     setJobTitle('');
     setWeeklyCapacity('');
+    setCapacityPeriod('week');
     setRole('employee');
     setError(null);
     setLastSentTo(null);
@@ -117,12 +130,14 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
         role,
         jobTitle.trim(),
         Number(weeklyCapacity.replace(',', '.')),
+        capacityPeriod,
       );
       setLastSentTo(created.email);
       setLastLink(created.acceptUrl ?? null);
       setEmail('');
       setJobTitle('');
       setWeeklyCapacity('');
+      setCapacityPeriod('week');
       setTick((value) => value + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.invite'));
@@ -155,7 +170,12 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.inviteModal}>
         <KeyboardAvoidingView behavior={modalKeyboardBehavior}>
-          <View style={styles.inviteModalBody}>
+          <ScrollView
+            style={styles.inviteModalScroll}
+            contentContainerStyle={styles.inviteModalBody}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
             <View style={styles.inviteModalHeader}>
             <View style={styles.titleBlock}>
               <Text style={styles.inviteTitle}>{t('team.inviteTitle')}</Text>
@@ -190,14 +210,43 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
             mode="outlined"
             dense
           />
-          <TextInput
-            label={t('team.inviteWeeklyCapacity', { unit: effort.label })}
-            value={weeklyCapacity}
-            onChangeText={setWeeklyCapacity}
-            keyboardType="decimal-pad"
-            mode="outlined"
-            dense
-          />
+          <View style={styles.capacityField}>
+            <Text style={styles.capacityFieldLabel}>{t('team.capacityBlock')}</Text>
+            <View style={styles.capacityPeriodRow}>
+              {CAPACITY_PERIODS.map((period) => {
+                const active = capacityPeriod === period;
+                return (
+                  <Pressable
+                    key={period}
+                    onPress={() => setCapacityPeriod(period)}
+                    style={[styles.capacityPeriodChip, active && styles.capacityPeriodChipActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text
+                      style={[
+                        styles.capacityPeriodChipText,
+                        active && styles.capacityPeriodChipTextActive,
+                      ]}
+                    >
+                      {t(`domain.capacityPeriod.${period}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <TextInput
+              label={t('team.inviteCapacity', {
+                unit: effort.label,
+                period: t(`domain.capacityPeriod.${capacityPeriod}`),
+              })}
+              value={weeklyCapacity}
+              onChangeText={setWeeklyCapacity}
+              keyboardType="decimal-pad"
+              mode="outlined"
+              dense
+            />
+          </View>
 
           {error ? <Text style={styles.inviteError}>{translateKnownError(t, error)}</Text> : null}
 
@@ -231,15 +280,18 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
           ) : null}
 
           {invites.length > 0 ? (
-            <ScrollView nestedScrollEnabled style={styles.inviteList}>
+            <View style={styles.inviteList}>
               {invites.map((invite) => (
                 <View key={invite.id} style={styles.inviteRow}>
                   <View style={styles.inviteRowInfo}>
                     <Text style={styles.inviteEmail}>{invite.email}</Text>
                     <Text style={[styles.inviteStatus, { color: INVITE_STATUS_COLORS[invite.status] }]}>
                       {t(`domain.role.${invite.role}`)}
-                      {invite.jobTitle ? ` · ${invite.jobTitle}` : ''} ·{' '}
-                      {t(`domain.inviteStatus.${invite.status}`)}
+                      {invite.jobTitle ? ` · ${invite.jobTitle}` : ''}
+                      {invite.weeklyCapacityHours != null
+                        ? ` · ${effort.formatCapacity(invite.weeklyCapacityHours, invite.capacityPeriod)}`
+                        : ''}{' '}
+                      · {t(`domain.inviteStatus.${invite.status}`)}
                     </Text>
                   </View>
                   {invite.status !== 'used' ? (
@@ -249,9 +301,9 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
                   ) : null}
                 </View>
               ))}
-            </ScrollView>
+            </View>
           ) : null}
-          </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
     </Portal>

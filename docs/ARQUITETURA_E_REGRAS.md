@@ -156,7 +156,7 @@ ascendra/                    Raiz do monorepo (npm workspaces)
 - **Cadastro:** o primeiro gestor cria a organização (senha + repetir, mín. 12). Colaboradores e outros gestores entram só por **convite** (e-mail + link; senha + repetir).
 - **Unidade de esforço:** as etapas usam **números** (`estimatedHours` / `actualHours` no modelo). O fundador, em **Configurações**, escolhe o **tipo** (**Tempo** ou **Outro**) e o texto ao lado (`h`, `min`, `cliques`, `atendimentos`, etc.). Só ele pode editar. **Tempo** aplica urgência de prazo na carga; **Outro** não calcula urgência e usa o número puro.
 - **Convite:** o gestor informa e-mail, papel, **cargo** (2–80 caracteres) e **carga semanal** (1–999 na unidade da organização). Token aleatório (32 bytes), guardado só como **SHA-256**; vale **12 horas**; **uso único**. Ao aceitar, `jobTitle` e `maxCapacityHours` passam para a conta. Se expirar, for usado ou vazar, o gestor envia outro (o anterior é revogado e copia cargo e carga).
-- **Esqueceu a senha:** código de 6 dígitos por e-mail (hash SHA-256, 15 min, no máximo 5 pedidos / 5 tentativas por janela). Exige SMTP.
+- **Esqueceu a senha:** só se o e-mail já tiver conta (senão 404). Código de 6 dígitos por e-mail (hash SHA-256, 15 min, no máximo 5 pedidos / 5 tentativas por janela). Exige SMTP.
 
 #### Processo (`Process`)
 
@@ -259,6 +259,7 @@ A eficiência do colaborador é **sempre segmentada por categoria**.
 - Etapas em `completed_with_caveat` **bloqueiam** nova conclusão até validação do gestor
 - **Todos** os `assigneeIds` precisam concluir (`completions[]`). A etapa só vai para `completed` quando não resta responsável
 - Cada um informa a **quantidade realizada** (`actualHours`); o valor da etapa é a média
+- Se o **colaborador** informa um valor **≥ 30%** acima ou abaixo da estimativa da sua parte (`getStepHoursPerAssignee`), o gestor do processo recebe aviso `effort_variance`. Sem estimativa, não dispara. Conclusão em nome do responsável (proxy) não dispara.
 - Só quem está **atribuído** conclui pela rota normal. O **gestor** pode concluir **em nome** de um responsável (`POST /steps/:id/complete-on-behalf`); o destinatário recebe aviso e **concorda ou discorda**
 - Edição/conclusão envia `expectedUpdatedAt`; se outra pessoa salvou antes, a API responde **409**
 
@@ -371,7 +372,7 @@ Prioridade: **senha** → **sigilo do feedback** → **integridade da eficiênci
 
 **Senha.** Guardada só como hash **scrypt** (parâmetros OWASP, nativo no Node). Comparação em tempo constante. Cadastro, convite, redefinição e troca exigem **senha + repetir** (`assertPasswordPair`). Sessão **JWT HMAC-SHA256** no cabeçalho `Authorization: Bearer`. No Android o token fica no SecureStore (Keystore); na web, em `sessionStorage`. Após 5 logins falhos o e-mail é bloqueado por 15 minutos. A API recusa rotas sem token válido. O `managerId` / `userId` / `organizationId` de escrita sai **do token**, não do body. Contas novas exigem senha de no mínimo 12 caracteres.
 
-**Redefinição.** `POST /auth/password/forgot` envia um código de 6 dígitos (hash, 15 min). `POST /auth/password/reset` troca a senha. Sem SMTP o pedido é recusado. Troca autenticada: `PATCH /auth/me/password` (senha atual + nova + repetir).
+**Redefinição.** `POST /auth/password/forgot` envia um código de 6 dígitos (hash, 15 min) **somente se o e-mail já tiver conta**; caso contrário responde 404 (“Não existe uma conta com este e-mail.”) e não avança. `POST /auth/password/reset` troca a senha. Sem SMTP o pedido de conta existente é recusado. Troca autenticada: `PATCH /auth/me/password` (senha atual + nova + repetir).
 
 **Convites.** O gestor informa e-mail, papel, **cargo** e **carga semanal**. O servidor valida (`validateJobTitle`, `validateWeeklyCapacity`), gera um token aleatório, persiste só o hash e **envia o link por SMTP**. TTL 12 h, uso único. Ao aceitar, cargo e carga viram `jobTitle` e `maxCapacityHours`. Token errado, expirado ou já usado: a pessoa precisa pedir um novo envio (o reenvio copia cargo e carga). Sem `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` o envio é recusado.
 
@@ -686,7 +687,7 @@ Consultas usam statements parametrizados. A senha do banco não vai para o git.
 
 ### Working set (`backend/src/store`)
 
-O working set em memória (mutações e `rehydrateDatabase()`) vive em `backend/src/store`. O PostgreSQL persiste o snapshot JSONB após cada resposta. Não há pasta `mock/` nem seed de demonstração: o banco começa vazio.
+O working set em memória (mutações e `rehydrateDatabase()`) vive em `backend/src/store`. O PostgreSQL persiste o snapshot JSONB **após cada resposta** (a API espera a gravação terminar) e de novo ao encerrar (SIGINT/SIGTERM). O disco do Postgres é o volume Docker `ascendra-pg` — sobrevive a reinício do PC e a `docker compose down`. Só zera com `docker compose down -v` ou `DATABASE_RESET=1`. Não há pasta `mock/` nem seed de demonstração: o banco começa vazio.
 
 No clone em outro aparelho, o código e os `.env.example` vão no Git. Não vão: `node_modules`, `.env` local, cofre `%LOCALAPPDATA%\Ascendra`, volume do Postgres, keystores. Copie os examples e rode `npm run dev`. Commite a partir de `ascendra/` (é o repositório do projeto).
 
@@ -698,7 +699,7 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 
 **Colaborador:** atualizações nos processos em que atua (criação, edição, designação, ativação reativa, conclusão de etapa, exclusão, restauração) e avaliações (feedback, impedimento confirmado/rejeitado).
 
-**Gestor:** alterações nos processos da equipe (etapa concluída, processo concluído, ativação reativa, pedidos de avaliação/desconsideração, impedimentos reportados).
+**Gestor:** alterações nos processos da equipe (etapa concluída, processo concluído, ativação reativa, pedidos de avaliação/desconsideração, impedimentos reportados, desvio de esforço ≥ 30%).
 
 | Tipo          | Quando |
 |---------------|--------|
@@ -713,6 +714,7 @@ Cada aviso tem `recipientId`. O painel mostra só o que é do usuário logado. Q
 | `management_review` | Pedido de avaliação coletiva da gestão (colaborador) |
 | `comment`     | Comentário novo na etapa |
 | `proxy_completion` | Conclusão em nome do responsável; aceite ou recusa |
+| `effort_variance` | Colaborador informou realizado ≥ 30% acima ou abaixo da estimativa |
 
 ---
 
@@ -795,7 +797,7 @@ Rotas autenticadas exigem `Authorization: Bearer <token>`. Erros também podem s
 | POST | `/auth/register/organization` | Cria organização + primeiro gestor (público) |
 | GET  | `/invites/:id/preview` | Prévia do convite (`?token=`) (público) |
 | POST | `/auth/register/invite` | Aceita convite e cria a conta (público) |
-| POST | `/auth/password/forgot` | Envia código de 6 dígitos por e-mail (público) |
+| POST | `/auth/password/forgot` | Envia código se o e-mail existir; 404 se não houver conta (público) |
 | POST | `/auth/password/reset` | Troca a senha com e-mail, código e senha repetida (público) |
 | PATCH | `/auth/me/password` | Troca a senha da sessão (senha atual + nova + repetir) |
 | GET  | `/auth/me` | Perfil e organização da sessão atual |

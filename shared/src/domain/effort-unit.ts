@@ -1,8 +1,10 @@
-import { EffortMetricKind, Organization, User } from '../types';
+import { CapacityPeriod, CAPACITY_PERIODS, EffortMetricKind, Organization, User } from '../types';
 
 export const DEFAULT_EFFORT_UNIT_LABEL = 'h';
 export const DEFAULT_EFFORT_METRIC_KIND: EffortMetricKind = 'time';
 export const EFFORT_UNIT_LABEL_MAX_LENGTH = 24;
+/** Aviso ao gestor quando o realizado destoa pelo menos 30% da estimativa. */
+export const EFFORT_VARIANCE_NOTIFY_RATIO = 0.3;
 export const MIN_WEEKLY_CAPACITY = 1;
 export const MAX_WEEKLY_CAPACITY = 999;
 export const MIN_JOB_TITLE_LENGTH = 2;
@@ -60,9 +62,35 @@ export function validateJobTitle(raw: string): string {
 export function validateWeeklyCapacity(raw: unknown): number {
   const n = typeof raw === 'number' ? raw : Number(String(raw ?? '').replace(',', '.').trim());
   if (!Number.isFinite(n) || n < MIN_WEEKLY_CAPACITY || n > MAX_WEEKLY_CAPACITY) {
-    throw new Error('Informe a carga semanal (1 a 999).');
+    throw new Error('Informe a capacidade (1 a 999).');
   }
   return Number(n.toFixed(2));
+}
+
+export function validateCapacityPeriod(raw: unknown): CapacityPeriod {
+  if (typeof raw === 'string' && (CAPACITY_PERIODS as readonly string[]).includes(raw)) {
+    return raw as CapacityPeriod;
+  }
+  throw new Error('Informe se a capacidade é por dia, semana ou mês.');
+}
+
+/** Fração |realizado − esperado| / esperado. Sem estimativa válida devolve 0. */
+export function effortVarianceRatio(expected: number, actual: number): number {
+  if (!Number.isFinite(expected) || expected <= 0) return 0;
+  if (!Number.isFinite(actual) || actual <= 0) return 0;
+  return Math.abs(actual - expected) / expected;
+}
+
+export function effortVariancePercent(expected: number, actual: number): number {
+  return Math.round(effortVarianceRatio(expected, actual) * 100);
+}
+
+export function effortVariesFromEstimate(
+  expected: number,
+  actual: number,
+  threshold = EFFORT_VARIANCE_NOTIFY_RATIO,
+): boolean {
+  return effortVarianceRatio(expected, actual) >= threshold;
 }
 
 export function canEditOrganizationEffortUnit(
