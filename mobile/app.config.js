@@ -17,6 +17,7 @@ const privacyPolicyUrl =
 const config = {
   name: 'Ascendra',
   slug: 'ascendra',
+  owner: 'brenooprado',
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
@@ -89,7 +90,7 @@ const config = {
     apiUrl: apiUrl || undefined,
     privacyPolicyUrl,
     eas: {
-      projectId: process.env.EAS_PROJECT_ID || undefined,
+      projectId: process.env.EAS_PROJECT_ID || 'e01c8e69-b461-4ebb-a08a-89ed516d6cf6',
     },
   },
   experiments: {
