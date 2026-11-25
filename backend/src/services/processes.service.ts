@@ -1,55 +1,4 @@
-import {
-  Process,
-  Step,
-  User,
-  InheritedProblemClaim,
-  MonthlyEfficiencyEntry,
-  ProcessFormValues,
-  ProcessDeletionMode,
-  StepLabelInfo,
-  WEEKLY_WORK_HOURS,
-  analyzeProcessSteps,
-  calculateCapacityPercentage,
-  calculateStepWeight,
-  calculateWeightedStepHours,
-  canStartOrCompleteStep,
-  canUserActivateReactiveTemplate,
-  canReceiveActivityEvaluation,
-  cloneStepsForProcess,
-  computeStepDisplayLabels,
-  editConflictMessage,
-  effortVariancePercent,
-  effortVariesFromEstimate,
-  formatEffortValue,
-  getInitialActivationForCategory,
-  getPreviousStepCandidates,
-  getProcessAssigneeSummary,
-  getStepAssigneeIds,
-  getStepHoursPerAssignee,
-  hasStepTimeEstimate,
-  hasEditConflict,
-  hasAssigneeCompletedStep,
-  isProcessInWorkload,
-  isReactiveTemplate,
-  isStepFullyCompletedByAssignees,
-  isUserAssignedToStep,
-  upsertStepCompletion,
-  averageActualHours,
-  parseEstimatedHours,
-  processHasCompletedSteps,
-  resolveDeletionMode,
-  resolveProcessDeadline,
-  uniqueAssigneesOfCompletedSteps,
-  validateDistribution,
-  validateOverloadConsentMessage,
-  assignmentRequiresOverloadConsent,
-  validateReactiveActivationInput,
-  validateUniqueInstanceDescription,
-  usesTimeEffortMetric,
-  type OverloadAssignmentConsent,
-  type OverloadAssignmentConsentView,
-  type OverloadConsentDecision,
-} from '@ascendra/shared';
+import { Process, Step, User, InheritedProblemClaim, MonthlyEfficiencyEntry, ProcessFormValues, ProcessDeletionMode, StepLabelInfo, analyzeProcessSteps, calculateCapacityPercentage, calculateWeightedStepHours, canStartOrCompleteStep, canUserActivateReactiveTemplate, canReceiveActivityEvaluation, cloneStepsForProcess, computeStepDisplayLabels, editConflictMessage, effortVariancePercent, effortVariesFromEstimate, formatEffortValue, getInitialActivationForCategory, getPreviousStepCandidates, getStepAssigneeIds, getStepHoursPerAssignee, hasStepTimeEstimate, hasEditConflict, hasAssigneeCompletedStep, isProcessInWorkload, isReactiveTemplate, isStepFullyCompletedByAssignees, isUserAssignedToStep, upsertStepCompletion, averageActualHours, parseEstimatedHours, processHasCompletedSteps, resolveDeletionMode, resolveProcessDeadline, uniqueAssigneesOfCompletedSteps, validateDistribution, validateOverloadConsentMessage, validateProcessForm, assignmentRequiresOverloadConsent, validateReactiveActivationInput, validateUniqueInstanceDescription, usesTimeEffortMetric, type OverloadAssignmentConsent, type OverloadAssignmentConsentView, type OverloadConsentDecision } from '@ascendra/shared';
 import { randomUUID } from 'crypto';
 import * as db from '../db';
 import { badRequest, conflict, forbidden, notFound } from '../errors';
@@ -128,23 +77,6 @@ export function listMonthlyEfficiency(organizationId: string): MonthlyEfficiency
       completedTasks: profile.totalCompletedTasks,
     };
   });
-}
-
-export function getEmployeeById(id: string): User {
-  const user = db.findUserById(id);
-  if (!user) throw notFound('Colaborador não encontrado.');
-  return db.toPublicUser(user);
-}
-
-export function getProcessAssigneeLabel(
-  processId: string,
-  teamById: Record<string, string>,
-): string {
-  const steps = db.listSteps(processId);
-  const assigneesByStep = Object.fromEntries(
-    steps.map((step) => [step.id, getStepAssigneeIds(step)]),
-  );
-  return getProcessAssigneeSummary(steps, assigneesByStep, teamById);
 }
 
 export function getProcessDistributionAnalysis(processId: string, organizationId: string) {
@@ -634,6 +566,11 @@ export function saveProcessForm(
     expectedUpdatedAt?: string;
   },
 ): Process {
+  // A validação do formulário também roda no servidor: o app não é a única porta de entrada.
+  const formErrors = validateProcessForm(form);
+  if (formErrors.length > 0) {
+    throw badRequest(formErrors.join(' '));
+  }
   const isUpdate = Boolean(context.processId);
   const processId = context.processId ?? generateProcessId();
   const existing = isUpdate ? db.findProcessById(processId) : undefined;

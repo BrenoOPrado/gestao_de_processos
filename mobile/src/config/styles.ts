@@ -15,8 +15,14 @@ function roundSize(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/**
+ * Ajusta os estilos ao tamanho de letra escolhido pelo usuário.
+ *
+ * Princípio: nenhum texto pode ser cortado. Por isso, altura fixa de um
+ * elemento com texto vira altura mínima (`minHeight`), que cresce quando o
+ * texto precisa de mais linhas, e as larguras mínimas acompanham a escala.
+ */
 function scaleTypographicStyles<T extends StyleSheet.NamedStyles<T>>(styles: T, fontScale: number): T {
-  if (fontScale === 1) return styles;
   const layout = 1 + (fontScale - 1) * 0.4;
   const next: Record<string, unknown> = {};
   for (const key of Object.keys(styles)) {
@@ -31,6 +37,10 @@ function scaleTypographicStyles<T extends StyleSheet.NamedStyles<T>>(styles: T, 
       }
       if (typeof value.minWidth === 'number') {
         value.minWidth = roundSize((value.minWidth as number) * fontScale);
+      }
+      if (typeof value.height === 'number') {
+        value.minHeight = roundSize((value.height as number) * layout);
+        delete value.height;
       }
     }
     if (typeof value.lineHeight === 'number') {
@@ -1023,12 +1033,14 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
   errorText: { fontSize: 11, color: colors.red },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     padding: 16,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  actionButton: { flex: 1 },
+  // Cada botão ocupa pelo menos 150 px; em telas estreitas quebra para a linha de baixo.
+  actionButton: { flexGrow: 1, flexBasis: 150, minWidth: 0 },
 });
 
 // ─── Screen: app/(app)/_layout ───
@@ -1287,7 +1299,8 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     justifyContent: 'center',
   },
   inviteModalScroll: { maxHeight: '100%' },
-  inviteModalBody: { gap: 12, paddingBottom: 8 },
+  // paddingRight deixa os campos livres da barra de rolagem.
+  inviteModalBody: { gap: 12, paddingBottom: 8, paddingRight: 12 },
   inviteList: { gap: 8 },
   capacityField: {
     gap: 10,
@@ -1393,7 +1406,7 @@ export function createAppStyles(colors: ColorPalette, fontScale = 1) {
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  inviteRowInfo: { flex: 1, gap: 2 },
+  inviteRowInfo: { flex: 1, minWidth: 0, gap: 2 },
   inviteEmail: { fontSize: 13, fontWeight: '600', color: colors.nearBlack },
   inviteStatus: { fontSize: 11, fontWeight: '700' },
   resendButton: {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, Alert, KeyboardAvoidingView } from 'react-native';
+import { View, Text, ScrollView, Pressable, Alert, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Modal, Portal, SegmentedButtons, TextInput } from 'react-native-paper';
+import { Button, Modal, Portal, SegmentedButtons, TextInput } from 'react-native-paper';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Avatar } from '@/components/ui/Avatar';
@@ -92,6 +92,10 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
   const { colors, styles: __appStyles } = useAppTheme();
   const styles = __appStyles.managerTeamStyles;
   const { t } = useI18n();
+  // A área de rolagem precisa de altura limitada em pixels: com porcentagem, o
+  // conteúdo ficava mais alto que o cartão e saía pelas bordas da tela.
+  const { height: windowHeight } = useWindowDimensions();
+  const scrollMaxHeight = Math.floor(windowHeight * 0.88) - 32;
   const effort = useEffortUnit();
   const [email, setEmail] = useState('');
   const [jobTitle, setJobTitle] = useState('');
@@ -171,7 +175,7 @@ function InviteModal({ visible, onDismiss }: { visible: boolean; onDismiss: () =
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={styles.inviteModal}>
         <KeyboardAvoidingView behavior={modalKeyboardBehavior}>
           <ScrollView
-            style={styles.inviteModalScroll}
+            style={[styles.inviteModalScroll, { maxHeight: scrollMaxHeight }]}
             contentContainerStyle={styles.inviteModalBody}
             keyboardShouldPersistTaps="handled"
             nestedScrollEnabled
@@ -345,6 +349,26 @@ function TeamMemberCard({
     setPermissions(resolved);
   }, [resolved.createProcesses, resolved.editOwnProcesses, resolved.deleteOwnProcesses]);
 
+  const offboardMember = async () => {
+    try {
+      await api.team.offboard(member.id);
+      notifyChange();
+      Alert.alert(t('offboarding.done'));
+    } catch (err) {
+      Alert.alert(
+        t('offboarding.errorDefault'),
+        err instanceof Error ? translateKnownError(t, err.message) : undefined,
+      );
+    }
+  };
+
+  const confirmOffboard = () => {
+    Alert.alert(t('offboarding.confirmTitle'), t('offboarding.confirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('offboarding.confirmAction'), style: 'destructive', onPress: () => void offboardMember() },
+    ]);
+  };
+
   const toggleAccess = async (key: keyof UserPermissions) => {
     setAccessError(null);
     setSavingKey(key);
@@ -463,6 +487,11 @@ function TeamMemberCard({
             </View>
           ) : null}
         </View>
+      ) : null}
+      {member.role === 'employee' ? (
+        <Button mode="text" icon="account-off-outline" textColor={colors.red} onPress={confirmOffboard}>
+          {t('offboarding.manageButton')}
+        </Button>
       ) : null}
     </Card>
   );

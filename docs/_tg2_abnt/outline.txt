@@ -1,0 +1,489 @@
+0003 [Normal] FACULDADE DE TECNOLOGIA DE MOGI DAS CRUZES
+0004 [Normal] CURSO SUPERIOR DE TECNOLOGIA EM ANÁLISE E DESENVOLVIMENTO DE SISTEMAS
+0008 [Normal] BRENO OLIVEIRA DO PRADO
+0012 [Normal] ASCENDRA - SOLUÇÃO DE GESTÃO
+0016 [Normal] RELATÓRIO TÉCNICO-CIENTÍFICO
+0022 [Normal] Mogi das Cruzes – SP
+0023 [Normal] 2026
+0025 [Normal] BRENO OLIVEIRA DO PRADO
+0028 [Normal] ASCENDRA - SOLUÇÃO DE GESTÃO
+0031 [Normal] Relatório Técnico-Científico apresentado à FATEC de Mogi das Cruzes como parte das exigências do Curso Superior de Tecnologia em Análise e Desenvolvimento de Sistemas para obtenção do título de Tecnólogo, em formato monográfico de entrega final do Trabalho de Graduação.
+0033 [Normal] Área de Concentração: Engenharia de Software
+0034 [Normal] Linha de pesquisa: Desenvolvimento Mobile e Sistemas de Informação Organizacional
+0035 [Normal] Orientadora: Profª. Esp. Mariangela Ferreira Fuentes Molina
+0039 [Normal] Mogi das Cruzes – SP
+0040 [Normal] 2026
+0042 [Heading1] RESUMO
+0043 [Normal] A crescente pressão por produtividade nas organizações tem gerado um cenário recorrente de sobrecarga de colaboradores, distribuição desigual de tarefas e ausência de dados objetivos para apoiar decisões de alocação. Este Trabalho de Graduação apresenta o desenvolvimento de um sistema mobile para gestão inteligente de processos organizacionais, denominado neste documento como ASCENDRA - SOLUÇÃO DE GESTÃO. O problema investigado relaciona-se à limitação das ferramentas existentes, que organizam tarefas sem considerar a carga real de trabalho, a categoria das atividades ou um ciclo de avaliação rastreável. O objetivo geral é desenvolver e documentar uma aplicação capaz de distribuir etapas de forma equilibrada, categorizar processos como ativos, reativos ou preventivos, gerar perfis de eficiência por colaborador e possibilitar avaliações com métricas numéricas objetivas. A metodologia adotada é iterativa e incremental, inspirada no Rational Unified Process (RUP). O frontend foi desenvolvido em React Native com Expo (SDK 56); o backend é uma API REST em Fastify e TypeScript, com persistência em PostgreSQL e um pacote compartilhado de tipos e regras de domínio (@ascendra/shared). Os resultados demonstram viabilidade técnica e aderência aos requisitos definidos, com gestão de processos e etapas, controle de sobrecarga, convite com cargo e capacidade informada por dia, semana ou mês, normalizada no motor de carga, métrica de esforço por tempo ou outra unidade (urgência somente no primeiro caso), criação do processo mesmo quando a atribuição exige aceite, comentários em etapa com linha do tempo, conflito otimista de edição (HTTP 409), histórico mensal, avaliação do gestor com nota de 0 a 10 sem pré-seleção, eficiência global calculada apenas sobre categorias com dados, avaliação coletiva anônima da gestão e exportação de perfil de eficiência pelo próprio usuário. Conclui-se que a solução apresenta potencial acadêmico e prático, contribuindo com qualidade de vida dos colaboradores, eficiência organizacional e portabilidade de competências profissionais.
+0045 [Normal] Palavras-chave: Gestão de tarefas. React Native. Fastify. PostgreSQL. Perfil profissional. Controle de sobrecarga. Capacidade de trabalho. Engenharia de Software.
+0047 [Heading1] ABSTRACT
+0048 [Normal] The growing pressure for productivity in organizations has created a recurring scenario of employee overload, unequal task distribution and the absence of objective data to support allocation decisions. This Graduation Work presents the development of a mobile system for intelligent organizational process management, referred to in this document as ASCENDRA - SOLUÇÃO DE GESTÃO. The investigated problem is related to the limitation of existing tools, which organize tasks without considering actual workload, activity category or a traceable evaluation cycle. The general objective is to develop and document an application capable of distributing steps in a balanced manner, categorizing processes as active, reactive or preventive, generating efficiency profiles per employee and enabling evaluations with objective numerical metrics. The methodology adopted is iterative and incremental, inspired by the Rational Unified Process (RUP). The frontend was developed in React Native with Expo (SDK 56); the backend is a REST API in Fastify and TypeScript, with PostgreSQL persistence and a shared package of types and domain rules (@ascendra/shared). The results demonstrate technical feasibility and adherence to the defined requirements, with process and step management, overload control, invitations with job title and capacity measured by day, week or month, effort metric as time or other (urgency only for time), process creation even when an assignment requires consent, step comments with a timeline, optimistic edit conflict (HTTP 409), monthly history, manager evaluation with a 0-to-10 score and no preselected grade, global efficiency computed only from categories that have data, anonymous collective management review and efficiency profile export by the user themselves. It is concluded that the solution has academic and practical potential, contributing to the quality of life of employees, organizational efficiency and portability of professional competencies.
+0050 [Normal] Keywords: Task management. React Native. Fastify. PostgreSQL. Professional profile. Overload control. Work capacity. Software Engineering.
+0052 [Heading1] LISTA DE ABREVIATURAS E SIGLAS
+0053 [Normal] ADS – Análise e Desenvolvimento de Sistemas
+0054 [Normal] API – Application Programming Interface
+0055 [Normal] REST – Representational State Transfer
+0056 [Normal] JSON – JavaScript Object Notation
+0057 [Normal] JWT – JSON Web Token
+0058 [Normal] LGPD – Lei Geral de Proteção de Dados
+0059 [Normal] MVP – Minimum Viable Product
+0060 [Normal] RF – Requisito Funcional
+0061 [Normal] RNF – Requisito Não Funcional
+0062 [Normal] RUP – Rational Unified Process
+0063 [Normal] ASCENDRA - SOLUÇÃO DE GESTÃO
+0064 [Normal] TG – Trabalho de Graduação
+0065 [Normal] TI – Tecnologia da Informação
+0066 [Normal] UML – Unified Modeling Language
+0067 [Normal] UX/UI – User Experience / User Interface
+0069 [Heading1] SUMÁRIO
+0070 [Normal] 1  INTRODUÇÃO
+0071 [Normal] 1.1  Apresentação do problema em estudo
+0072 [Normal] 1.2  Objetivos
+0073 [Normal] 1.3  Justificativa
+0074 [Normal] 1.4  Metodologia geral
+0075 [Normal] 1.5  Estrutura do trabalho
+0076 [Normal] 2  FUNDAMENTAÇÃO TEÓRICA
+0077 [Normal] 2.1  Sistemas de informação organizacional
+0078 [Normal] 2.2  Engenharia de software e processos de desenvolvimento
+0079 [Normal] 2.3  Gestão de tarefas e prevenção de sobrecarga
+0080 [Normal] 2.4  Categorização de tarefas: ativa, reativa e preventiva
+0081 [Normal] 2.5  Perfil comportamental e eficiência profissional
+0082 [Normal] 2.6  Desenvolvimento mobile com React Native e Expo
+0083 [Normal] 2.7  Backend com Fastify, PostgreSQL e domínio compartilhado
+0084 [Normal] 2.8  Notificações no aplicativo e concorrência otimista
+0085 [Normal] 2.9  Exportação de dados e portabilidade de competências
+0086 [Normal] 3  METODOLOGIA E PLANEJAMENTO DO PROJETO
+0087 [Normal] 3.1  Ciclo de vida adotado
+0088 [Normal] 3.2  Ferramentas e ambiente de desenvolvimento
+0089 [Normal] 3.3  Procedimentos de análise técnica
+0090 [Normal] 3.4  Cronograma de execução
+0091 [Normal] 4  ANÁLISE, REQUISITOS E MODELAGEM
+0092 [Normal] 4.1  Visão geral do produto
+0093 [Normal] 4.2  Público-alvo e perfis de usuário
+0094 [Normal] 4.3  Requisitos funcionais
+0095 [Normal] 4.4  Requisitos não funcionais
+0096 [Normal] 4.5  Regras de negócio
+0097 [Normal] 4.6  Casos de uso
+0098 [Normal] 4.7  Modelagem de dados
+0099 [Normal] 5  DESENVOLVIMENTO DO SISTEMA
+0100 [Normal] 5.1  Arquitetura geral
+0101 [Normal] 5.2  Módulo de gestão de processos e etapas
+0102 [Normal] 5.3  Motor de cálculo de peso e controle de sobrecarga
+0103 [Normal] 5.4  Categorização de tarefas e geração de perfil
+0104 [Normal] 5.5  Sistema de notificação de conflito de edição
+0105 [Normal] 5.6  Histórico mensal de atribuições e atualizações
+0106 [Normal] 5.7  Avaliação periódica do gestor
+0107 [Normal] 5.8  Exportação de perfil de eficiência
+0108 [Normal] 5.9  Segurança e controle de acesso
+0109 [Normal] 6  RESULTADOS E DISCUSSÃO
+0110 [Normal] 6.1  Funcionalidades implementadas
+0111 [Normal] 6.2  Aderência aos objetivos
+0112 [Normal] 6.3  Diferenciais do projeto
+0113 [Normal] 6.4  Análise de riscos
+0114 [Normal] 6.5  Benefícios para empresas implementadoras
+0115 [Normal] 6.6  Limitações e melhorias propostas
+0116 [Normal] 7  CONSIDERAÇÕES FINAIS
+0117 [Normal] REFERÊNCIAS
+0118 [Normal] APÊNDICES
+0120 [Heading1] 1 INTRODUÇÃO
+0121 [Normal] A gestão eficiente de pessoas e processos é um dos maiores desafios enfrentados por organizações de diferentes portes e segmentos. Em ambientes onde múltiplos colaboradores atuam simultaneamente em tarefas interdependentes, a ausência de controle sobre a carga de trabalho individual gera consequências diretas: sobrecarga silenciosa de alguns profissionais, ociosidade de outros, decisões de alocação baseadas em percepção subjetiva e dificuldade de rastrear responsabilidades ao longo do tempo.
+0122 [Normal] As ferramentas de gestão de tarefas disponíveis no mercado — como Trello, Asana e Monday — concentram-se na organização visual das atividades, mas raramente oferecem mecanismos objetivos para medir a carga real de trabalho de cada colaborador, categorizar as atividades pelo tipo de demanda que geram ou construir um histórico de competências baseado em desempenho real.
+0123 [Normal] O presente Trabalho de Graduação apresenta o desenvolvimento do ASCENDRA - SOLUÇÃO DE GESTÃO, uma aplicação mobile que aborda esse problema de forma integrada. O diferencial central do sistema está no controle de sobrecarga funcional: a carga é calculada em tempo real a partir das etapas ativas; quando a métrica da organização é por tempo, o valor é ponderado pela urgência do prazo; quando é “outro”, entra o número puro. A capacidade e o cargo de cada pessoa são informados pelo gestor no convite, com período de medição por dia, semana ou mês, normalizado no motor de carga. O processo é criado mesmo quando a atribuição projeta sobrecarga; somente a etapa permanece pendente de confirmação. Acima de 95% da capacidade de um colaborador, a nova atribuição exige aceite ou recusa: a justificativa é obrigatória apenas na recusa. Processos com aceite pendente são destacados na lista. Esse controle é combinado à categorização de processos, à geração de perfil de eficiência a partir da avaliação do gestor — a eficiência global considera somente categorias com dados —, ao histórico mensal e à exportação de perfil pelo próprio usuário, criando um ciclo de gestão orientado tanto à produtividade organizacional quanto ao bem-estar do colaborador.
+0124 [Heading2] 1.1 Apresentação do problema em estudo
+0125 [Normal] Organizações de pequeno e médio porte frequentemente gerenciam equipes por meio de planilhas, aplicativos de mensagens ou ferramentas de gestão visual que não consideram a carga de trabalho individual dos colaboradores. Esse cenário resulta em problemas recorrentes: alguns funcionários acumulam responsabilidades além de sua capacidade, enquanto outros permanecem subutilizados; gestores tomam decisões de alocação sem dados objetivos; tarefas são distribuídas por disponibilidade aparente, não por capacidade real; e não há histórico estruturado de competências para orientar promoções, remanejamentos ou processos seletivos.
+0126 [Normal] Adicionalmente, a maioria das ferramentas existentes trata todas as tarefas da mesma forma, sem distinguir se uma atividade demanda iniciativa própria do profissional (ativa), resposta a uma demanda externa (reativa) ou antecipação de problemas (preventiva). Essa distinção é relevante porque profissionais com perfis diferentes respondem de forma distinta a cada tipo de demanda, e a alocação compatível com o perfil natural aumenta a eficiência e reduz o desgaste.
+0127 [Normal] A questão norteadora deste trabalho é: como um sistema mobile pode integrar controle de sobrecarga, categorização de tarefas, geração de perfil de eficiência e avaliação periódica, de modo a promover distribuição justa de trabalho, bem-estar dos colaboradores e gestão baseada em dados objetivos?
+0128 [Heading2] 1.2 Objetivos
+0129 [Heading3] 1.2.1 Objetivo geral
+0130 [Normal] Desenvolver e documentar uma aplicação mobile para gestão inteligente de processos organizacionais, com controle rigoroso de sobrecarga funcional, categorização de tarefas por tipo de demanda, geração de perfil de eficiência profissional e ciclo de avaliação periódica do gestor.
+0131 [Heading3] 1.2.2 Objetivos específicos
+0132 [Normal] Implementar gestão de usuários com papéis distintos de gestor e funcionário;
+0133 [Normal] Criar e gerenciar processos organizacionais divididos em etapas, com peso numérico e urgência apenas quando a métrica da organização for por tempo;
+0134 [Normal] Implementar motor de controle de carga com capacidade por dia, semana ou mês, que torne a sobrecarga visível e deixe a atribuição pendente de aceite acima de 95%;
+0135 [Normal] Categorizar tarefas como ativas, reativas ou preventivas e registrar o desempenho em cada categoria;
+0136 [Normal] Gerar perfil de eficiência percentual por categoria de tarefa para cada colaborador;
+0137 [Normal] Implementar conflito otimista de edição (HTTP 409) e notificações no aplicativo para os envolvidos;
+0138 [Normal] Registrar histórico mensal de atribuições e atualizações por colaborador;
+0139 [Normal] Disponibilizar avaliação do gestor ao concluir o processo, com nota de 0 a 10 e atribuição de causa por etapa;
+0140 [Normal] Permitir que o próprio usuário exporte seu perfil de eficiência em formato portátil;
+0141 [Normal] Documentar o desenvolvimento conforme estrutura do Trabalho de Graduação e normas técnicas aplicáveis.
+0142 [Heading2] 1.3 Justificativa
+0143 [Normal] A relevância deste trabalho está fundamentada em três dimensões complementares. Do ponto de vista organizacional, a distribuição desequilibrada de tarefas é causa identificada de burnout, rotatividade e queda de produtividade. Uma ferramenta que operacionalize o controle de carga com base em dados representa ganho direto de eficiência e qualidade de vida.
+0144 [Normal] Do ponto de vista tecnológico, o projeto explora um conjunto de competências centrais do curso de Análise e Desenvolvimento de Sistemas: desenvolvimento mobile com React Native e Expo, API REST com Fastify, modelagem relacional em PostgreSQL, pacote compartilhado de regras de domínio, lógica de negócio com cálculo de carga (capacidade diária, semanal ou mensal), perfil de eficiência e segurança com autenticação JWT, hash de senha e cifragem em repouso.
+0145 [Normal] Do ponto de vista profissional, o mecanismo de exportação de perfil de eficiência representa um diferencial relevante para o mercado de trabalho. O profissional que utiliza o sistema acumula um histórico comprovado de competências categorizadas, que pode apresentar em processos seletivos e que auxilia novas empresas a alocá-lo de forma adequada desde o primeiro dia de trabalho.
+0146 [Heading2] 1.4 Metodologia geral
+0147 [Normal] A metodologia adotada é iterativa e incremental, inspirada no Rational Unified Process (RUP). O sistema é composto por módulos com diferentes graus de dependência, o que torna o desenvolvimento incremental a abordagem mais adequada: cada módulo é especificado, implementado, testado e integrado antes da evolução para o próximo.
+0148 [Normal] As fases consideradas foram: Concepção, para definição do problema, objetivos e escopo; Elaboração, para definição de requisitos, arquitetura e modelagem; Construção, para implementação das funcionalidades; e Transição/Testes, para validação, ajustes e preparação da entrega.
+0149 [Heading2] 1.5 Estrutura do trabalho
+0150 [Normal] Este documento está organizado em sete capítulos. O primeiro apresenta a introdução, o problema, os objetivos, a justificativa e a metodologia. O segundo reúne a fundamentação teórica. O terceiro detalha a metodologia e o planejamento. O quarto apresenta a análise, os requisitos e a modelagem. O quinto descreve o desenvolvimento do sistema. O sexto discute resultados, riscos, benefícios e melhorias. O sétimo apresenta as considerações finais, seguido pelas referências e apêndices.
+0152 [Heading1] 2 FUNDAMENTAÇÃO TEÓRICA
+0153 [Heading2] 2.1 Sistemas de informação organizacional
+0154 [Normal] Sistemas de Informação podem ser compreendidos como conjuntos organizados de pessoas, processos, dados e tecnologias destinados a coletar, processar, armazenar e distribuir informações para apoiar a tomada de decisão (LAUDON; LAUDON, 2014). Em ambientes organizacionais, esses sistemas apoiam a coordenação, o controle e a criação de novos serviços digitais.
+0155 [Normal] No contexto de gestão de pessoas e processos, sistemas de informação bem projetados permitem que gestores tomem decisões de alocação com base em dados objetivos, substituindo critérios subjetivos por métricas mensuráveis de carga, desempenho e perfil.
+0156 [Heading2] 2.2 Engenharia de software e processos de desenvolvimento
+0157 [Normal] A Engenharia de Software estabelece métodos, técnicas e práticas para o desenvolvimento sistemático de software com qualidade, previsibilidade e manutenibilidade (PRESSMAN; MAXIM, 2016). O desenvolvimento profissional envolve levantamento de requisitos, análise, projeto, implementação, testes, documentação e evolução.
+0158 [Normal] No ASCENDRA - SOLUÇÃO DE GESTÃO, os princípios de Engenharia de Software se materializam na organização modular do sistema, na separação entre frontend e backend por serviços, na definição formal de requisitos, na modelagem de dados e na adoção de um ciclo iterativo que permite ajustes contínuos.
+0159 [Heading2] 2.3 Gestão de tarefas e prevenção de sobrecarga
+0160 [Normal] A sobrecarga de trabalho é reconhecida como fator de risco para saúde mental, redução de qualidade das entregas e aumento de rotatividade (SOMMERVILLE, 2011). A Organização Mundial da Saúde classifica o burnout como fenômeno ocupacional, com redução da eficácia profissional (WHO, 2019). Evidências empíricas descrevem relação em U invertido entre carga e desempenho: a produtividade sobe até um ponto e cai após a sobrecarga (BRUGGEN, 2015). A Gallup associa carga ingerenciável a risco 2,2 vezes maior de burnout frequente e, entre quem já o experimenta, 63% mais chance de afastamento e 13% menos confiança no próprio desempenho (GALLUP, 2020). Ferramentas de gestão que não consideram a capacidade individual dos colaboradores contribuem para a perpetuação desse cenário, pois atribuem tarefas com base em disponibilidade aparente, não em carga real.
+0161 [Normal] O ASCENDRA - SOLUÇÃO DE GESTÃO aborda esse problema por meio de um motor de carga que soma o esforço das etapas ativas atribuídas a um colaborador. Quando a organização mede esforço por tempo, esse somatório é ponderado pela urgência do prazo, com horas disponíveis derivadas da capacidade cadastrada e do período (dia, semana ou mês); quando a métrica é “outro” (cliques, atendimentos etc.), entra o número puro, sem urgência. A capacidade de cada pessoa é informada pelo gestor no convite, juntamente com o cargo e o período de medição. Acima de 75% a interface alerta; acima de 95% o processo continua a ser criado e a atribuição fica pendente: o destinatário aceita sem justificativa ou recusa com mensagem obrigatória, e o gestor é notificado. Gestores assumem carga extra sem pedido de aceite. A sobrecarga torna-se visível e tratável antes de se consolidar como rotina.
+0162 [Heading2] 2.4 Categorização de tarefas: ativa, reativa e preventiva
+0163 [Normal] A literatura de gestão organizacional diferencia tipos de demanda conforme sua origem e natureza. Tarefas ativas são aquelas iniciadas por decisão própria do profissional, como melhorias de processo ou iniciativas de desenvolvimento. Tarefas reativas surgem em resposta a demandas externas, como atendimento a solicitações ou resolução de incidentes. Tarefas preventivas visam antecipar problemas, como manutenções programadas ou revisões de qualidade.
+0164 [Normal] Essa distinção é relevante para a gestão porque o desempenho em cada tipo de demanda pode ser acompanhado ao longo do tempo. No ASCENDRA - SOLUÇÃO DE GESTÃO, a categoria pertence ao processo e alimenta o perfil de eficiência; a atribuição continua a cargo do gestor, apoiada pelos indicadores de carga e de desempenho, e não por um algoritmo de alocação automática.
+0165 [Heading2] 2.5 Perfil comportamental e eficiência profissional
+0166 [Normal] O conceito de perfil profissional refere-se ao conjunto de padrões de desempenho que um indivíduo demonstra ao longo do tempo em diferentes tipos de atividades. No ASCENDRA - SOLUÇÃO DE GESTÃO, o perfil é gerado no servidor com base nas notas derivadas da avaliação do gestor sobre processos concluídos, ponderadas pelo peso das etapas (estimativa) e segmentadas por categoria (ativa, reativa, preventiva). Há mínimo de dez etapas avaliadas para o perfil ser considerado disponível. O colaborador visualiza faixas em texto e cor; o gestor consulta os percentuais da equipe.
+0167 [Normal] Esse perfil, ao ser consolidado mensalmente, permite ao gestor identificar os tipos de tarefa para os quais cada colaborador é naturalmente mais eficiente, orientando futuras atribuições. Para o próprio colaborador, o perfil exportável serve como comprovante objetivo de competências, com valor tanto para desenvolvimento pessoal quanto para transições de carreira.
+0168 [Heading2] 2.6 Desenvolvimento mobile com React Native e Expo
+0169 [Normal] React Native é um framework de código aberto desenvolvido pela Meta que permite criar aplicações mobile nativas para Android e iOS a partir de uma única base de código em JavaScript/TypeScript. Sua adoção reduz custos de desenvolvimento sem sacrificar a experiência nativa do usuário.
+0170 [Normal] O Expo é um conjunto de ferramentas e serviços construídos sobre o React Native que simplifica o ciclo de desenvolvimento, fornecendo abstrações para sistema de arquivos, impressão e geração de PDFs, sem a necessidade de configuração nativa complexa. No ASCENDRA - SOLUÇÃO DE GESTÃO, adota-se o Expo SDK 56 como toolchain principal do aplicativo, com Expo Router para navegação e expo-print para o PDF portátil do perfil.
+0171 [Heading2] 2.7 Backend com Fastify, PostgreSQL e domínio compartilhado
+0172 [Normal] A API do ASCENDRA - SOLUÇÃO DE GESTÃO é um serviço HTTP em Fastify e TypeScript. O Fastify oferece roteamento, validação e um modelo de plugins adequado a APIs REST. A persistência durável é o PostgreSQL: o esquema relacional isola organizações (organization_id) e armazena o domínio em JSONB; um working set em memória, no próprio backend, aplica as mutações e grava o snapshot após cada resposta. Tipos e regras puras — carga com normalização de capacidade por período, consentimento de sobrecarga, feedback, eficiência, datas e permissões — vivem no pacote @ascendra/shared, consumido igualmente pela API e pelo aplicativo, sem duplicação e sem acoplar o mobile ao Fastify ou o servidor ao React Native.
+0173 [Normal] No contexto do ASCENDRA - SOLUÇÃO DE GESTÃO, o PostgreSQL persiste organizações, usuários, processos, etapas, comentários, consentimentos, histórico mensal, feedbacks e notificações. A API é a autoridade: recalcula eficiência, assina registros individuais (HMAC) e recusa gravações conflitantes com HTTP 409 quando o expectedUpdatedAt diverge.
+0174 [Heading2] 2.8 Notificações no aplicativo e concorrência otimista
+0175 [Normal] As notificações do ASCENDRA - SOLUÇÃO DE GESTÃO são registros persistidos na API e exibidos no painel do aplicativo, filtrados pelo destinatário. Há tipos para sobrecarga, conclusão, impedimento, exclusão, feedback, avaliação coletiva da gestão, comentário de etapa e conclusão em nome de outro responsável. O conflito de edição simultânea não depende de push externo: o cliente envia o instante conhecido do registro (expectedUpdatedAt); se outra gravação ocorreu, a API responde 409 e o aplicativo solicita recarga. Sem rede, o aplicativo permanece em modo consulta e bloqueia alterações.
+0176 [Heading2] 2.9 Exportação de dados e portabilidade de competências
+0177 [Normal] A portabilidade de dados profissionais é um conceito emergente no mercado de trabalho, relacionado à capacidade do profissional de apresentar evidências objetivas de suas competências independentemente da empresa em que atuou. No ASCENDRA - SOLUÇÃO DE GESTÃO, essa portabilidade é operacionalizada pela exportação de perfil: o próprio usuário gera um PDF com identidade, período em atividade, faixas de eficiência por categoria (texto e cor, sem percentual) e evolução mensal.
+0178 [Normal] Esse documento não contém avaliações internas do gestor nem informações organizacionais sensíveis, preservando tanto a privacidade da empresa quanto a autonomia do colaborador. Para empresas que recebem novos funcionários com esse perfil, a informação disponível permite alocação mais assertiva desde o início do vínculo, reduzindo o tempo de adaptação e aumentando a probabilidade de sucesso da integração.
+0180 [Heading1] 3 METODOLOGIA E PLANEJAMENTO DO PROJETO
+0181 [Heading2] 3.1 Ciclo de vida adotado
+0182 [Normal] O ciclo de vida adotado é iterativo e incremental, inspirado no RUP. O sistema possui módulos com dependências cruzadas — o perfil depende do histórico de tarefas; o histórico depende das atribuições; as atribuições dependem do motor de cálculo de peso —, o que torna o desenvolvimento incremental a abordagem mais adequada.
+0184 [Normal] Fase
+0185 [Normal] Atividades realizadas
+0186 [Normal] Situação
+0187 [Normal] Concepção
+0188 [Normal] Definição do problema, objetivos, escopo, público-alvo, requisitos iniciais e viabilidade técnica.
+0189 [Normal] Concluída
+0190 [Normal] Elaboração
+0191 [Normal] Definição da arquitetura, stack tecnológica, módulos, modelagem de dados, regras de negócio e priorização do MVP.
+0192 [Normal] Concluída
+0193 [Normal] Construção
+0194 [Normal] Implementação dos módulos: autenticação e organizações, convites com cargo e capacidade por dia, semana ou mês, gestão de processos, motor de sobrecarga (urgência só em métrica Tempo), aceite pendente sem bloquear a criação, categorização, perfil, notificações, histórico, avaliação, comentários em linha do tempo e exportação.
+0195 [Normal] Concluída
+0196 [Normal] Transição/Testes
+0197 [Normal] Validação dos fluxos, testes de integração, ajustes de segurança, revisão documental e preparação da entrega.
+0198 [Normal] Em andamento
+0199 [Normal] Quadro 1 – Fases de desenvolvimento do projeto
+0200 [Normal] Fonte: Elaborado pelo autor (2026).
+0201 [Heading2] 3.2 Ferramentas e ambiente de desenvolvimento
+0202 [Normal] A linguagem principal é TypeScript, adotada no aplicativo, na API e no pacote compartilhado, com tipagem estática e testes de domínio em Vitest. No frontend, a aplicação utiliza React Native com Expo SDK 56, Expo Router, Zustand e React Native Paper; os estilos ficam centralizados em um módulo de configuração, com alvos de toque mínimos de 44 px, temas claro e escuro e contraste ajustado para faixas de alerta. No backend, Fastify, PostgreSQL, JWT, nodemailer (SMTP) e um working set em memória constituem a infraestrutura. Para geração de PDF, utiliza-se expo-print. O controle de versão é realizado com Git. O ambiente local sobe com Docker (PostgreSQL) e o script npm run dev.
+0203 [Heading2] 3.3 Procedimentos de análise técnica
+0204 [Normal] Para elaboração deste trabalho, foram analisados os requisitos das fases de concepção e elaboração, as regras do motor de carga e do feedback, o tipo de métrica (Tempo ou Outro), a capacidade por dia, semana ou mês, o esquema PostgreSQL, os módulos de @ascendra/shared, os fluxos de conflito 409, comentários, convites com cargo e capacidade, o cálculo de eficiência apenas sobre categorias com dados e os critérios de exportação de perfil. A análise buscou identificar aderência aos objetivos, pontos de risco técnico e lacunas entre a especificação inicial e a implementação efetivamente entregue.
+0205 [Heading2] 3.4 Cronograma de execução
+0207 [Normal] Atividade
+0208 [Normal] Período previsto
+0209 [Normal] Situação
+0210 [Normal] Levantamento de requisitos e definição do escopo
+0211 [Normal] Fevereiro a abril de 2026
+0212 [Normal] Concluído
+0213 [Normal] Documentação inicial e DDA
+0214 [Normal] Março a abril de 2026
+0215 [Normal] Concluído
+0216 [Normal] Definição de arquitetura, stack e organização dos módulos
+0217 [Normal] Março a maio de 2026
+0218 [Normal] Concluído
+0219 [Normal] Modelagem de dados no PostgreSQL
+0220 [Normal] Abril a junho de 2026
+0221 [Normal] Concluído
+0222 [Normal] Implementação: autenticação, gestão de usuários e papéis
+0223 [Normal] Abril a junho de 2026
+0224 [Normal] Concluído
+0225 [Normal] Implementação: processos, etapas e motor de cálculo de peso
+0226 [Normal] Maio a junho de 2026
+0227 [Normal] Concluído
+0228 [Normal] Implementação: categorização de tarefas e geração de perfil
+0229 [Normal] Junho a julho de 2026
+0230 [Normal] Concluído
+0231 [Normal] Implementação: notificação de conflito e histórico mensal
+0232 [Normal] Julho de 2026
+0233 [Normal] Concluído
+0234 [Normal] Implementação: avaliação do gestor e exportação de perfil
+0235 [Normal] Julho a agosto de 2026
+0236 [Normal] Concluído
+0237 [Normal] Testes de integração e validação dos fluxos críticos
+0238 [Normal] Agosto a setembro de 2026
+0239 [Normal] Concluído
+0240 [Normal] Revisão ABNT, ajustes finais e preparação para entrega
+0241 [Normal] Setembro a novembro de 2026
+0242 [Normal] Em andamento
+0243 [Normal] Quadro 2 – Cronograma de execução
+0244 [Normal] Fonte: Elaborado pelo autor (2026).
+0246 [Heading1] 4 ANÁLISE, REQUISITOS E MODELAGEM
+0247 [Heading2] 4.1 Visão geral do produto
+0248 [Normal] O ASCENDRA - SOLUÇÃO DE GESTÃO é uma aplicação mobile multi-organização destinada à gestão inteligente de processos. Seu diferencial central está no controle de sobrecarga: a carga efetiva soma o esforço das etapas ativas; se a métrica for Tempo, o valor é ponderado pela urgência do prazo e pela capacidade normalizada do período cadastrado (dia, semana ou mês); se for Outro, usa-se o número puro. O processo é criado mesmo em sobrecarga projetada; acima de 95% a atribuição ao colaborador fica pendente de aceite, e a justificativa é exigida somente na recusa. Processos com aceite pendente são destacados na lista. Processos são classificados como ativos, reativos ou preventivos. O perfil de eficiência deriva das avaliações do gestor — a média global ignora categorias sem dados —, com histórico mensal e PDF gerado pelo próprio usuário. Há isolamento por organizationId no JWT, convites por e-mail com cargo e capacidade e comentários nas etapas.
+0249 [Heading2] 4.2 Público-alvo e perfis de usuário
+0250 [Normal] O público-alvo abrange pequenas e médias empresas, equipes de projetos e grupos acadêmicos. Há dois papéis: gestor e colaborador. O gestor cria e edita processos, define etapas, distribui responsáveis, acompanha carga, convida membros informando cargo, capacidade e o período de medição (dia, semana ou mês) e avalia processos concluídos; também configura a avaliação coletiva da gestão e, se for o fundador, o tipo da métrica (Tempo ou Outro). O colaborador executa etapas atribuídas, reporta impedimentos, comenta na linha do tempo da etapa, responde a pedidos de sobrecarga — justificando somente se recusar — e exporta o próprio perfil. Colaboradores só criam ou editam processos se o gestor liberar essas permissões. Várias organizações usam o mesmo aplicativo, sem cruzar dados.
+0251 [Heading2] 4.3 Requisitos funcionais
+0253 [Normal] Código
+0254 [Normal] Requisito funcional
+0255 [Normal] Prioridade
+0256 [Normal] RF01
+0257 [Normal] Permitir cadastro e autenticação de usuários com papéis distintos (gestor/funcionário).
+0258 [Normal] Alta
+0259 [Normal] RF02
+0260 [Normal] Permitir criação, edição, exclusão com restauração em 7 dias e listagem de processos organizacionais.
+0261 [Normal] Alta
+0262 [Normal] RF03
+0263 [Normal] Permitir divisão de processos em etapas com tempo estimado, prazo e dependências.
+0264 [Normal] Alta
+0265 [Normal] RF04
+0266 [Normal] Calcular o peso de cada processo; aplicar urgência a partir do prazo somente se a métrica da organização for Tempo.
+0267 [Normal] Alta
+0268 [Normal] RF05
+0269 [Normal] Controlar a carga por usuário com capacidade por dia, semana ou mês; criar o processo mesmo em sobrecarga e deixar a atribuição pendente de aceite acima de 95%.
+0270 [Normal] Alta — Diferencial Central
+0271 [Normal] RF06
+0272 [Normal] Atribuir etapas a colaboradores ou gestores, inclusive a si mesmo, com divisão de esforço entre responsáveis.
+0273 [Normal] Alta
+0274 [Normal] RF07
+0275 [Normal] Categorizar o processo como ativo, reativo ou preventivo no momento da criação.
+0276 [Normal] Alta
+0277 [Normal] RF08
+0278 [Normal] Registrar o desempenho do colaborador em cada categoria de tarefa após a conclusão.
+0279 [Normal] Alta
+0280 [Normal] RF09
+0281 [Normal] Gerar perfil de eficiência por categoria no servidor, com mínimo de 10 etapas avaliadas.
+0282 [Normal] Alta
+0283 [Normal] RF10
+0284 [Normal] Detectar conflito de edição simultânea (expectedUpdatedAt) e responder HTTP 409, com aviso no aplicativo.
+0285 [Normal] Alta
+0286 [Normal] RF11
+0287 [Normal] Registrar histórico mensal de atribuições e atualizações por colaborador.
+0288 [Normal] Alta
+0289 [Normal] RF12
+0290 [Normal] Permitir que o gestor avalie o processo concluído com nota de 0 a 10 e causa por etapa.
+0291 [Normal] Alta
+0292 [Normal] RF13
+0293 [Normal] Permitir que o próprio usuário exporte seu perfil de eficiência em PDF.
+0294 [Normal] Alta
+0295 [Normal] RF14
+0296 [Normal] Permitir comunicação por comentários em etapa, com expansão da linha do tempo na tela do processo.
+0297 [Normal] Média
+0298 [Normal] RF15
+0299 [Normal] Permitir convite por e-mail com cargo e capacidade por dia, semana ou mês (12 h, uso único) e redefinição de senha por código de 6 dígitos.
+0300 [Normal] Média
+0301 [Normal] Quadro 3 – Requisitos funcionais do sistema
+0302 [Normal] Fonte: Elaborado pelo autor (2026).
+0303 [Heading2] 4.4 Requisitos não funcionais
+0305 [Normal] Código
+0306 [Normal] Requisito não funcional
+0307 [Normal] Avaliação
+0308 [Normal] RNF01
+0309 [Normal] Interface amigável, intuitiva e responsiva para dispositivos Android.
+0310 [Normal] Atendido via React Native Paper
+0311 [Normal] RNF02
+0312 [Normal] Baixo tempo de resposta nas operações principais.
+0313 [Normal] Atendido via API REST Fastify e persistência PostgreSQL
+0314 [Normal] RNF03
+0315 [Normal] Segurança com autenticação JWT e senha em hash scrypt.
+0316 [Normal] Atendido
+0317 [Normal] RNF04
+0318 [Normal] Modo offline em consulta: sem rede o aplicativo não altera dados.
+0319 [Normal] Atendido via faixa de aviso e bloqueio de mutações sem rede
+0320 [Normal] RNF05
+0321 [Normal] Conflito de edição com HTTP 409 e notificações no painel do aplicativo.
+0322 [Normal] Atendido via expectedUpdatedAt e painel de notificações
+0323 [Normal] RNF06
+0324 [Normal] Exportação de perfil exclusivamente pelo próprio usuário.
+0325 [Normal] Atendido via regra de negócio na API e JWT do solicitante
+0326 [Normal] RNF07
+0327 [Normal] Arquitetura modular e escalável.
+0328 [Normal] Atendido via monorepo (mobile, backend, shared) e serviços da API
+0329 [Normal] RNF08
+0330 [Normal] Disponibilidade prioritária em Android; iOS como evolução futura.
+0331 [Normal] Atendido via Expo
+0332 [Normal] Quadro 4 – Requisitos não funcionais
+0333 [Normal] Fonte: Elaborado pelo autor (2026).
+0334 [Heading2] 4.5 Regras de negócio
+0335 [Normal] O usuário deve estar autenticado para acessar qualquer funcionalidade do sistema.
+0336 [Normal] Gestores criam, editam e excluem processos; colaboradores só o fazem nos processos que criaram, se o gestor liberar as permissões.
+0337 [Normal] Quando a métrica da organização é Tempo, a urgência do processo deriva do prazo e das horas restantes — convertidas pela capacidade do período cadastrado (dia, semana ou mês) — e pondera a carga; quando é Outro, a urgência não é calculada e a carga usa o número puro. O convite exige cargo, capacidade e período, que passam a ser a capacidade da conta. Etapas sem estimativa não entram em carga nem em avaliação.
+0338 [Normal] Atribuição que projete colaborador acima de 95% não impede a criação do processo: a etapa fica pendente e o colaborador aceita sem justificativa ou recusa com mensagem (mínimo 10 caracteres); gestores assumem carga extra sem aceite. Processos com aceite pendente são destacados na lista.
+0339 [Normal] Gravações de processo, distribuição e conclusão enviam expectedUpdatedAt; divergência resulta em HTTP 409 e o cliente deve recarregar.
+0340 [Normal] O perfil de eficiência é calculado somente após o colaborador ter concluído no mínimo 10 tarefas, garantindo relevância estatística.
+0341 [Normal] A eficiência por categoria é a média ponderada das notas derivadas (0 a 10) pelo peso das etapas, convertida para percentual no servidor, com normalização por complexidade. A eficiência global média considera somente categorias com dados; categorias sem avaliação não entram no cálculo.
+0342 [Normal] A avaliação de processo e a avaliação coletiva da gestão não entram no PDF exportável.
+0343 [Normal] O perfil exportável contém faixas de eficiência em texto e cor (sem percentual), volume de processos por tipo, período em atividade e evolução mensal.
+0344 [Normal] O histórico mensal é atualizado no servidor ao registrar avaliações (upsert do mês corrente) e serve ao dashboard e ao PDF.
+0345 [Heading2] 4.6 Casos de uso
+0346 [Normal] A visão de casos de uso identifica as interações principais. O gestor cria e edita processos, distribui etapas, consulta carga, avalia processos concluídos (sem nota pré-selecionada), configura tópicos da avaliação coletiva, convida membros informando cargo, capacidade e período (dia, semana ou mês) e restaura exclusões em sete dias. O colaborador conclui etapas (todos os responsáveis devem concluir), reporta impedimentos, comenta na linha do tempo, responde a sobrecarga ou conclusão em seu nome, consulta o perfil e exporta o PDF. O primeiro gestor cria a organização; demais contas entram por convite, com cargo, capacidade e período definidos pelo gestor.
+0347 [Heading2] 4.7 Modelagem de dados
+0348 [Normal] A persistência utiliza PostgreSQL. As tabelas de negócio têm organization_id; o payload de domínio é JSONB. As entidades principais são:
+0349 [Normal] users: identidade, papel, organização, cargo, capacidade e período de medição (dia, semana ou mês, informados no convite), preferências de aparência e hash de senha;
+0350 [Normal] processes: processos com categoria, prazos, status, criador, gestor e modo de exclusão;
+0351 [Normal] steps: etapas com estimativa opcional, dependências, responsáveis (assigneeIds) e conclusões por pessoa;
+0352 [Normal] organizations / invites: tenant, tipo de métrica (Tempo ou Outro), unidade de esforço, cores opcionais e convites com cargo, capacidade, período e hash de token;
+0353 [Normal] individual records: registros assinados (HMAC) por etapa avaliada, base da eficiência;
+0354 [Normal] monthlyHistory: série mensal de eficiência por categoria, usada no dashboard e no PDF;
+0355 [Normal] activityFeedback / managementReviews: avaliação de processo (nota e causa por etapa) e ciclo anônimo de avaliação da gestão;
+0356 [Normal] notifications: avisos por destinatário (sobrecarga, comentário, proxy, feedback, exclusão);
+0357 [Normal] stepComments: comentários de etapa; o autor edita ou apaga apenas nas 3 horas seguintes;
+0358 [Normal] consents: aceite de sobrecarga, exclusão com desconsideração e conclusão em nome de outro responsável.
+0360 [Heading1] 5 DESENVOLVIMENTO DO SISTEMA
+0361 [Heading2] 5.1 Arquitetura geral
+0362 [Normal] A arquitetura do ASCENDRA - SOLUÇÃO DE GESTÃO é em camadas, em monorepo com três pacotes: mobile (Expo), backend (Fastify) e shared (TypeScript puro). O aplicativo não acessa o banco: consome a API REST por um cliente HTTP tipado. A API é a autoridade das regras, persiste no PostgreSQL e mantém o working set em memória. O shared concentra tipos e fórmulas usados pelos dois lados e permanece sem Fastify, sem React Native e sem banco. Páginas públicas (privacidade e convite) ficam na API, fora do prefixo autenticado.
+0363 [Heading2] 5.2 Módulo de gestão de processos e etapas
+0364 [Normal] O módulo de gestão permite criar, editar e excluir processos (restauração em sete dias). A categoria (ativa, reativa ou preventiva) é do processo; reativos nascem como modelo dormante e são ativados sob demanda, com descrição da ocorrência. Etapas formam um grafo (dependsOn), com numeração visual de paralelismo. Na tela do processo, cada etapa expande a linha do tempo de comentários e, se concluída, exibe data e hora da conclusão. A lista do gestor separa em andamento, aguardando ativação, histórico e excluídos recentes, destaca processos com aceite pendente e atualiza automaticamente após a criação de um novo processo.
+0366 [Normal] Módulo/Tela
+0367 [Normal] Função
+0368 [Normal] Lista de Processos
+0369 [Normal] Agrupa em andamento, modelos reativos, histórico e excluídos (7 dias).
+0370 [Normal] Detalhe do Processo
+0371 [Normal] Exibe etapas, responsáveis, comentários e, para o gestor, estimativas.
+0372 [Normal] Criação de Etapa
+0373 [Normal] Formulário com título, categoria do processo, etapas, estimativa opcional, prazo e dependências.
+0374 [Normal] Painel de Carga
+0375 [Normal] Exibe a carga atual de cada colaborador em relação à capacidade cadastrada no período (dia, semana ou mês).
+0376 [Normal] Atribuição de Etapa
+0377 [Normal] Atribui um ou mais responsáveis; acima de 95% a atribuição fica pendente de aceite do colaborador.
+0378 [Normal] Quadro 5 – Módulos e telas do sistema
+0379 [Normal] Fonte: Elaborado pelo autor (2026).
+0380 [Heading2] 5.3 Motor de cálculo de peso e controle de sobrecarga
+0381 [Normal] O motor de carga é o diferencial central do ASCENDRA - SOLUÇÃO DE GESTÃO. Para cada colaborador, o sistema mantém o somatório do esforço das etapas ativas. Se a organização usa métrica Tempo, o valor é ponderado pela urgência do processo (horas restantes frente às horas disponíveis até o prazo). As horas disponíveis por dia derivam da capacidade cadastrada e do período: dia (1), semana (7) ou mês (30). Se a métrica é Outro, a urgência não se aplica e entra o número puro. A capacidade individual vem do convite, junto com o cargo e o período. Etapas compartilhadas dividem o esforço; etapas sem estimativa não entram na conta.
+0382 [Normal] Quando a distribuição projeta um colaborador acima de 95%, o processo é gravado e a etapa fica pendente de aceite. O colaborador aceita sem informar motivo ou recusa com justificativa de no mínimo dez caracteres. Se recusar, deixa a etapa e o gestor é avisado. Gestores não passam por esse fluxo. A sobrecarga deixa de ser silenciosa sem impedir a criação do processo nem a operação da equipe.
+0383 [Heading2] 5.4 Categorização de tarefas e geração de perfil
+0384 [Normal] Todo processo recebe uma categoria: ativa (iniciativa planejada), reativa (resposta a demanda externa) ou preventiva (antecipação). A categoria é informada na criação do processo, não por etapa. Processos reativos ficam dormantes até a ativação.
+0385 [Normal] Ao concluir, cada responsável informa a quantidade realizada na unidade da organização. A etapa só fica concluída quando todos os assignees registram conclusão; a interface exibe data e hora dessa conclusão. O gestor pode concluir em nome de alguém, sujeito a concordância. A eficiência não usa a razão estimativa/real como nota: o gestor avalia o processo (0 a 10), sem nota pré-selecionada, e marca causa por etapa; o servidor deriva notas, assina os registros e atualiza o perfil e o histórico mensal. A eficiência global média ignora categorias sem avaliação.
+0386 [Heading2] 5.5 Sistema de notificação de conflito de edição
+0387 [Normal] O sistema detecta edições simultâneas por concorrência otimista. O cliente envia expectedUpdatedAt nas mutações de processo, distribuição e conclusão. Se o valor no servidor for outro, a API responde 409 com mensagem para recarregar. Não há “último grava ganha” nem resolução automática opaca.
+0388 [Normal] O painel de notificações informa atribuições, comentários, impedimentos, exclusões, feedbacks e conclusões em nome de outrem. Quem dispara a ação não recebe o aviso dela. Avisos lidos perdem destaque; é possível limpar um a um ou todos.
+0389 [Heading2] 5.6 Histórico mensal de atribuições e atualizações
+0390 [Normal] Ao registrar avaliações, o servidor atualiza o histórico do mês corrente por colaborador e categoria. O dashboard do gestor exibe barras da equipe no mês e a evolução do colaborador. Esse histórico alimenta também o PDF do perfil. Não há edição retroativa pelo cliente.
+0391 [Heading2] 5.7 Avaliação periódica do gestor
+0392 [Normal] O módulo de avaliação registra o feedback do gestor quando o processo é concluído (ou quando se avalia o que já foi feito após exclusão). A nota geral (0 a 10) é escolhida em botões e a tela inicia sem nota selecionada, exigindo escolha explícita. Cada etapa recebe causa neutra, positiva ou negativa (negativa exige justificativa). Gestores não recebem nota de atividade. Em paralelo, colaboradores avaliam a gestão em ciclos anônimos, por tópicos configuráveis.
+0393 [Normal] Comentários internos e justificativas ficam cifrados em repouso (AES-256-GCM). O colaborador vê o histórico derivado das próprias etapas, sem a nota bruta global na notificação. O PDF não inclui avaliações internas. O gestor acompanha percentuais da equipe no dashboard e em Equipe.
+0394 [Heading2] 5.8 Exportação de perfil de eficiência
+0395 [Normal] A exportação é acessível pelo próprio usuário, no perfil. O PDF contém símbolo do ASCENDRA - SOLUÇÃO DE GESTÃO, nome, cargo, período em atividade, faixas de eficiência (geral, ativa, reativa, preventiva) em texto e cor — sem percentual — e evolução mensal. Não há notas internas do gestor nem dados de outros colaboradores.
+0396 [Normal] O documento não contém notas de avaliação do gestor, informações organizacionais internas, detalhes de processos específicos ou qualquer dado que possa comprometer a confidencialidade da empresa. Para empresas que recebem esse perfil de um novo colaborador, a informação disponível permite alocação assertiva desde o início, reduzindo o período de adaptação e aumentando a probabilidade de sucesso da integração.
+0397 [Heading2] 5.9 Segurança e controle de acesso
+0398 [Normal] A autenticação é JWT HMAC-SHA256 emitido pela API; a senha é armazenada com scrypt. O organizationId do token isola o tenant: recurso de outra empresa retorna 404. Rotas exigem Bearer, salvo login, cadastro, convite, reset de senha e prévia de convite. Após cinco logins falhos o e-mail é bloqueado por 15 minutos. AUTH_SECRET e DATA_SECRET, se vazios, são gerados com entropia e guardados no cofre do sistema operacional, fora do repositório. Textos sensíveis usam AES-GCM; registros de eficiência levam HMAC.
+0400 [Heading1] 6 RESULTADOS E DISCUSSÃO
+0401 [Heading2] 6.1 Funcionalidades implementadas
+0402 [Normal] Os resultados indicam que o escopo definido foi implementado no monorepo ASCENDRA - SOLUÇÃO DE GESTÃO. Estão operacionais autenticação e organizações, convites com cargo e capacidade por dia, semana ou mês, métrica de esforço Tempo ou Outro (urgência só em Tempo), reset de senha, gestão de processos e etapas com destaque de aceite pendente, motor de sobrecarga com aceite (justificativa só na recusa), comentários em linha do tempo, data e hora de conclusão, conflito 409, histórico mensal, avaliação de processo sem nota pré-selecionada, eficiência global apenas sobre categorias com dados, avaliação coletiva da gestão, i18n (pt/en), alvos de toque de 44 px, testes de domínio e exportação de perfil em PDF.
+0403 [Heading2] 6.2 Aderência aos objetivos
+0405 [Normal] Objetivo específico
+0406 [Normal] Evidência de atendimento
+0407 [Normal] Avaliação
+0408 [Normal] Gestão de usuários com papéis distintos
+0409 [Normal] JWT, papéis manager/employee e permissões por colaborador.
+0410 [Normal] Atendido
+0411 [Normal] Processos e etapas com cálculo de peso
+0412 [Normal] Processos e etapas na API; urgência (somente métrica Tempo) e carga em @ascendra/shared.
+0413 [Normal] Atendido
+0414 [Normal] Motor de controle de sobrecarga
+0415 [Normal] Capacidade por dia, semana ou mês; processo criado e atribuição pendente acima de 95%; gestores sem aceite.
+0416 [Normal] Atendido — Diferencial Central
+0417 [Normal] Categorização de tarefas
+0418 [Normal] Campo category no processo (ativa/reativa/preventiva).
+0419 [Normal] Atendido
+0420 [Normal] Perfil de eficiência por categoria
+0421 [Normal] Registros individuais assinados + monthlyHistory no servidor.
+0422 [Normal] Atendido
+0423 [Normal] Notificação de conflito de edição
+0424 [Normal] expectedUpdatedAt e resposta HTTP 409 na API.
+0425 [Normal] Atendido
+0426 [Normal] Histórico mensal
+0427 [Normal] Upsert do mês corrente ao avaliar; gráficos no dashboard.
+0428 [Normal] Atendido
+0429 [Normal] Avaliação do gestor (0–10 por critério)
+0430 [Normal] ActivityFeedback (0–10) e ciclo anônimo de avaliação da gestão.
+0431 [Normal] Atendido
+0432 [Normal] Exportação de perfil pelo próprio usuário
+0433 [Normal] expo-print no app; a API só devolve dados do próprio usuário.
+0434 [Normal] Atendido
+0435 [Normal] Comunicação por comentários
+0436 [Normal] Comentários de etapa com janela de 3 h para editar ou apagar.
+0437 [Normal] Atendido
+0438 [Normal] Convites e redefinição de senha
+0439 [Normal] SMTP (convite com cargo e capacidade por período; código de 6 dígitos, 15 min).
+0440 [Normal] Atendido
+0441 [Normal] Quadro 6 – Aderência entre objetivos e implementação
+0442 [Normal] Fonte: Elaborado pelo autor (2026).
+0443 [Heading2] 6.3 Diferenciais do projeto
+0444 [Normal] Controle de sobrecarga com capacidade por dia, semana ou mês, alerta e aceite acima de 95%, sem bloquear a criação do processo — diferencial central do sistema.
+0445 [Normal] Categorização de processos em ativos, reativos e preventivos, com eficiência segmentada por categoria.
+0446 [Normal] Perfil de eficiência recalculado no servidor após no mínimo 10 etapas avaliadas.
+0447 [Normal] Distribuição pelo gestor, com múltiplos responsáveis por etapa e conclusão compartilhada.
+0448 [Normal] Conflito otimista (HTTP 409) e painel de notificações por destinatário.
+0449 [Normal] Histórico mensal imutável de atribuições e desempenho por colaborador.
+0450 [Normal] Avaliação de processo (0–10) com causa por etapa e avaliação coletiva anônima da gestão.
+0451 [Normal] Exportação de perfil de eficiência pelo próprio usuário, com portabilidade para outros contextos de trabalho.
+0452 [Normal] Torna a sobrecarga visível e negociável antes de se tornar rotina, diferentemente de ferramentas que apenas registram o excesso.
+0453 [Heading2] 6.4 Análise de riscos
+0455 [Normal] Risco
+0456 [Normal] Probabilidade
+0457 [Normal] Impacto
+0458 [Normal] Mitigação
+0459 [Normal] Conflito de edição ignorado pelo cliente
+0460 [Normal] Média
+0461 [Normal] Alto
+0462 [Normal] Exigir expectedUpdatedAt nas mutações; exibir 409 e recarregar o processo.
+0463 [Normal] Perfil impreciso por volume insuficiente de dados
+0464 [Normal] Alta (início)
+0465 [Normal] Médio
+0466 [Normal] Exibir perfil somente após 10+ tarefas concluídas; indicar tarefas restantes.
+0467 [Normal] Indisponibilidade do PostgreSQL ou da API
+0468 [Normal] Baixa
+0469 [Normal] Alto
+0470 [Normal] Docker Compose local; health check; volume persistente; secrets fora do repositório.
+0471 [Normal] Resistência dos funcionários ao monitoramento de perfil
+0472 [Normal] Alta
+0473 [Normal] Alto
+0474 [Normal] Comunicar que o perfil é ferramenta de desenvolvimento, não punição.
+0475 [Normal] Gestor não avaliar processos concluídos
+0476 [Normal] Alta
+0477 [Normal] Médio
+0478 [Normal] Fila de feedback pendente e avisos no painel ao concluir o processo.
+0479 [Normal] Perfil exportado usado de forma prejudicial ao funcionário
+0480 [Normal] Baixa
+0481 [Normal] Alto
+0482 [Normal] O perfil exportado mostra apenas eficiência; sem notas ou críticas internas.
+0483 [Normal] Adoção baixa em empresas sem cultura de dados
+0484 [Normal] Média
+0485 [Normal] Alto
+0486 [Normal] Interface simples, onboarding guiado, valor visível desde o primeiro uso.
+0487 [Normal] Quadro 7 – Análise de riscos e mitigações
+0488 [Normal] Fonte: Elaborado pelo autor (2026).
+0489 [Heading2] 6.5 Benefícios para empresas implementadoras
+0490 [Heading3] 6.5.1 Benefícios operacionais
+0491 [Normal] Distribuição justa e objetiva de carga de trabalho, eliminando sobrecarga silenciosa e ociosidade.
+0492 [Normal] Decisões de alocação baseadas em dados de perfil e eficiência real, não em percepção subjetiva.
+0493 [Normal] Rastreabilidade completa de atribuições com histórico mensal auditável.
+0494 [Normal] Visibilidade imediata de conflitos de edição antes que causem inconsistências.
+0495 [Heading3] 6.5.2 Benefícios estratégicos
+0496 [Normal] Onboarding acelerado de novos colaboradores: o perfil exportável permite alocação assertiva desde o primeiro dia.
+0497 [Normal] Retenção de talentos: colaboradores alocados em tarefas compatíveis com seu perfil natural têm maior satisfação e menor desgaste.
+0498 [Normal] Gestão de riscos humanos: identifica precocemente tendências de sobrecarga ou queda de desempenho antes de se tornarem problemas críticos.
+0499 [Normal] Base objetiva para decisões de promoção, remanejamento e desenvolvimento profissional.
+0500 [Heading3] 6.5.3 Benefícios para o colaborador
+0501 [Normal] Reconhecimento objetivo baseado em dados de desempenho real, não em percepção subjetiva do gestor.
+0502 [Normal] Proteção contra sobrecarga silenciosa: acima de 95% o colaborador aceita sem justificativa ou recusa com registro do motivo.
+0503 [Normal] Portabilidade de carreira: perfil exportável com eficiência comprovada por categoria funciona como diferencial em processos seletivos.
+0504 [Normal] Desenvolvimento direcionado: clareza sobre pontos fortes e oportunidades de melhoria com base em métricas concretas.
+0505 [Heading2] 6.6 Limitações e melhorias propostas
+0506 [Normal] Como limitações da fase atual, destacam-se: a persistência ainda acoplada a um working set em memória (o PostgreSQL guarda o snapshot); a necessidade de validar o modelo de carga e de feedback com equipes reais; e a publicação na loja (EAS, HTTPS da API e contas de teste), que depende de configuração do responsável, não do código. Para demonstração em rede local, o aplicativo pode ser empacotado em APK apontando para a API do computador de desenvolvimento.
+0507 [Normal] Como melhorias futuras, propõe-se: testes end-to-end de interface; normalizar o esquema PostgreSQL além do snapshot JSONB, para múltiplas instâncias da API; e painel analítico avançado.
+0509 [Heading1] 7 CONSIDERAÇÕES FINAIS
+0510 [Normal] Este Trabalho de Graduação apresentou o desenvolvimento do ASCENDRA - SOLUÇÃO DE GESTÃO, uma aplicação mobile voltada à gestão organizacional com foco na prevenção de sobrecarga funcional e no desenvolvimento de perfil profissional baseado em dados.
+0511 [Normal] O projeto partiu da constatação de que as ferramentas existentes organizam tarefas sem considerar a capacidade real dos colaboradores, sem distinguir tipos de demanda e sem gerar evidências objetivas de competência. O ASCENDRA - SOLUÇÃO DE GESTÃO aborda essas lacunas de forma integrada: o motor de carga normaliza capacidade por dia, semana ou mês e torna a sobrecarga visível e negociável, sem impedir a criação do processo; a categorização e o perfil derivado da avaliação — calculado só sobre categorias com dados — orientam a gestão; o histórico mensal cria série de desempenho; e a exportação de perfil pelo próprio usuário viabiliza portabilidade de competências.
+0512 [Normal] A solução demonstra aderência ao objetivo geral e aos objetivos específicos, após o ajuste da especificação inicial ao que foi efetivamente construído (API própria, PostgreSQL, aceite de sobrecarga, capacidade por período e avaliação por processo). A arquitetura em camadas — React Native, Expo, Fastify, PostgreSQL e @ascendra/shared — mostrou-se adequada ao porte do projeto e à publicação futura em loja, sem dependência de BaaS proprietário.
+0513 [Normal] Do ponto de vista acadêmico, o projeto integra conhecimentos de Engenharia de Software, desenvolvimento mobile, API REST, banco de dados relacional, domínio compartilhado, segurança e experiência do usuário, demonstrando a aplicação prática das competências do curso de Análise e Desenvolvimento de Sistemas.
+0514 [Normal] Como trabalhos futuros, propõe-se validar o sistema com equipes reais, ampliar testes de interface, evoluir o esquema do PostgreSQL para operação com várias instâncias da API e concluir a publicação na Google Play.
+0516 [Heading1] REFERÊNCIAS
+0517 [Normal] EXPO. Expo documentation (SDK 56). Disponível em: https://docs.expo.dev/versions/v56.0.0/. Acesso em: 25 set. 2026.
+0518 [Normal] FASTIFY. Fastify documentation. Disponível em: https://fastify.dev/docs/latest/. Acesso em: 25 set. 2026.
+0519 [Normal] POSTGRESQL. PostgreSQL documentation. Disponível em: https://www.postgresql.org/docs/. Acesso em: 25 set. 2026.
+0520 [Normal] LAUDON, K. C.; LAUDON, J. P. Sistemas de informação gerenciais. 11. ed. São Paulo: Pearson Prentice Hall, 2014.
+0521 [Normal] PRESSMAN, R. S.; MAXIM, B. R. Engenharia de software: uma abordagem profissional. 8. ed. Porto Alegre: AMGH, 2016.
+0522 [Normal] REACT NATIVE. React Native documentation. Disponível em: https://reactnative.dev/docs/getting-started. Acesso em: 28 abr. 2026.
+0523 [Normal] SOMMERVILLE, I. Engenharia de software. 9. ed. São Paulo: Pearson Prentice Hall, 2011.
+0524 [Normal] TYPESCRIPT. TypeScript documentation. Disponível em: https://www.typescriptlang.org/docs/. Acesso em: 30 abr. 2026.
+0525 [Normal] ZUSTAND. Zustand documentation. Disponível em: https://docs.pmnd.rs/zustand. Acesso em: 30 abr. 2026.
+0526 [Normal] BLOOM, N.; EIFERT, B.; MAHAJAN, A.; MCKENZIE, D.; ROBERTS, J. Does management matter? Evidence from India. The Quarterly Journal of Economics, v. 126, n. 1, p. 1-51, 2011.
+0527 [Normal] BLOOM, N.; GENAKOS, C.; SADUN, R.; VAN REENEN, J. Management practices across firms and countries. Academy of Management Perspectives, v. 26, n. 1, p. 12-33, 2012.
+0528 [Normal] BRUGGEN, A. An empirical investigation of the relationship between workload and performance. Management Decision, v. 53, n. 10, p. 2377-2389, 2015.
+0529 [Normal] GALLUP. Employee burnout: causes and cures. Washington, D.C.: Gallup, 2020. Disponível em: https://www.gallup.com/workplace/288539/employee-burnout-biggest-myth.aspx. Acesso em: 5 nov. 2026.
+0530 [Normal] WORLD HEALTH ORGANIZATION. Burn-out an “occupational phenomenon”: International Classification of Diseases. Geneva: WHO, 2019. Disponível em: https://www.who.int/news/item/28-05-2019-burn-out-an-occupational-phenomenon-international-classification-of-diseases. Acesso em: 5 nov. 2026.
+0532 [Heading1] APÊNDICE A – TERMO DE ASSINATURA DA ORIENTADORA
+0533 [Normal] Declaro, para fins de entrega do Trabalho de Graduação, que acompanhei o desenvolvimento deste Relatório Técnico-Científico e estou ciente do conteúdo apresentado neste documento.
+0536 [Normal] ______________________________________________
+0537 [Normal] Orientadora: Profª. Esp. Mariangela Ferreira Fuentes Molina
+0539 [Normal] Mogi das Cruzes – SP, 05 de Novembro de 2026.

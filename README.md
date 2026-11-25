@@ -15,7 +15,7 @@ O projeto é um **monorepo** (npm workspaces) com três pacotes: o app (`mobile`
 | Navegação | Expo Router |
 | UI | React Native Paper |
 | Estado | Zustand |
-| Dados (API) | PostgreSQL (working set em memória + snapshot JSONB) |
+| Dados (API) | PostgreSQL relacional (31 tabelas, gravação incremental; working set em memória) |
 | Auth | JWT emitido pela API |
 | PDF | expo-print + expo-sharing |
 | Testes de domínio | Vitest em `@ascendra/shared` (`npm test`) |
@@ -52,7 +52,7 @@ ascendra/                    # Raiz do monorepo (npm workspaces)
 ├── backend/                 # @ascendra/backend — API REST
 │   └── src/
 │       ├── server.ts        # Fastify + CORS + /api + /health
-│       ├── db/              # PostgreSQL (schema + persistência)
+│       ├── db/              # PostgreSQL (esquema relacional, mapeamento e persistência)
 │       ├── store/           # Working set em memória
 │       ├── services/        # Regras de negócio
 │       ├── routes/          # Endpoints REST
@@ -152,8 +152,18 @@ Depois: **`w`** no navegador ou QR no **Expo Go** (SDK 56).
 ```bash
 npm run typecheck:shared
 npm run typecheck:backend
-npm test                      # Vitest em @ascendra/shared
+npm test                      # 240 testes: shared, backend e app (lógica)
+npm run test:coverage         # mesma suíte com cobertura; falha abaixo de 90%
 ```
+
+A suíte de integração com PostgreSQL real usa um banco de teste separado (o nome precisa conter "test"). Sem essa variável, os testes de banco são ignorados:
+
+```powershell
+$env:TEST_DATABASE_URL="postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra_test"
+npm run test:coverage
+```
+
+Cobertura medida: domínio compartilhado 95,9%, backend 90,05% (com a integração) e lógica do app 90,57%. As telas (componentes e rotas) não entram na medição: testá-las exige um ambiente de renderização próprio.
 
 ### Primeiro acesso
 

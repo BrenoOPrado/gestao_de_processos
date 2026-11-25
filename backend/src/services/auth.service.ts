@@ -10,6 +10,7 @@ import { AuthActor, issueToken } from '../security/tokens';
 import { normalizeEmployeePermissions } from '../security/access';
 import { notifyRecipients } from './notifications.service';
 import * as organizations from './organizations.service';
+import { purgeExpiredOffboardings } from './offboarding.service';
 
 export interface AuthResult {
   user: User;
@@ -40,6 +41,8 @@ export async function authenticate(email: string, password: string): Promise<Aut
   }
 
   assertLoginAllowed(normalized);
+  // Contas desligadas há mais de 7 dias já foram removidas quando alguém tenta entrar.
+  purgeExpiredOffboardings();
 
   const stored = db.findUserByEmail(normalized);
   if (!stored) {

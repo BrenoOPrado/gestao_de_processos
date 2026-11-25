@@ -1,16 +1,4 @@
-import {
-  DeadlineRelativeUnit,
-  Process,
-  ProcessActivationStatus,
-  ProcessCategoryFilter,
-  ProcessRecurrence,
-  ProcessScheduleFilter,
-  ProcessScheduleMode,
-  REACTIVE_INSTANCE_MIN_DESCRIPTION,
-  RECURRENCE_LABELS,
-  Step,
-  TaskCategory,
-} from '../types';
+import { DeadlineRelativeUnit, Process, ProcessCategoryFilter, ProcessScheduleFilter, ProcessScheduleMode, Step, TaskCategory } from '../types';
 import { formatDate } from './date-format';
 
 export function isReactiveTemplate(process: Process): boolean {
@@ -34,15 +22,6 @@ export function processMatchesFilters(
   return true;
 }
 
-export function processScheduleLabel(process: {
-  scheduleMode: ProcessScheduleMode;
-  recurrence?: ProcessRecurrence;
-}): string {
-  return process.scheduleMode === 'recurring' && process.recurrence
-    ? RECURRENCE_LABELS[process.recurrence]
-    : 'Ocasional';
-}
-
 export function canUserActivateReactiveTemplate(
   user: { id: string; role: string },
   process: Process,
@@ -50,10 +29,6 @@ export function canUserActivateReactiveTemplate(
   if (!isReactiveTemplate(process)) return false;
   if (user.role === 'manager') return true;
   return (process.activatorIds ?? []).includes(user.id);
-}
-
-export function isReactiveInstance(process: Process): boolean {
-  return process.category === 'reactive' && Boolean(process.templateId);
 }
 
 export function isProcessInWorkload(process: Process): boolean {
@@ -124,14 +99,6 @@ export function getInitialActivationForCategory(
   };
 }
 
-export function validateReactiveActivationDescription(description: string): string | null {
-  const trimmed = description.trim();
-  if (trimmed.length < REACTIVE_INSTANCE_MIN_DESCRIPTION) {
-    return `A descrição da ocorrência deve ter pelo menos ${REACTIVE_INSTANCE_MIN_DESCRIPTION} caracteres.`;
-  }
-  return null;
-}
-
 export function validateUniqueInstanceDescription(
   templateId: string,
   description: string,
@@ -188,8 +155,4 @@ export function cloneStepsForProcess(
       updatedAt: now,
     };
   });
-}
-
-export function markActivationCompleted(process: Process): ProcessActivationStatus {
-  return process.status === 'completed' ? 'completed' : process.activationStatus;
 }

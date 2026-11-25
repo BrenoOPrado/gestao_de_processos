@@ -1,15 +1,6 @@
 import { I18n } from 'i18n-js';
 import { getLocales } from 'expo-localization';
-import {
-  AppLanguageCode,
-  AppLanguagePreference,
-  ProcessRecurrence,
-  ProcessScheduleMode,
-  REACTIVE_INSTANCE_MIN_DESCRIPTION,
-  User,
-  UserPermissions,
-  resolveLanguageCode,
-} from '@/types';
+import { AppLanguageCode, ProcessRecurrence, ProcessScheduleMode, REACTIVE_INSTANCE_MIN_DESCRIPTION, User, UserPermissions } from '@/types';
 import { remainingRestoreDays } from '@/domain/process-deletion';
 import { DATE_FORMAT_LABEL } from '@/domain/date-format';
 import type { StepLabelInfo } from '@/domain/step-labels';
@@ -37,11 +28,6 @@ export function readDeviceLocale(): { languageCode: string | null; languageTag: 
   }
 }
 
-export function resolveAppLanguage(preference?: AppLanguagePreference | string | null): AppLanguageCode {
-  const device = readDeviceLocale();
-  return resolveLanguageCode(preference, device.languageCode, device.languageTag);
-}
-
 export function applyI18nLanguage(language: AppLanguageCode): Translate {
   i18n.locale = language;
   return translate;
@@ -54,13 +40,18 @@ export function createTranslator(language: AppLanguageCode): Translate {
   local.locale = language;
   return (key: string, options?: TranslateOptions) => {
     const result = local.t(key, options);
-    return typeof result === 'string' && result.length > 0 ? result : key;
+    return isUsableText(result) ? result : key;
   };
+}
+
+/** Texto utilizável: vazio ou marcador de chave ausente cai para a própria chave. */
+function isUsableText(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && !value.startsWith('[missing ');
 }
 
 export function translate(key: string, options?: TranslateOptions): string {
   const result = i18n.t(key, options);
-  return typeof result === 'string' && result.length > 0 ? result : key;
+  return isUsableText(result) ? result : key;
 }
 
 export function translateSchedule(

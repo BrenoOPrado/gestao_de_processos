@@ -212,11 +212,6 @@ interface AppState {
   setOnline: (value: boolean) => void;
 }
 
-export const useAppStore = create<AppState>((set) => ({
-  isOnline: true,
-  setOnline: (value) => set({ isOnline: value }),
-}));
-
 export function useCurrentUser(): User | null {
   return useAuthStore((state) => state.session?.profile ?? null);
 }

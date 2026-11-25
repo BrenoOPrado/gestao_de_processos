@@ -71,10 +71,6 @@ export function setApiOffline(value: boolean): void {
   apiOffline = value;
 }
 
-export function isApiOffline(): boolean {
-  return apiOffline;
-}
-
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   if (apiOffline && method !== 'GET') {
@@ -327,6 +323,7 @@ export const api = {
     list: () => request<User[]>('/team'),
     updatePermissions: (userId: string, permissions: UserPermissions) =>
       request<User>(`/users/${userId}/permissions`, { method: 'PATCH', body: permissions }),
+    offboard: (userId: string) => request<User>(`/team/${userId}/offboard`, { method: 'POST' }),
     available: (exclude?: string, threshold?: number) =>
       request<User[]>('/team/available', { query: { exclude, threshold } }),
     relatedProcesses: (userId: string) =>

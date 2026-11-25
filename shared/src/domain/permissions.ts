@@ -35,16 +35,3 @@ export function canManageOwnProcesses(user: Pick<User, 'role' | 'permissions'>):
   const permissions = resolveUserPermissions(user);
   return permissions.createProcesses || permissions.editOwnProcesses || permissions.deleteOwnProcesses;
 }
-
-export function describeGrantedProcessAccess(permissions: UserPermissions): string | null {
-  if (permissions.editOwnProcesses && permissions.deleteOwnProcesses) {
-    return 'Na Gestão você edita, distribui e exclui os processos que criou.';
-  }
-  if (permissions.editOwnProcesses) {
-    return 'Na Gestão você edita e distribui os processos que criou.';
-  }
-  if (permissions.deleteOwnProcesses) {
-    return 'Na Gestão você exclui os processos que criou.';
-  }
-  return null;
-}

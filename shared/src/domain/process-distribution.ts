@@ -8,10 +8,6 @@ import { assignmentRequiresOverloadConsent } from './overload-consent';
 
 export type StepExecutionMode = 'sequential' | 'parallel';
 
-export function formatStepExecutionMode(mode: StepExecutionMode): string {
-  return mode === 'parallel' ? 'paralelo' : 'sequencial';
-}
-
 export interface StepDistributionNode {
   step: Step;
   level: number;

@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { UserPermissions } from '@ascendra/shared';
 import * as processes from '../services/processes.service';
 import * as auth from '../services/auth.service';
+import * as offboarding from '../services/offboarding.service';
 import { getActor, requireManager, requireSelfOrManager } from '../security/auth-guard';
 import { publicRecord } from '../security/feedback-crypto';
 import { listVerifiedRecordsForUser } from '../services/integrity-query';
@@ -11,6 +12,17 @@ export async function teamRoutes(app: FastifyInstance) {
   app.get('/team', async (request) => {
     const actor = getActor(request);
     return processes.getTeam(actor.organizationId);
+  });
+
+  app.post<{ Params: { userId: string } }>('/team/:userId/offboard', async (request, reply) => {
+    const actor = requireManager(request);
+    const user = offboarding.offboardEmployee({
+      managerId: actor.userId,
+      organizationId: actor.organizationId,
+      userId: request.params.userId,
+    });
+    reply.code(200);
+    return user;
   });
 
   app.patch<{ Params: { userId: string }; Body: Partial<UserPermissions> }>(

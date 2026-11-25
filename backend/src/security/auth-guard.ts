@@ -1,5 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
-import { UserRole } from '@ascendra/shared';
+import { isOffboardedRouteAllowed, UserRole } from '@ascendra/shared';
+import * as db from '../db';
 import { forbidden, unauthorized } from '../errors';
 import { assertUserInOrganization } from './tenant';
 import { AuthActor, verifyToken } from './tokens';
@@ -39,9 +40,22 @@ export async function authenticateRequest(request: FastifyRequest, _reply: Fasti
     throw unauthorized('Faça login para continuar.');
   }
 
+  let actor: AuthActor;
   try {
-    request.auth = verifyToken(token);
+    actor = verifyToken(token);
   } catch (error) {
     throw unauthorized(error instanceof Error ? error.message : 'Sessão inválida.');
   }
+
+  // A conta removida (ou desligada e expirada) perde a sessão imediatamente.
+  const user = db.findUserById(actor.userId);
+  if (!user || user.organizationId !== actor.organizationId) {
+    throw unauthorized('Sessão inválida.');
+  }
+  // Colaborador desligado só acessa o próprio perfil e o PDF (ver OFFBOARDED_ALLOWED_ROUTES).
+  if (user.offboardedAt && !isOffboardedRouteAllowed(request.method, request.routeOptions.url ?? '')) {
+    throw forbidden('Sua conta foi desligada desta organização. Você ainda pode exportar seu perfil em PDF.');
+  }
+
+  request.auth = actor;
 }

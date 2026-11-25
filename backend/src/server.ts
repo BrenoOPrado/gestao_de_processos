@@ -15,6 +15,9 @@ import { bootstrapSecurity } from './security/bootstrap';
 import { ensureReviewerAccount } from './security/reviewer-seed';
 import { initSecuritySecrets } from './security/secrets';
 import { registerPublicPages } from './public-pages';
+import { purgeExpiredOffboardings } from './services/offboarding.service';
+
+const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
 export function buildServer() {
   const app = Fastify({
@@ -82,6 +85,10 @@ async function start() {
   await ensureReviewerAccount();
   await persistWorkingDatabase();
   const app = buildServer();
+  const purgeTimer = setInterval(() => {
+    if (purgeExpiredOffboardings() > 0) void persistWorkingDatabase();
+  }, PURGE_INTERVAL_MS);
+  purgeTimer.unref();
   app.log.info(`Persistência PostgreSQL em ${storage.target}`);
   const shutdown = async () => {
     try {

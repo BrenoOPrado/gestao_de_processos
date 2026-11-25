@@ -12,15 +12,6 @@ export const MANAGEMENT_REVIEW_PROMPT_MIN = 8;
 export const MANAGEMENT_REVIEW_PROMPT_MAX = 180;
 export const MANAGEMENT_REVIEW_ANONYMOUS_MIN_RESPONSES = 2;
 
-export const MANAGEMENT_REVIEW_FREQUENCY_LABELS: Record<ManagementReviewFrequency, string> = {
-  manual: 'Somente manual',
-  weekly: 'Semanal',
-  monthly: 'Mensal',
-  quarterly: 'Trimestral',
-  semiannual: 'Semestral',
-  annual: 'Anual',
-};
-
 export const MANAGEMENT_REVIEW_FREQUENCIES: ManagementReviewFrequency[] = [
   'manual',
   'weekly',

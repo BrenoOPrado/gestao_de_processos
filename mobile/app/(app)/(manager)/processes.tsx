@@ -660,7 +660,7 @@ function ProcessListItem({
       ]}
     >
       <Pressable onPress={onToggleExpand} style={styles.collapsedRow}>
-        <Text style={styles.processTitle} numberOfLines={expanded ? 3 : 1}>
+        <Text style={styles.processTitle} numberOfLines={expanded ? 3 : 2}>
           {process.title}
         </Text>
         <CategoryTag category={process.category} />

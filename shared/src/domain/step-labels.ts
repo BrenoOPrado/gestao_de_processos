@@ -27,6 +27,20 @@ function parentHadParallelSiblings(parentId: string, steps: Step[], levels: Map<
 }
 
 /**
+ * Os pais formam ramos paralelos quando têm as mesmas dependências entre si
+ * (ex.: 2-A e 2-B dependem de 1). Pais de níveis diferentes não se combinam.
+ */
+function parentsAreParallelBranches(parentIds: string[], steps: Step[]): boolean {
+  const keys = new Set(
+    parentIds.map((parentId) => {
+      const parent = steps.find((step) => step.id === parentId);
+      return [...(parent?.dependsOn ?? [])].sort().join('|');
+    }),
+  );
+  return keys.size === 1;
+}
+
+/**
  * Gera rótulos como: 1, 2-A, 2-B, 3-A, 3-AB, 4
  * com base em nível topológico e dependências paralelas.
  */
@@ -59,7 +73,8 @@ export function computeStepDisplayLabels(steps: Step[]): Map<string, StepLabelIn
 
         if (sorted.length > 1) {
           suffix = `-${String.fromCharCode(65 + index)}`;
-        } else if (step.dependsOn.length > 1) {
+        } else if (step.dependsOn.length > 1 && parentsAreParallelBranches(step.dependsOn, steps)) {
+          // Convergência de ramos paralelos (ex.: 3-AB depende de 2-A e 2-B).
           const merged = step.dependsOn
             .map((parentId) => extractBranchSuffix(shortLabels.get(parentId) ?? ''))
             .filter(Boolean)
@@ -94,12 +109,4 @@ export function computeStepDisplayLabels(steps: Step[]): Map<string, StepLabelIn
   });
 
   return result;
-}
-
-export function formatStepDependencyHint(info: StepLabelInfo): string | null {
-  if (info.dependsOnLabels.length === 0) return null;
-  if (info.dependsOnLabels.length === 1) {
-    return `Depende da etapa ${info.dependsOnLabels[0]}`;
-  }
-  return `Depende das etapas ${info.dependsOnLabels.join(' e ')}`;
 }

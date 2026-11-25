@@ -45,14 +45,6 @@ export function remainingRestoreDays(restoreUntil?: string, now = new Date()): n
   return Math.max(0, Math.ceil(ms / (24 * 60 * 60 * 1000)));
 }
 
-/** Contagem regressiva do prazo de 7 dias, somente em dias. */
-export function formatRestoreCountdown(until?: string, now = new Date()): string {
-  const days = remainingRestoreDays(until, now);
-  if (!until || days <= 0) return 'Prazo encerrado';
-  if (days === 1) return '1 dia restante';
-  return `${days} dias restantes`;
-}
-
 export function isPendingDeletion(process: Process, now = new Date()): boolean {
   return Boolean(process.deletedAt) && isRestoreWindowOpen(process.restoreUntil, now);
 }

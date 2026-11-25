@@ -9,12 +9,14 @@ import { useAuthStore, useNotificationStore, useProcessesStore } from '@/stores'
 import { useAppTheme } from '@/theme';
 import { useI18n } from '@/i18n';
 import { useOffline } from '@/offline/OfflineProvider';
+import { OffboardedNotice } from '@/components/offboarding/OffboardedNotice';
 
 /** Só o inbox faz polling; o restante atualiza em foco/ação. */
 const NOTIFICATION_POLL_MS = 4000;
 
 export default function AppLayout() {
   const userId = useAuthStore((state) => state.session?.profile.id);
+  const offboarded = useAuthStore((state) => Boolean(state.session?.profile.offboardedAt));
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const version = useProcessesStore((state) => state.version);
   const refreshNotifications = useNotificationStore((state) => state.refresh);
@@ -30,12 +32,12 @@ export default function AppLayout() {
   }, [userId, version, refreshUser]);
 
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!userId || offboarded) return undefined;
     void refreshNotifications();
-  }, [userId, version, refreshNotifications]);
+  }, [userId, offboarded, version, refreshNotifications]);
 
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!userId || offboarded) return undefined;
 
     let cancelled = false;
     let inFlight = false;
@@ -67,7 +69,7 @@ export default function AppLayout() {
       if (timer) clearInterval(timer);
       subscription.remove();
     };
-  }, [userId, refreshNotifications]);
+  }, [userId, offboarded, refreshNotifications]);
 
   const onNotificationsPress = useCallback(() => {
     setShowAccountMenu(false);
@@ -85,6 +87,10 @@ export default function AppLayout() {
 
   if (!userId) {
     return <Redirect href="/(auth)/login" />;
+  }
+
+  if (offboarded) {
+    return <OffboardedNotice />;
   }
 
   return (

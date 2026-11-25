@@ -8,10 +8,10 @@ import { BackButton } from '@/components/layout/BackButton';
 import { employeeHomeHref } from '@/navigation/safe-back';
 import { Avatar } from '@/components/ui/Avatar';
 import { exportEfficiencyProfilePdf } from '@/services/profile-export.service';
-import { listUserFeedbackAudit } from '@/services/feedback.service';
-import { getTeamEfficiency, listRelatedProcessesForUser } from '@/services/processes.service';
+import { listRelatedProcessesForUser } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
 import { useAsyncData } from '@/hooks/useApi';
+import { useEfficiencyProfile } from '@/hooks/useEfficiencyProfile';
 import { useAppTheme } from '@/theme';
 import {
   countLabel,
@@ -132,14 +132,7 @@ export default function ProfileScreen() {
     preventive: false,
   });
 
-  const { data: efficiency = EMPTY_CATEGORY_EFFICIENCY } = useAsyncData(
-    () => (user ? getTeamEfficiency(user.id) : Promise.resolve(EMPTY_CATEGORY_EFFICIENCY)),
-    [user?.id, version],
-  );
-  const { data: auditRecords = [] } = useAsyncData(
-    () => (user ? listUserFeedbackAudit(user.id) : Promise.resolve([])),
-    [user?.id, version],
-  );
+  const { profile, efficiency, auditRecords } = useEfficiencyProfile(user, version);
   const { data: allProcesses = [] } = useAsyncData(
     () => (user ? listRelatedProcessesForUser(user.id) : Promise.resolve([])),
     [user?.id, version],
@@ -154,22 +147,6 @@ export default function ProfileScreen() {
     };
   }, [auditRecords, allProcesses, t]);
 
-  const profile: EfficiencyProfile | null = useMemo(() => {
-    if (!user) return null;
-    const auditCount = auditRecords.length;
-    return {
-      userId: user.id,
-      activeEfficiency: efficiency.active,
-      reactiveEfficiency: efficiency.reactive,
-      preventiveEfficiency: efficiency.preventive,
-      totalCompletedTasks: auditCount,
-      isAvailable: auditCount >= 10,
-      tasksRemaining: Math.max(0, 10 - auditCount),
-      periodStart: 'Jan/2026',
-      periodEnd: 'Jun/2026',
-      updatedAt: new Date().toISOString(),
-    };
-  }, [user, efficiency, auditRecords]);
 
   if (!user || !profile) return null;
 

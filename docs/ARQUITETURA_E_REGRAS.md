@@ -618,6 +618,20 @@ Dashboard → GET /analytics/monthly-efficiency
 
 Processos finalizados não entram nesta tela: o histórico fica em **Processos**.
 
+### 7.9 Desligamento de colaborador (gestor)
+
+```
+Equipe → Desligar colaborador → confirmação
+      → etapas em andamento: sai da lista de responsáveis; se for o único, a etapa volta a pendente
+      → conta desligada: login permitido, acesso só a perfil e PDF
+      → 7 dias depois: conta removida (e-mail livre para outra organização)
+```
+
+- O colaborador desligado vê o aviso de desligamento e o botão de exportar o PDF do perfil.
+- As rotas da organização retornam 403 para ele; `/auth/me`, a prévia de exclusão, a exclusão da própria conta e os dados de eficiência e registros continuam disponíveis.
+- Fora da equipe ativa, ele não aparece em listas, cargas nem seletores de responsáveis. O histórico de avaliações é mantido.
+- A remoção roda no login e a cada hora. Ela apaga apenas a conta de acesso.
+
 ### 7.8 Exclusão de processo (gestor)
 
 ```
@@ -659,12 +673,29 @@ Gestão de Processos → Excluir → DeleteProcessModal
 
 ## 10. Persistência
 
-A API usa **PostgreSQL** como fonte durável. Os serviços continuam falando só com `backend/src/db` — as mesmas funções de antes. Um banco vazio permanece vazio até o primeiro cadastro.
+A API usa **PostgreSQL** como fonte durável, com **esquema relacional**: cada entidade tem colunas próprias, sem JSON. Os serviços continuam falando só com `backend/src/db`. Um banco vazio permanece vazio até o primeiro cadastro.
 
 ```
 serviços  →  backend/src/db (contrato)  →  working set (backend/src/store)
-                                         →  PostgreSQL (schema + payload JSONB)
+                                         ↕  mapeamento (backend/src/db/relational)
+                                         →  PostgreSQL (31 tabelas relacionais)
 ```
+
+**Modelo relacional.** A especificação em `backend/src/db/relational/spec.ts` descreve as 20 entidades e gera tudo o resto:
+
+- 20 tabelas de entidade (usuários, processos, etapas, atribuições, notificações, avaliações…), cada uma com chave primária `id` e colunas tipadas (texto, número, booleano).
+- 11 tabelas-filhas para listas e objetos aninhados: dependências e responsáveis de etapa, conclusões por responsável, atribuições de feedback, tópicos e respostas da avaliação da gestão, metadados de notificação.
+- Chaves estrangeiras com `ON DELETE CASCADE` (filhos somem com o pai) e índices em todas as colunas `*_id`.
+- Índices únicos: e-mail sem diferenciar maiúsculas, hash do convite, uma resposta por ciclo e respondente.
+- `organization_id` em todas as tabelas de negócio, para o isolamento entre empresas.
+
+**Gravação incremental.** A cada resposta, o servidor compara o estado atual com o último gravado e envia só as linhas novas, alteradas ou removidas, em **uma transação**. Não há mais regravação do banco inteiro.
+
+**Leitura.** Na inicialização, as tabelas são lidas e montadas de volta no working set. A ida e volta é testada: `npm test` verifica que cada campo da especificação sobrevive ao mapeamento, que campos opcionais ausentes continuam ausentes e que os campos criptografados são cifrados no banco.
+
+**Migração.** Bancos no esquema anterior (JSONB) são convertidos uma única vez, na primeira inicialização da versão 3, e as tabelas antigas são removidas na mesma operação.
+
+**Limitação conhecida.** As regras de negócio ainda consultam o working set em memória, e não SQL. Por isso a API continua sendo uma única instância: duas instâncias não enxergam as alterações uma da outra em tempo real.
 
 Conexão (`DATABASE_URL` em `backend/.env`):
 
@@ -678,7 +709,7 @@ Conexão (`DATABASE_URL` em `backend/.env`):
 |------|----------|
 | Senhas | scrypt (nunca texto plano após o bootstrap) |
 | Notas/comentários de feedback e justificativas da avaliação coletiva | AES-256-GCM (`DATA_SECRET`) |
-| Comentários, impedimentos e mensagens de sobrecarga | AES-256-GCM no payload do PostgreSQL |
+| Comentários, impedimentos e mensagens de sobrecarga | AES-256-GCM nas colunas cifradas do PostgreSQL |
 | Convites | só o hash do token é guardado |
 | Eficiência individual | HMAC de integridade no servidor |
 | Isolamento entre empresas | `organization_id` em toda tabela de negócio + JWT |
@@ -687,7 +718,7 @@ Consultas usam statements parametrizados. A senha do banco não vai para o git.
 
 ### Working set (`backend/src/store`)
 
-O working set em memória (mutações e `rehydrateDatabase()`) vive em `backend/src/store`. O PostgreSQL persiste o snapshot JSONB **após cada resposta** (a API espera a gravação terminar) e de novo ao encerrar (SIGINT/SIGTERM). O disco do Postgres é o volume Docker `ascendra-pg` — sobrevive a reinício do PC e a `docker compose down`. Só zera com `docker compose down -v` ou `DATABASE_RESET=1`. Não há pasta `mock/` nem seed de demonstração: o banco começa vazio.
+O working set em memória (mutações e `rehydrateDatabase()`) vive em `backend/src/store`. A gravação relacional acontece **após cada resposta** (a API espera a gravação terminar) e de novo ao encerrar (SIGINT/SIGTERM). O disco do Postgres é o volume Docker `ascendra-pg` — sobrevive a reinício do PC e a `docker compose down`. Só zera com `docker compose down -v` ou `DATABASE_RESET=1`. Não há pasta `mock/` nem seed de demonstração: o banco começa vazio.
 
 No clone em outro aparelho, o código e os `.env.example` vão no Git. Não vão: `node_modules`, `.env` local, cofre `%LOCALAPPDATA%\Ascendra`, volume do Postgres, keystores. Copie os examples e rode `npm run dev`. Commite a partir de `ascendra/` (é o repositório do projeto).
 
@@ -909,7 +940,7 @@ Padrão único do projeto:
 1. **Front/back separados** — o app consome a API; regras robustas e dados ficam no back-end
 2. **Domínio compartilhado** — `@ascendra/shared` evita duplicação; permanece um pacote próprio (sem UI e sem I/O)
 3. **Repositório plugável** — serviços/rotas não conhecem PostgreSQL; só `backend/src/db` fala com o banco
-4. **Working set no backend** — `backend/src/store` é memória de trabalho; o Postgres é o snapshot
+4. **Working set no backend** — `backend/src/store` é memória de trabalho; o Postgres guarda o modelo relacional, com gravação incremental
 5. **Fatores de feedback configuráveis** — constantes em `shared/src/types.ts`
 6. **Grafo de etapas** — `dependsOn` suporta paralelismo e convergência sem alterar o modelo
 7. **Rastreabilidade** — toda nota derivada guarda motivo e fórmula aplicada

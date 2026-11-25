@@ -1,13 +1,4 @@
-import {
-  OVERLOAD_CONSENT_THRESHOLD,
-  OVERLOAD_WARNING_THRESHOLD,
-  TaskCategory,
-  CapacityStatus,
-  CapacityPeriod,
-  MIN_TASKS_FOR_PROFILE,
-  WEEKLY_WORK_HOURS,
-  Step,
-} from '../types';
+import { CapacityPeriod, MIN_TASKS_FOR_PROFILE, WEEKLY_WORK_HOURS, Step } from '../types';
 import { isUserAssignedToStep, getStepHoursPerAssignee, hasStepTimeEstimate } from './step-assignees';
 import { parseDate } from './date-format';
 
@@ -134,9 +125,6 @@ export function calculateProcessUrgency(input: ProcessUrgencyInput, applyUrgency
   return Number((ratio * 100).toFixed(2));
 }
 
-/** @deprecated Use calculateProcessUrgency */
-export const calculateProcessWeight = calculateProcessUrgency;
-
 /**
  * Peso da etapa = (horas da etapa ÷ horas disponíveis até o prazo do processo) × 100.
  * Etapas concluídas têm peso zero.
@@ -224,65 +212,6 @@ export function calculateCapacityPercentage(
 ): number {
   if (maxCapacityHours <= 0) return 100;
   return Math.min(Math.round((currentLoadHours / maxCapacityHours) * 100), 150);
-}
-
-export function getCapacityStatus(percentage: number): CapacityStatus {
-  if (percentage >= OVERLOAD_CONSENT_THRESHOLD) return 'overloaded';
-  if (percentage >= OVERLOAD_WARNING_THRESHOLD) return 'warning';
-  return 'available';
-}
-
-export function validateAssignment(
-  capacity: CapacityInput,
-  additionalWeightedHours: number,
-): AssignmentValidation {
-  const projectedLoadHours = capacity.currentLoadHours + additionalWeightedHours;
-  const projectedPercentage = calculateCapacityPercentage(
-    projectedLoadHours,
-    capacity.maxCapacityHours,
-  );
-  const requiresConsent = projectedPercentage >= OVERLOAD_CONSENT_THRESHOLD;
-
-  return {
-    allowed: true,
-    requiresConsent,
-    projectedLoadHours,
-    projectedPercentage,
-    reason: requiresConsent
-      ? `Capacidade em ${projectedPercentage}%. O colaborador precisa aceitar ou recusar.`
-      : undefined,
-  };
-}
-
-/**
- * Eficiência = (tempo estimado / tempo real) × 100, limitado a 100%.
- */
-export function calculateTaskEfficiency(estimatedHours: number, actualHours: number): number {
-  if (actualHours <= 0) return 0;
-  return Math.min(Math.round((estimatedHours / actualHours) * 100), 100);
-}
-
-export function aggregateEfficiencyByCategory(
-  performances: Array<{ category: TaskCategory; efficiency: number }>,
-): Record<TaskCategory, number> {
-  const buckets: Record<TaskCategory, number[]> = {
-    active: [],
-    reactive: [],
-    preventive: [],
-  };
-
-  performances.forEach((item) => {
-    buckets[item.category].push(item.efficiency);
-  });
-
-  const average = (values: number[]) =>
-    values.length === 0 ? 0 : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
-
-  return {
-    active: average(buckets.active),
-    reactive: average(buckets.reactive),
-    preventive: average(buckets.preventive),
-  };
 }
 
 export function isProfileAvailable(completedTasks: number): boolean {

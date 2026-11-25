@@ -2,8 +2,6 @@ import { AppLanguageCode, AppLanguagePreference } from '../types';
 
 export const APP_LANGUAGE_PREFERENCES: AppLanguagePreference[] = ['system', 'pt', 'en'];
 
-export const APP_LANGUAGE_CODES: AppLanguageCode[] = ['pt', 'en'];
-
 export const DEFAULT_LANGUAGE_PREFERENCE: AppLanguagePreference = 'system';
 
 export const FALLBACK_LANGUAGE: AppLanguageCode = 'pt';

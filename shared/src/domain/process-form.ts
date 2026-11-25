@@ -70,7 +70,12 @@ export function createEmptyForm(): ProcessFormValues {
 }
 
 export function parseEstimatedHours(value: string): number {
-  return Number(value.replace(',', '.'));
+  return Number(text(value).replace(',', '.'));
+}
+
+/** Texto seguro: entradas de outro tipo (número, nulo) viram texto vazio e caem na validação. */
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
 export function shouldWarnLongProcess(stepCount: number): boolean {
@@ -88,7 +93,27 @@ export function applyProcessAssigneesToSteps(
   }));
 }
 
-export function validateProcessForm(values: ProcessFormValues): string[] {
+/** Tipos inesperados vindos da API viram campos vazios, para a validação responder com mensagens e não falhar. */
+function normalizeFormValues(input: ProcessFormValues): ProcessFormValues {
+  const steps = Array.isArray(input.steps) ? input.steps : [];
+  return {
+    ...input,
+    title: text(input.title),
+    description: text(input.description),
+    recurrence: input.recurrence,
+    deadline: text(input.deadline),
+    deadlineRelativeValue: text(input.deadlineRelativeValue),
+    steps: steps.map((step) => ({
+      ...step,
+      title: text(step?.title),
+      description: text(step?.description),
+      estimatedHours: text(step?.estimatedHours),
+    })),
+  };
+}
+
+export function validateProcessForm(input: ProcessFormValues): string[] {
+  const values = normalizeFormValues(input);
   const errors: string[] = [];
 
   if (!values.title.trim()) errors.push('Informe o nome do processo.');

@@ -76,12 +76,3 @@ export function monthShort(month: string): string {
   const index = Number(part) - 1;
   return MONTH_SHORT_NAMES[index] ?? month;
 }
-
-/** ISO ou `YYYY-MM` → `jan/2026`. */
-export function formatMonthYear(value: string): string {
-  const datePart = value.length <= 7 ? `${value}-01` : value;
-  const date = new Date(datePart);
-  if (Number.isNaN(date.getTime())) return value;
-  const month = MONTH_SHORT_NAMES[date.getUTCMonth()] ?? String(date.getUTCMonth() + 1);
-  return `${month}/${date.getUTCFullYear()}`;
-}

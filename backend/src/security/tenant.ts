@@ -28,15 +28,9 @@ export function assertProcessInOrganization(processId: string, organizationId: s
   return process;
 }
 
-export function employeesInOrganization(organizationId: string) {
-  return db.listUsers()
-    .filter((user) => user.organizationId === organizationId && user.role === 'employee')
-    .map(db.toPublicUser);
-}
-
 export function membersInOrganization(organizationId: string) {
   return db.listUsers()
-    .filter((user) => user.organizationId === organizationId)
+    .filter((user) => user.organizationId === organizationId && !user.offboardedAt)
     .map(db.toPublicUser);
 }
 

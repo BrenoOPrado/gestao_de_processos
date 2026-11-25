@@ -6,7 +6,6 @@ import { useFocusEffect } from 'expo-router';
 import { Card } from '@/components/ui/Card';
 import { CategoryTag } from '@/components/ui/CategoryTag';
 import { ActivityFeedbackModal } from '@/components/process/ActivityFeedbackModal';
-import { spacing } from '@/config/theme';
 import { useAppTheme } from '@/theme';
 import { formatStepLabel, useI18n } from '@/i18n';
 import {

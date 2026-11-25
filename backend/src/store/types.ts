@@ -48,8 +48,6 @@ export interface IndividualProcessRecord {
   disregarded?: boolean;
 }
 
-export type MockOrganization = Organization;
-
 /** Processo com etapas embutidas para leitura conveniente. */
 export interface ProcessWithSteps extends Process {
   steps: Step[];

@@ -75,10 +75,3 @@ export function updateOrganization(
 
   return toPublicOrganization(db.replaceOrganization(next));
 }
-
-export function updateEffortUnitLabel(
-  actor: Pick<User, 'id' | 'role' | 'organizationId'>,
-  rawLabel: string,
-): Organization {
-  return updateOrganization(actor, { effortUnitLabel: rawLabel });
-}

@@ -8,7 +8,8 @@
     "dev": "ts-node-dev --respawn --transpile-only --watch src,.env -r tsconfig-paths/register src/server.ts",
     "build": "tsup src/server.ts --format cjs --clean --sourcemap --external pg",
     "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ascendra/shared": "*",

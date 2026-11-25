@@ -1,5 +1,4 @@
 import { Step, User } from '../types';
-import { formatEffortValue } from './effort-unit';
 
 /** Retorna todos os responsáveis da etapa (suporta múltiplos). */
 export function getStepAssigneeIds(step: Step): string[] {
@@ -26,16 +25,6 @@ export function getStepHoursPerAssignee(step: Step): number {
   return Number((step.estimatedHours / count).toFixed(2));
 }
 
-export function formatStepHoursLabel(step: Step, unitLabel?: string | null): string {
-  if (!hasStepTimeEstimate(step)) return 'Sem estimativa';
-  return `${formatEffortValue(step.estimatedHours, unitLabel)} estimados`;
-}
-
-export function formatAssigneeNames(ids: string[], teamById: Record<string, string>): string {
-  if (ids.length === 0) return 'Não atribuído';
-  return ids.map((id) => teamById[id] ?? id).join(', ');
-}
-
 /** Filtra membros da equipe por qualquer parte do nome ou do cargo. */
 export function filterTeamBySearch(team: User[], query: string): User[] {
   const normalized = query.trim().toLowerCase();
@@ -58,10 +47,6 @@ export function sortAssignableMembers(team: User[], currentUserId?: string): Use
     if (a.role !== b.role) return a.role === 'manager' ? -1 : 1;
     return a.name.localeCompare(b.name, 'pt-BR');
   });
-}
-
-export function formatAssignableMemberName(member: User, currentUserId?: string): string {
-  return currentUserId && member.id === currentUserId ? `${member.name} (você)` : member.name;
 }
 
 /** Índice estável no avatar com base na posição original da equipe. */

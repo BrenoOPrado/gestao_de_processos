@@ -1,41 +1,38 @@
-import { createHash } from 'crypto';
 import { Pool, type PoolClient } from 'pg';
 import { encryptText, decryptText } from '../security/feedback-crypto';
 import { applyPersistedDatabase, MOCK_DATABASE, sanitizeMockNotifications } from '../store';
-import type { MockDatabase, MockUser } from '../store/types';
+import type { MockDatabase } from '../store/types';
 import { config } from '../config';
-import { SCHEMA_SQL, SCHEMA_VERSION } from './schema';
+import { META_SQL, SCHEMA_SQL, SCHEMA_VERSION } from './schema';
+import {
+  encryptRow,
+  flattenTables,
+  fromRows,
+  toRows,
+  type Row,
+  type RowSet,
+  type SqlTable,
+  type StorageCodec,
+} from './relational/mapper';
+import { dropLegacyTables, hasLegacySchema, loadLegacyDatabase } from './relational/legacy';
 
 const DEFAULT_DATABASE_URL = 'postgresql://ascendra:ascendra@127.0.0.1:5432/ascendra';
 const CONNECT_ATTEMPTS = 60;
 const CONNECT_WAIT_MS = 1000;
 
-let pool: Pool | null = null;
-let lastSnapshotHash = '';
-let persistChain: Promise<void> = Promise.resolve();
+const ENCRYPTING_CODEC: StorageCodec = {
+  encrypt: (value) => encryptText(value) ?? value,
+  decrypt: (value) => decryptText(value) ?? value,
+};
 
-const WIPE_TABLES = [
-  'management_review_responses',
-  'management_review_cycles',
-  'management_review_settings',
-  'management_review_topics',
-  'overload_consents',
-  'deletion_consents',
-  'activity_feedbacks',
-  'inherited_problems',
-  'notifications',
-  'proxy_completion_consents',
-  'step_comments',
-  'monthly_history',
-  'task_performances',
-  'individual_records',
-  'assignments',
-  'steps',
-  'processes',
-  'invites',
-  'users',
-  'organizations',
-] as const;
+const TABLES: SqlTable[] = flattenTables();
+
+/** Estado da última gravação: tabela → id → linha serializada (valores em claro). */
+type RowState = Map<string, Map<string, string>>;
+
+let pool: Pool | null = null;
+let rowState: RowState = new Map();
+let persistChain: Promise<void> = Promise.resolve();
 
 export function resolveDatabaseUrl(): string {
   return (process.env.DATABASE_URL?.trim() || config.databaseUrl || DEFAULT_DATABASE_URL).trim();
@@ -76,77 +73,11 @@ async function waitForDatabase(active: Pool): Promise<void> {
   );
 }
 
-function parsePayload<T>(payload: unknown): T {
-  if (typeof payload === 'string') return JSON.parse(payload) as T;
-  return payload as T;
-}
-
-function stringifyPayload(value: unknown): string {
-  return JSON.stringify(value);
-}
-
-function userOrg(db: MockDatabase): Map<string, string> {
-  return new Map(db.users.map((user) => [user.id, user.organizationId]));
-}
-
-function processOrg(db: MockDatabase): Map<string, string> {
-  return new Map(db.processes.map((process) => [process.id, process.organizationId]));
-}
-
-function orgOfUser(users: Map<string, string>, userId?: string): string {
-  return (userId && users.get(userId)) || '';
-}
-
-function orgOfProcess(processes: Map<string, string>, processId?: string): string {
-  return (processId && processes.get(processId)) || '';
-}
-
-function encryptClone<T>(item: T, fields: string[]): T {
-  const next: Record<string, unknown> = { ...(item as Record<string, unknown>) };
-  for (const field of fields) {
-    const value = next[field];
-    if (typeof value === 'string' && value.length > 0) {
-      next[field] = encryptText(value) ?? value;
-    }
-  }
-  return next as T;
-}
-
-function decryptClone<T>(item: T, fields: string[]): T {
-  const next: Record<string, unknown> = { ...(item as Record<string, unknown>) };
-  for (const field of fields) {
-    const value = next[field];
-    if (typeof value === 'string' && value.length > 0) {
-      next[field] = decryptText(value) ?? value;
-    }
-  }
-  return next as T;
-}
-
-function forStorage(snapshot: MockDatabase): MockDatabase {
-  return {
-    ...snapshot,
-    stepComments: snapshot.stepComments.map((item) => encryptClone(item, ['content'])),
-    inheritedProblems: snapshot.inheritedProblems.map((item) =>
-      encryptClone(item, ['description', 'managerNote']),
-    ),
-    overloadConsents: snapshot.overloadConsents.map((item) => encryptClone(item, ['message'])),
-  };
-}
-
-function fromStorage(snapshot: MockDatabase): MockDatabase {
-  return {
-    ...snapshot,
-    stepComments: snapshot.stepComments.map((item) => decryptClone(item, ['content'])),
-    inheritedProblems: snapshot.inheritedProblems.map((item) =>
-      decryptClone(item, ['description', 'managerNote']),
-    ),
-    overloadConsents: snapshot.overloadConsents.map((item) => decryptClone(item, ['message'])),
-  };
-}
-
-function snapshotHash(snapshot: MockDatabase): string {
-  return createHash('sha256').update(stringifyPayload(snapshot)).digest('hex');
+async function writeMeta(client: Pool | PoolClient, key: string, value: string): Promise<void> {
+  await client.query(
+    'INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+    [key, value],
+  );
 }
 
 async function readMeta(client: Pool | PoolClient, key: string): Promise<string | undefined> {
@@ -154,266 +85,87 @@ async function readMeta(client: Pool | PoolClient, key: string): Promise<string 
   return result.rows[0]?.value;
 }
 
-async function writeMeta(client: PoolClient, key: string, value: string): Promise<void> {
-  await client.query(
-    'INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
-    [key, value],
-  );
-}
-
 async function countOrganizations(client: Pool | PoolClient): Promise<number> {
-  const result = await client.query<{ total: string }>('SELECT COUNT(*)::int AS total FROM organizations');
+  const result = await client.query<{ total: number }>('SELECT COUNT(*)::int AS total FROM organizations');
   return Number(result.rows[0]?.total ?? 0);
 }
 
-async function insertAll(client: PoolClient, snapshot: MockDatabase): Promise<void> {
-  const stored = forStorage(snapshot);
-  const users = userOrg(stored);
-  const processes = processOrg(stored);
+// ─── Estado e diferenças ──────────────────────────────────────────────────────
 
-  const run = (sql: string, params: unknown[]) => client.query(sql, params);
-
-  for (const organization of stored.organizations) {
-    await run('INSERT INTO organizations (id, name, payload) VALUES ($1, $2, $3::jsonb)', [
-      organization.id,
-      organization.name,
-      stringifyPayload(organization),
-    ]);
+function computeState(rows: RowSet): RowState {
+  const state: RowState = new Map();
+  for (const table of TABLES) {
+    const byId = new Map<string, string>();
+    for (const row of rows[table.name] ?? []) byId.set(String(row.id), JSON.stringify(row));
+    state.set(table.name, byId);
   }
-
-  for (const user of stored.users) {
-    await run('INSERT INTO users (id, organization_id, email, role, payload) VALUES ($1, $2, $3, $4, $5::jsonb)', [
-      user.id,
-      user.organizationId,
-      user.email,
-      user.role,
-      stringifyPayload(user),
-    ]);
-  }
-
-  for (const invite of stored.invites) {
-    await run(
-      'INSERT INTO invites (id, organization_id, email, token_hash, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [invite.id, invite.organizationId, invite.email, invite.tokenHash, stringifyPayload(invite)],
-    );
-  }
-
-  for (const process of stored.processes) {
-    await run(
-      'INSERT INTO processes (id, organization_id, manager_id, status, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [process.id, process.organizationId, process.managerId, process.status, stringifyPayload(process)],
-    );
-  }
-
-  for (const step of stored.steps) {
-    await run('INSERT INTO steps (id, process_id, organization_id, payload) VALUES ($1, $2, $3, $4::jsonb)', [
-      step.id,
-      step.processId,
-      orgOfProcess(processes, step.processId),
-      stringifyPayload(step),
-    ]);
-  }
-
-  for (const assignment of stored.assignments) {
-    await run(
-      'INSERT INTO assignments (id, process_id, step_id, organization_id, assignee_id, payload) VALUES ($1, $2, $3, $4, $5, $6::jsonb)',
-      [
-        assignment.id,
-        assignment.processId,
-        assignment.stepId,
-        orgOfProcess(processes, assignment.processId) || orgOfUser(users, assignment.assigneeId),
-        assignment.assigneeId,
-        stringifyPayload(assignment),
-      ],
-    );
-  }
-
-  for (const record of stored.individualRecords) {
-    await run(
-      'INSERT INTO individual_records (id, organization_id, user_id, process_id, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [
-        record.id,
-        orgOfUser(users, record.userId) || orgOfProcess(processes, record.processId),
-        record.userId,
-        record.processId,
-        stringifyPayload(record),
-      ],
-    );
-  }
-
-  for (const performance of stored.taskPerformances) {
-    await run('INSERT INTO task_performances (id, organization_id, user_id, payload) VALUES ($1, $2, $3, $4::jsonb)', [
-      performance.id,
-      orgOfUser(users, performance.userId),
-      performance.userId,
-      stringifyPayload(performance),
-    ]);
-  }
-
-  for (const entry of stored.monthlyHistory) {
-    await run(
-      'INSERT INTO monthly_history (id, organization_id, user_id, month, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [entry.id, orgOfUser(users, entry.userId), entry.userId, entry.month, stringifyPayload(entry)],
-    );
-  }
-
-  for (const comment of stored.stepComments) {
-    await run(
-      'INSERT INTO step_comments (id, organization_id, process_id, step_id, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [
-        comment.id,
-        orgOfProcess(processes, comment.processId) || orgOfUser(users, comment.authorId),
-        comment.processId,
-        comment.stepId,
-        stringifyPayload(comment),
-      ],
-    );
-  }
-
-  for (const consent of stored.proxyCompletionConsents) {
-    await run(
-      'INSERT INTO proxy_completion_consents (id, organization_id, process_id, user_id, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [
-        consent.id,
-        orgOfProcess(processes, consent.processId) || orgOfUser(users, consent.userId),
-        consent.processId,
-        consent.userId,
-        stringifyPayload(consent),
-      ],
-    );
-  }
-
-  for (const notification of stored.notifications) {
-    await run(
-      'INSERT INTO notifications (id, organization_id, recipient_id, payload) VALUES ($1, $2, $3, $4::jsonb)',
-      [notification.id, orgOfUser(users, notification.recipientId), notification.recipientId, stringifyPayload(notification)],
-    );
-  }
-
-  for (const claim of stored.inheritedProblems) {
-    await run(
-      'INSERT INTO inherited_problems (id, organization_id, process_id, payload) VALUES ($1, $2, $3, $4::jsonb)',
-      [
-        claim.id,
-        orgOfProcess(processes, claim.processId) || orgOfUser(users, claim.reporterId),
-        claim.processId,
-        stringifyPayload(claim),
-      ],
-    );
-  }
-
-  for (const feedback of stored.activityFeedbacks) {
-    await run(
-      'INSERT INTO activity_feedbacks (id, organization_id, process_id, payload) VALUES ($1, $2, $3, $4::jsonb)',
-      [
-        feedback.id,
-        orgOfProcess(processes, feedback.processId) || orgOfUser(users, feedback.managerId),
-        feedback.processId,
-        stringifyPayload(feedback),
-      ],
-    );
-  }
-
-  for (const consent of stored.deletionConsents) {
-    await run(
-      'INSERT INTO deletion_consents (id, organization_id, process_id, user_id, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [
-        consent.id,
-        orgOfProcess(processes, consent.processId) || orgOfUser(users, consent.userId),
-        consent.processId,
-        consent.userId,
-        stringifyPayload(consent),
-      ],
-    );
-  }
-
-  for (const consent of stored.overloadConsents) {
-    await run(
-      'INSERT INTO overload_consents (id, organization_id, process_id, user_id, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [consent.id, consent.organizationId, consent.processId, consent.userId, stringifyPayload(consent)],
-    );
-  }
-
-  for (const topic of stored.managementReviewTopics) {
-    await run(
-      'INSERT INTO management_review_topics (id, organization_id, manager_id, sort_order, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [topic.id, topic.organizationId, topic.managerId, topic.sortOrder, stringifyPayload(topic)],
-    );
-  }
-
-  for (const settings of stored.managementReviewSettings) {
-    await run('INSERT INTO management_review_settings (manager_id, organization_id, payload) VALUES ($1, $2, $3::jsonb)', [
-      settings.managerId,
-      settings.organizationId,
-      stringifyPayload(settings),
-    ]);
-  }
-
-  for (const cycle of stored.managementReviewCycles) {
-    await run(
-      'INSERT INTO management_review_cycles (id, organization_id, manager_id, status, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [cycle.id, cycle.organizationId, cycle.managerId, cycle.status, stringifyPayload(cycle)],
-    );
-  }
-
-  for (const response of stored.managementReviewResponses) {
-    await run(
-      'INSERT INTO management_review_responses (id, organization_id, cycle_id, respondent_id, payload) VALUES ($1, $2, $3, $4, $5::jsonb)',
-      [
-        response.id,
-        response.organizationId,
-        response.cycleId,
-        response.respondentId,
-        stringifyPayload(response),
-      ],
-    );
-  }
+  return state;
 }
 
-async function loadAll(client: Pool | PoolClient): Promise<MockDatabase> {
-  const payload = async <T>(sql: string): Promise<T[]> => {
-    const result = await client.query<{ payload: unknown }>(sql);
-    return result.rows.map((row) => parsePayload<T>(row.payload));
+interface ChangePlan {
+  /** Linhas novas ou alteradas, na ordem das tabelas (pais antes de filhos). */
+  upserts: { table: SqlTable; rows: Row[] }[];
+  /** Ids removidos por tabela, na ordem das tabelas. */
+  deletes: { table: SqlTable; ids: string[] }[];
+  isEmpty: boolean;
+  nextState: RowState;
+}
+
+function planChanges(previous: RowState, next: RowSet): ChangePlan {
+  const nextState = computeState(next);
+  const upserts: ChangePlan['upserts'] = [];
+  const deletes: ChangePlan['deletes'] = [];
+
+  for (const table of TABLES) {
+    const before = previous.get(table.name) ?? new Map<string, string>();
+    const after = nextState.get(table.name) ?? new Map<string, string>();
+    const changed: Row[] = [];
+    for (const row of next[table.name] ?? []) {
+      const id = String(row.id);
+      if (before.get(id) !== after.get(id)) changed.push(row);
+    }
+    const removed = [...before.keys()].filter((id) => !after.has(id));
+    if (changed.length > 0) upserts.push({ table, rows: changed });
+    if (removed.length > 0) deletes.push({ table, ids: removed });
+  }
+
+  return {
+    upserts,
+    deletes,
+    isEmpty: upserts.length === 0 && deletes.length === 0,
+    nextState,
   };
-
-  return fromStorage({
-    organizations: await payload('SELECT payload FROM organizations'),
-    invites: await payload('SELECT payload FROM invites'),
-    users: await payload<MockUser>('SELECT payload FROM users'),
-    processes: await payload('SELECT payload FROM processes'),
-    steps: await payload('SELECT payload FROM steps'),
-    assignments: await payload('SELECT payload FROM assignments'),
-    individualRecords: await payload('SELECT payload FROM individual_records'),
-    taskPerformances: await payload('SELECT payload FROM task_performances'),
-    monthlyHistory: await payload('SELECT payload FROM monthly_history'),
-    stepComments: await payload('SELECT payload FROM step_comments'),
-    proxyCompletionConsents: await payload('SELECT payload FROM proxy_completion_consents'),
-    notifications: await payload('SELECT payload FROM notifications'),
-    inheritedProblems: await payload('SELECT payload FROM inherited_problems'),
-    activityFeedbacks: await payload('SELECT payload FROM activity_feedbacks'),
-    deletionConsents: await payload('SELECT payload FROM deletion_consents'),
-    overloadConsents: await payload('SELECT payload FROM overload_consents'),
-    managementReviewTopics: await payload(
-      'SELECT payload FROM management_review_topics ORDER BY sort_order, id',
-    ),
-    managementReviewSettings: await payload('SELECT payload FROM management_review_settings'),
-    managementReviewCycles: await payload('SELECT payload FROM management_review_cycles'),
-    managementReviewResponses: await payload('SELECT payload FROM management_review_responses'),
-  });
 }
 
-async function wipeBusinessTables(client: PoolClient): Promise<void> {
-  await client.query(`TRUNCATE TABLE ${WIPE_TABLES.join(', ')} CASCADE`);
+// ─── Gravação ─────────────────────────────────────────────────────────────────
+
+async function upsertRow(client: PoolClient, table: SqlTable, row: Row): Promise<void> {
+  const columns = table.columns.map((column) => column.name);
+  const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
+  const updates = columns
+    .filter((column) => column !== 'id')
+    .map((column) => `${column} = EXCLUDED.${column}`)
+    .join(', ');
+  await client.query(
+    `INSERT INTO ${table.name} (${columns.join(', ')}) VALUES (${placeholders}) ON CONFLICT (id) DO UPDATE SET ${updates}`,
+    columns.map((column) => row[column] ?? null),
+  );
 }
 
-async function replaceSnapshot(snapshot: MockDatabase): Promise<void> {
+async function applyPlan(plan: ChangePlan): Promise<void> {
   if (!pool) return;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await wipeBusinessTables(client);
-    await insertAll(client, snapshot);
-    await writeMeta(client, 'schema_version', String(SCHEMA_VERSION));
+    // Remoção de filhos antes dos pais.
+    for (const { table, ids } of [...plan.deletes].reverse()) {
+      await client.query(`DELETE FROM ${table.name} WHERE id = ANY($1::text[])`, [ids]);
+    }
+    for (const { table, rows } of plan.upserts) {
+      for (const row of rows) {
+        await upsertRow(client, table, encryptRow(table, row, ENCRYPTING_CODEC));
+      }
+    }
     await writeMeta(client, 'updated_at', new Date().toISOString());
     await client.query('COMMIT');
   } catch (error) {
@@ -427,10 +179,10 @@ async function replaceSnapshot(snapshot: MockDatabase): Promise<void> {
 async function persistNow(): Promise<void> {
   if (!pool) return;
   sanitizeMockNotifications();
-  const hash = snapshotHash(MOCK_DATABASE);
-  if (hash === lastSnapshotHash) return;
-  await replaceSnapshot(MOCK_DATABASE);
-  lastSnapshotHash = hash;
+  const plan = planChanges(rowState, toRows(MOCK_DATABASE));
+  if (plan.isEmpty) return;
+  await applyPlan(plan);
+  rowState = plan.nextState;
 }
 
 export function persistWorkingDatabase(): Promise<void> {
@@ -438,19 +190,55 @@ export function persistWorkingDatabase(): Promise<void> {
   return persistChain;
 }
 
+// ─── Leitura e inicialização ──────────────────────────────────────────────────
+
+async function loadRelational(client: Pool | PoolClient): Promise<MockDatabase> {
+  const rows: RowSet = {};
+  for (const table of TABLES) {
+    const result = await client.query(`SELECT * FROM ${table.name}`);
+    rows[table.name] = result.rows as Row[];
+  }
+  return fromRows(rows, ENCRYPTING_CODEC);
+}
+
+async function wipeAll(client: PoolClient): Promise<void> {
+  const names = [...TABLES].reverse().map((table) => table.name);
+  await client.query(`TRUNCATE TABLE ${names.join(', ')} CASCADE`);
+}
+
 export async function initDatabase(): Promise<{ engine: 'postgres'; target: string }> {
   const databaseUrl = resolveDatabaseUrl();
+  const reset = process.env.DATABASE_RESET === '1' || config.databaseReset;
   pool = new Pool({ connectionString: databaseUrl, max: 8 });
   await waitForDatabase(pool);
-  await pool.query(SCHEMA_SQL);
+  await pool.query(META_SQL);
 
-  if (process.env.DATABASE_RESET === '1' || config.databaseReset) {
+  // Migração única: o esquema JSONB (v2) é convertido para o relacional.
+  let migrated: MockDatabase | null = null;
+  if (await hasLegacySchema(pool)) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      await wipeBusinessTables(client);
-      await writeMeta(client, 'schema_version', String(SCHEMA_VERSION));
-      await writeMeta(client, 'updated_at', new Date().toISOString());
+      if (!reset && (await countOrganizations(client)) > 0) {
+        migrated = await loadLegacyDatabase(client);
+      }
+      await dropLegacyTables(client);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  await pool.query(SCHEMA_SQL);
+
+  if (reset) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await wipeAll(client);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -467,13 +255,19 @@ export async function initDatabase(): Promise<{ engine: 'postgres'; target: stri
     );
   }
 
-  if ((await countOrganizations(pool)) === 0) {
-    lastSnapshotHash = snapshotHash(MOCK_DATABASE);
-    return { engine: 'postgres', target: redactDatabaseUrl(databaseUrl) };
+  if (migrated) {
+    // Grava todas as linhas no esquema novo a partir do estado migrado.
+    applyPersistedDatabase(migrated);
+    rowState = new Map();
+    await persistNow();
+  } else if ((await countOrganizations(pool)) > 0) {
+    applyPersistedDatabase(await loadRelational(pool));
+    rowState = computeState(toRows(MOCK_DATABASE));
+  } else {
+    rowState = computeState(toRows(MOCK_DATABASE));
   }
 
-  applyPersistedDatabase(await loadAll(pool));
-  lastSnapshotHash = snapshotHash(MOCK_DATABASE);
+  await writeMeta(pool, 'schema_version', String(SCHEMA_VERSION));
   return { engine: 'postgres', target: redactDatabaseUrl(databaseUrl) };
 }
 

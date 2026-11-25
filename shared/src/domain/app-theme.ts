@@ -3,12 +3,6 @@ import { canEditOrganizationEffortUnit } from './effort-unit';
 
 export const APP_THEME_PREFERENCES: AppThemePreference[] = ['light', 'dark', 'organization'];
 
-export const APP_THEME_PREFERENCE_LABELS: Record<AppThemePreference, string> = {
-  light: 'Claro',
-  dark: 'Escuro',
-  organization: 'Organização',
-};
-
 export const DEFAULT_THEME_PREFERENCE: AppThemePreference = 'light';
 
 const HEX_COLOR = /^#([0-9A-F]{6})$/;

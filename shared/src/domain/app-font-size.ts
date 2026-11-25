@@ -2,12 +2,6 @@ import { AppFontSizePreference } from '../types';
 
 export const APP_FONT_SIZE_PREFERENCES: AppFontSizePreference[] = ['normal', 'medium', 'large'];
 
-export const APP_FONT_SIZE_PREFERENCE_LABELS: Record<AppFontSizePreference, string> = {
-  normal: 'Normal',
-  medium: 'Médio',
-  large: 'Grande',
-};
-
 export const DEFAULT_FONT_SIZE_PREFERENCE: AppFontSizePreference = 'normal';
 
 /** Normal = tamanho atual. Médio e grande aumentam a leitura sem estourar o layout. */

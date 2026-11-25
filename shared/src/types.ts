@@ -29,9 +29,6 @@ export type StepStatus =
   | 'completed_with_caveat'
   | 'blocked';
 
-/** @deprecated Use ProcessScheduleMode + ProcessRecurrence on Process */
-export type TaskFrequency = 'frequent' | 'occasional';
-
 export type ProcessScheduleMode = 'occasional' | 'recurring';
 
 export type ProcessRecurrence =
@@ -84,12 +81,6 @@ export const EMPTY_USER_PERMISSIONS: UserPermissions = {
   deleteOwnProcesses: false,
 };
 
-export const PROCESS_PERMISSION_LABELS: Record<keyof UserPermissions, string> = {
-  createProcesses: 'Criar processos',
-  editOwnProcesses: 'Editar os que criou',
-  deleteOwnProcesses: 'Excluir os que criou',
-};
-
 export interface User {
   id: string;
   email: string;
@@ -109,6 +100,9 @@ export interface User {
   fontSizePreference?: AppFontSizePreference;
   /** Idioma da interface. `system` segue o aparelho. */
   languagePreference?: AppLanguagePreference;
+  /** Desligamento da organização. A conta mantém só o PDF do perfil até a remoção. */
+  offboardedAt?: string;
+  offboardedBy?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -516,13 +510,6 @@ export const MIN_PASSWORD_LENGTH = 12;
 
 export type OrganizationInviteStatus = 'pending' | 'used' | 'expired' | 'revoked';
 
-export const INVITE_STATUS_LABELS: Record<OrganizationInviteStatus, string> = {
-  pending: 'Pendente',
-  used: 'Usado',
-  expired: 'Expirado',
-  revoked: 'Substituído',
-};
-
 export const INVITE_STATUS_COLORS: Record<OrganizationInviteStatus, string> = {
   pending: '#F6B93B',
   used: '#1FBF75',
@@ -592,12 +579,6 @@ export interface ProcessWithSteps extends Process {
   hasPendingAssignmentConsent?: boolean;
 }
 
-export const CATEGORY_LABELS: Record<TaskCategory, string> = {
-  active: 'Ativa',
-  reactive: 'Reativa',
-  preventive: 'Preventiva',
-};
-
 export const PROCESS_CATEGORY_FILTERS = ['all', 'active', 'reactive', 'preventive'] as const;
 export type ProcessCategoryFilter = (typeof PROCESS_CATEGORY_FILTERS)[number];
 
@@ -659,6 +640,8 @@ export const CAPACITY_PERIODS = ['day', 'week', 'month'] as const;
 export type CapacityPeriod = (typeof CAPACITY_PERIODS)[number];
 
 export const DELETION_RESTORE_DAYS = 7;
+/** Dias em que a conta de um colaborador desligado permanece para exportar o PDF. */
+export const OFFBOARDING_RETENTION_DAYS = 7;
 export const MIN_TASKS_FOR_PROFILE = 10;
 export const OVERLOAD_WARNING_THRESHOLD = 75;
 export const OVERLOAD_CONSENT_THRESHOLD = 95;

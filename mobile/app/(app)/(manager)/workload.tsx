@@ -6,7 +6,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Avatar } from '@/components/ui/Avatar';
 import { CapacityBar } from '@/components/ui/CapacityBar';
 import { CollaboratorWorkloadModal } from '@/components/process/CollaboratorWorkloadModal';
-import { spacing } from '@/config/theme';
 import { calculateCapacityPercentage } from '@/domain/workload-engine';
 import { listTeam, getUserWorkloadByProcess } from '@/services/processes.service';
 import { useCurrentUser, useProcessesStore } from '@/stores';
@@ -149,7 +148,7 @@ function WorkloadMemberCard({
           <View style={styles.processLoads}>
             {processLoads.slice(0, 3).map((load) => (
               <View key={load.processId} style={styles.processLoadRow}>
-                <Text style={styles.processLoadTitle} numberOfLines={1}>
+                <Text style={styles.processLoadTitle} numberOfLines={2}>
                   {load.processTitle}
                 </Text>
                 <Text style={styles.processLoadHours}>

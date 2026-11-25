@@ -13,6 +13,12 @@ config.resolver.nodeModulesPaths = [
   path.resolve(monorepoRoot, 'node_modules'),
 ];
 
+// Relatórios de cobertura (coverage/) são gerados pelos testes e não devem ser observados pelo Metro.
+config.resolver.blockList = [
+  ...[].concat(config.resolver.blockList ?? []),
+  /[\\/]coverage[\\/]/,
+];
+
 config.resolver.alias = {
   '@ascendra/shared': path.resolve(monorepoRoot, 'shared/src'),
   '@/domain': path.resolve(monorepoRoot, 'shared/src/domain'),

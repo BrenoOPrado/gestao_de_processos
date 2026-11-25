@@ -248,7 +248,7 @@ export default function EmployeeTasksScreen() {
         </Text>
         {processLoads.map((load) => (
           <View key={load.processId} style={styles.processLoadRow}>
-            <Text style={styles.processLoadTitle} numberOfLines={1}>
+            <Text style={styles.processLoadTitle} numberOfLines={2}>
               {load.processTitle}
             </Text>
             {effort.usesTimeMetric ? (
@@ -535,7 +535,7 @@ function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithS
                   {short}
                 </Text>
                 <View style={styles.stepInfo}>
-                  <Text style={styles.stepRowTitle} numberOfLines={1}>
+                  <Text style={styles.stepRowTitle} numberOfLines={2}>
                     {item.title}
                   </Text>
                   <Text style={[styles.stepRowStatus, isCurrent && styles.stepRowStatusCurrent]}>
@@ -550,7 +550,7 @@ function WaitingTaskCard({ step, process }: { step: Step; process?: ProcessWithS
               {labels.get(step.id)?.shortLabel ?? '?'}
             </Text>
             <View style={styles.stepInfo}>
-              <Text style={styles.stepRowTitle} numberOfLines={1}>
+              <Text style={styles.stepRowTitle} numberOfLines={2}>
                 {step.title}
               </Text>
               <Text style={styles.stepRowStatusTarget}>{t('tasks.yourStep')}</Text>

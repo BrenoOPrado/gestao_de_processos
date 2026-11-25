@@ -8,14 +8,9 @@ import {
 const STORAGE_KEY = 'ascendra.languagePreference';
 
 let memoryPreference: AppLanguagePreference = DEFAULT_LANGUAGE_PREFERENCE;
-let hydrated = false;
 
 export function getCachedLanguagePreference(): AppLanguagePreference {
   return memoryPreference;
-}
-
-export function isLanguagePreferenceHydrated(): boolean {
-  return hydrated;
 }
 
 export async function loadLanguagePreference(): Promise<AppLanguagePreference> {
@@ -25,7 +20,6 @@ export async function loadLanguagePreference(): Promise<AppLanguagePreference> {
   } catch {
     memoryPreference = DEFAULT_LANGUAGE_PREFERENCE;
   }
-  hydrated = true;
   return memoryPreference;
 }
 
@@ -34,7 +28,6 @@ export async function persistLanguagePreference(
 ): Promise<AppLanguagePreference> {
   const safe = normalizeLanguagePreference(preference);
   memoryPreference = safe;
-  hydrated = true;
   try {
     await AsyncStorage.setItem(STORAGE_KEY, safe);
   } catch {

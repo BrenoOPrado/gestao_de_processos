@@ -57,12 +57,5 @@ export function resolveApiBaseUrl(): string {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
-export function resolvePrivacyPolicyUrl(): string | undefined {
-  const fromExtra = String(Constants.expoConfig?.extra?.privacyPolicyUrl ?? '').trim();
-  if (fromExtra) return fromExtra;
-  if (!API_BASE_URL.startsWith('http')) return undefined;
-  return `${API_BASE_URL.replace(/\/api$/, '')}/privacy`;
-}
-
 /** Tempo máximo (ms) de espera por uma resposta da API. */
 export const API_TIMEOUT_MS = 15000;

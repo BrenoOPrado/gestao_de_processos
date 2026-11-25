@@ -1,4 +1,4 @@
-import { Process, Step, TaskCategory, User, AppNotification, InheritedProblemClaim, ActivityFeedback, TaskPerformance, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, ManagementReviewTopic, ManagementReviewSettings, ManagementReviewCycle, ManagementReviewResponse, StepComment, ProxyCompletionConsent, ProxyCompletionDecision, MonthlyHistory, EfficiencyProfile, WEEKLY_WORK_HOURS, CapacityPeriod } from '@/types';
+import { Process, Step, TaskCategory, User, AppNotification, InheritedProblemClaim, ActivityFeedback, ProcessDeletionConsent, OverloadAssignmentConsent, ProcessDeletionMode, Organization, OrganizationInvite, ManagementReviewTopic, ManagementReviewSettings, ManagementReviewCycle, ManagementReviewResponse, StepComment, ProxyCompletionConsent, ProxyCompletionDecision, MonthlyHistory, EfficiencyProfile, WEEKLY_WORK_HOURS, CapacityPeriod } from '@/types';
 import {
   calculateProcessEstimatedHours,
   calculateProcessProgress,
@@ -105,7 +105,10 @@ export function getMockUsers(): MockUser[] {
 
 export function getMockEmployees(organizationId?: string): MockUser[] {
   return MOCK_DATABASE.users.filter(
-    (u) => u.role === 'employee' && (!organizationId || u.organizationId === organizationId),
+    (u) =>
+      u.role === 'employee' &&
+      !u.offboardedAt &&
+      (!organizationId || u.organizationId === organizationId),
   );
 }
 
@@ -230,24 +233,6 @@ export function getMockIndividualRecordsByCategory(
     active: records.filter((r) => r.category === 'active'),
     reactive: records.filter((r) => r.category === 'reactive'),
     preventive: records.filter((r) => r.category === 'preventive'),
-  };
-}
-
-export function getMockAverageEvaluationByCategory(
-  userId: string,
-): Record<TaskCategory, number> {
-  const byCategory = getMockIndividualRecordsByCategory(userId);
-  const average = (items: IndividualProcessRecord[]) =>
-    items.length === 0
-      ? 0
-      : Number(
-          (items.reduce((sum, r) => sum + r.evaluationScore, 0) / items.length).toFixed(1),
-        );
-
-  return {
-    active: average(byCategory.active),
-    reactive: average(byCategory.reactive),
-    preventive: average(byCategory.preventive),
   };
 }
 
