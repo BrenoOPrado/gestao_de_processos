@@ -900,6 +900,10 @@ export function listPendingOverloadConsentsForUser(userId: string): OverloadAssi
   );
 }
 
+export function listAllPendingOverloadConsents(): OverloadAssignmentConsent[] {
+  return MOCK_DATABASE.overloadConsents.filter((consent) => consent.decision === 'pending');
+}
+
 export function listOverloadConsentsForUser(userId: string): OverloadAssignmentConsent[] {
   return MOCK_DATABASE.overloadConsents.filter((consent) => consent.userId === userId);
 }

@@ -58,6 +58,7 @@ export {
   respondMockDeletionConsent as respondDeletionConsent,
   expireDeletionConsents,
   listPendingOverloadConsentsForUser,
+  listAllPendingOverloadConsents,
   listOverloadConsentsForUser,
   findPendingOverloadConsent,
   upsertMockOverloadConsent as upsertOverloadConsent,

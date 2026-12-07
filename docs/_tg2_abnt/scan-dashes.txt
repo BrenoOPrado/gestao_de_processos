@@ -1,0 +1,99 @@
+22	Mogi das Cruzes – SP
+
+39	Mogi das Cruzes – SP
+
+53	ADS – Análise e Desenvolvimento de Sistemas
+
+54	API – Application Programming Interface
+
+55	REST – Representational State Transfer
+
+56	JSON – JavaScript Object Notation
+
+57	JWT – JSON Web Token
+
+58	LGPD – Lei Geral de Proteção de Dados
+
+59	MVP – Minimum Viable Product
+
+60	RF – Requisito Funcional
+
+61	RNF – Requisito Não Funcional
+
+62	RUP – Rational Unified Process
+
+64	TG – Trabalho de Graduação
+
+65	TI – Tecnologia da Informação
+
+66	UML – Unified Modeling Language
+
+67	UX/UI – User Experience / User Interface
+
+68	ABNT – Associação Brasileira de Normas Técnicas
+
+69	HMAC – Hash-based Message Authentication Code
+
+70	HTTP – Hypertext Transfer Protocol
+
+71	OMS – Organização Mundial da Saúde
+
+72	RFC – Request for Comments
+
+127	As ferramentas de gestão de tarefas disponíveis no mercado — como Trello, Asana e Monday — concentram-se na organização visual das atividades, mas raramente oferecem mecanismos objetivos para medir a carga real de trabalho de cada colaborador, categorizar as atividades pelo tipo de demanda que geram ou construir um histórico de competências baseado em desempenho real (LAUDON; LAUDON, 2014; CHIAVENATO, 2014).
+
+128	O presente Trabalho de Graduação apresenta o desenvolvimento do ASCENDRA - SOLUÇÃO DE GESTÃO, uma aplicação mobile que aborda esse problema de forma integrada. O diferencial central do sistema está no controle de sobrecarga funcional: a carga é calculada em tempo real a partir das etapas ativas; quando a métrica da organização é por tempo, o valor é ponderado pela urgência do prazo; quando é “outro”, entra o número puro. A capacidade e o cargo de cada pessoa são informados pelo gestor no convite, com período de medição por dia, semana ou mês, normalizado no motor de carga. O processo é criado mesmo quando a atribuição projeta sobrecarga; somente a etapa permanece pendente de confirmação. Acima de 95% da capacidade de um colaborador, a nova atribuição exige aceite ou recusa: a justificativa é obrigatória apenas na recusa. Processos com aceite pendente são destacados na lista. Esse controle é combinado à categorização de processos, à geração de perfil de eficiência a partir da avaliação do gestor — a eficiência global considera somente categorias com dados —, ao histórico mensal e à exportação de perfil pelo próprio usuário, criando um ciclo de gestão orientado tanto à produtividade organizacional quanto ao bem-estar do colaborador (BRUGGEN, 2015; GALLUP, 2020; CHIAVENATO, 2014; BRASIL, 2018).
+
+177	A API do ASCENDRA - SOLUÇÃO DE GESTÃO é um serviço HTTP em Fastify e TypeScript (FASTIFY, 2026; TYPESCRIPT, 2026). O Fastify oferece roteamento, validação e um modelo de plugins adequado a APIs REST (FIELDING, 2000). A persistência durável é o PostgreSQL: o esquema relacional isola organizações (organization_id) e armazena o domínio em JSONB (POSTGRESQL, 2026). Um working set em memória, no próprio backend, aplica as mutações e grava o snapshot após cada resposta. Tipos e regras puras — carga com normalização de capacidade por período, consentimento de sobrecarga, feedback, eficiência, datas e permissões — vivem no pacote @ascendra/shared, consumido igualmente pela API e pelo aplicativo, sem duplicação e sem acoplar o mobile ao Fastify ou o servidor ao React Native, em linha com a separação de domínio proposta por Evans (2004).
+
+187	O ciclo de vida adotado é iterativo e incremental, inspirado no RUP (KRUCHTEN, 2004). O sistema possui módulos com dependências cruzadas — o perfil depende do histórico de tarefas; o histórico depende das atribuições; as atribuições dependem do motor de cálculo de peso —, o que torna o desenvolvimento incremental a abordagem mais adequada (PRESSMAN; MAXIM, 2016).
+
+204	Quadro 1 – Fases de desenvolvimento do projeto
+
+248	Quadro 2 – Cronograma de execução
+
+253	O ASCENDRA - SOLUÇÃO DE GESTÃO é uma aplicação mobile multi-organização destinada à gestão inteligente de processos. Seu diferencial central está no controle de sobrecarga: a carga efetiva soma o esforço das etapas ativas; se a métrica for Tempo, o valor é ponderado pela urgência do prazo e pela capacidade normalizada do período cadastrado (dia, semana ou mês); se for Outro, usa-se o número puro. O processo é criado mesmo em sobrecarga projetada; acima de 95% a atribuição ao colaborador fica pendente de aceite, e a justificativa é exigida somente na recusa. Processos com aceite pendente são destacados na lista. Processos são classificados como ativos, reativos ou preventivos. O perfil de eficiência deriva das avaliações do gestor — a média global ignora categorias sem dados —, com histórico mensal e PDF gerado pelo próprio usuário. Há isolamento por organizationId no JWT, convites por e-mail com cargo e capacidade e comentários nas etapas.
+
+255	O público-alvo abrange pequenas e médias empresas, equipes de projetos e grupos acadêmicos. Há dois papéis: gestor e colaborador. O gestor cria e edita processos, define etapas, distribui responsáveis, acompanha carga, convida membros informando cargo, capacidade e o período de medição (dia, semana ou mês) e avalia processos concluídos; também configura a avaliação coletiva da gestão e, se for o fundador, o tipo da métrica (Tempo ou Outro). O colaborador executa etapas atribuídas, reporta impedimentos, comenta na linha do tempo da etapa, responde a pedidos de sobrecarga — justificando somente se recusar — e exporta o próprio perfil. Colaboradores só criam ou editam processos se o gestor liberar essas permissões. Várias organizações usam o mesmo aplicativo, sem cruzar dados.
+
+275	Alta — Diferencial Central
+
+306	Quadro 3 – Requisitos funcionais do sistema
+
+337	Quadro 4 – Requisitos não funcionais
+
+342	Quando a métrica da organização é Tempo, a urgência do processo deriva do prazo e das horas restantes — convertidas pela capacidade do período cadastrado (dia, semana ou mês) — e pondera a carga; quando é Outro, a urgência não é calculada e a carga usa o número puro. O convite exige cargo, capacidade e período, que passam a ser a capacidade da conta. Etapas sem estimativa não entram em carga nem em avaliação.
+
+383	Quadro 5 – Módulos e telas do sistema
+
+400	A exportação é acessível pelo próprio usuário, no perfil, em alinhamento ao direito de portabilidade (BRASIL, 2018). O PDF contém símbolo do ASCENDRA - SOLUÇÃO DE GESTÃO, nome, cargo, período em atividade, faixas de eficiência (geral, ativa, reativa, preventiva) em texto e cor — sem percentual — e evolução mensal. Não há notas internas do gestor nem dados de outros colaboradores.
+
+421	Atendido — Diferencial Central
+
+434	Avaliação do gestor (0–10 por critério)
+
+435	ActivityFeedback (0–10) e ciclo anônimo de avaliação da gestão.
+
+446	Quadro 6 – Aderência entre objetivos e implementação
+
+449	Controle de sobrecarga com capacidade por dia, semana ou mês, alerta e aceite acima de 95%, sem bloquear a criação do processo — diferencial central do sistema (BRUGGEN, 2015; GALLUP, 2020).
+
+455	Avaliação de processo (0–10) com causa por etapa e avaliação coletiva anônima da gestão (CHIAVENATO, 2014).
+
+492	Quadro 7 – Análise de riscos e mitigações
+
+516	O projeto partiu da constatação de que as ferramentas existentes organizam tarefas sem considerar a capacidade real dos colaboradores, sem distinguir tipos de demanda e sem gerar evidências objetivas de competência (SOMMERVILLE, 2011; CHIAVENATO, 2014). O ASCENDRA - SOLUÇÃO DE GESTÃO aborda essas lacunas de forma integrada: o motor de carga normaliza capacidade por dia, semana ou mês e torna a sobrecarga visível e negociável, sem impedir a criação do processo (BRUGGEN, 2015; GALLUP, 2020); a categorização e o perfil derivado da avaliação — calculado só sobre categorias com dados — orientam a gestão (SLACK; CHAMBERS; JOHNSTON, 2009); o histórico mensal cria série de desempenho; e a exportação de perfil pelo próprio usuário viabiliza portabilidade de competências (BRASIL, 2018).
+
+517	A solução demonstra aderência ao objetivo geral e aos objetivos específicos, após o ajuste da especificação inicial ao que foi efetivamente construído (API própria, PostgreSQL, aceite de sobrecarga, capacidade por período e avaliação por processo). A arquitetura em camadas — React Native, Expo, Fastify, PostgreSQL e @ascendra/shared — mostrou-se adequada ao porte do projeto e à publicação futura em loja, sem dependência de BaaS proprietário (FOWLER, 2003; FIELDING, 2000; EVANS, 2004).
+
+523	ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. ABNT NBR 10520: informação e documentação – citações em documentos. Rio de Janeiro: ABNT, 2023.
+
+524	ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. ABNT NBR 14724: informação e documentação – trabalhos acadêmicos – apresentação. Rio de Janeiro: ABNT, 2011.
+
+525	ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. ABNT NBR 6023: informação e documentação – referências – elaboração. Rio de Janeiro: ABNT, 2018.
+
+536	FIELDING, R. T. Architectural styles and the design of network-based software architectures. 2000. Thesis (Ph.D.) – University of California, Irvine, 2000.
+
+556	APÊNDICE A – TERMO DE ASSINATURA DA ORIENTADORA
+
+563	Mogi das Cruzes – SP, 05 de Novembro de 2026.

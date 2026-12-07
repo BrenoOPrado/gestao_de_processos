@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1008" height="680" viewBox="0 0 1008 680">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="40" y="32" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#1F4E79">Registro individual</text>
+  <line x1="440" y1="140" x2="500" y2="140" stroke="#1F4E79" stroke-width="1.8"/><line x1="440" y1="348" x2="500" y2="348" stroke="#1F4E79" stroke-width="1.8"/><line x1="440" y1="556" x2="500" y2="556" stroke="#1F4E79" stroke-width="1.8"/><line x1="500" y1="140" x2="500" y2="556" stroke="#1F4E79" stroke-width="1.8"/><line x1="500" y1="348" x2="560" y2="348" stroke="#1F4E79" stroke-width="1.8"/>
+  
+    <rect x="40" y="52" width="400" height="176" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+    <rect x="40" y="52" width="400" height="36" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+    <text x="240" y="76" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#1F4E79">processes</text>
+    <text x="54" y="116" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">id  PK</text><text x="54" y="140" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">organization_id  FK</text><text x="54" y="164" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">category</text><text x="54" y="188" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">status</text><text x="54" y="212" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">deadline</text>
+    
+    
+    <rect x="40" y="260" width="400" height="176" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+    <rect x="40" y="260" width="400" height="36" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+    <text x="240" y="284" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#1F4E79">users</text>
+    <text x="54" y="324" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">id  PK</text><text x="54" y="348" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">organization_id  FK</text><text x="54" y="372" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">email</text><text x="54" y="396" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">role</text><text x="54" y="420" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">job_title</text>
+    
+    
+    <rect x="40" y="468" width="400" height="176" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+    <rect x="40" y="468" width="400" height="36" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+    <text x="240" y="492" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#1F4E79">steps</text>
+    <text x="54" y="532" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">id  PK</text><text x="54" y="556" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">process_id  FK</text><text x="54" y="580" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">title</text><text x="54" y="604" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">status</text><text x="54" y="628" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">weight</text>
+    
+    
+    <rect x="560" y="248" width="400" height="200" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+    <rect x="560" y="248" width="400" height="36" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+    <text x="760" y="272" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#1F4E79">individual_records</text>
+    <text x="574" y="312" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">id  PK</text><text x="574" y="336" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">process_id  FK</text><text x="574" y="360" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">user_id  FK</text><text x="574" y="384" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">step_id  FK</text><text x="574" y="408" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">evaluation_score</text><text x="574" y="432" font-family="Arial, sans-serif" font-size="18" fill="#1A1A1A">integrity</text>
+    
+    
+  
+    <rect x="448" y="116" width="22" height="20" fill="#ffffff"/>
+    <text x="448" y="132" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+    <rect x="448" y="324" width="22" height="20" fill="#ffffff"/>
+    <text x="448" y="340" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+    <rect x="448" y="532" width="22" height="20" fill="#ffffff"/>
+    <text x="448" y="548" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+  
+    <rect x="530" y="324" width="22" height="20" fill="#ffffff"/>
+    <text x="552" y="340" text-anchor="end" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+</svg>

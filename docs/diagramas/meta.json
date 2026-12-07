@@ -1,0 +1,22 @@
+{
+  "gestor": {
+    "file": "casos-uso-gestor.svg",
+    "w": 980,
+    "h": 1128
+  },
+  "colaborador": {
+    "file": "casos-uso-colaborador.svg",
+    "w": 980,
+    "h": 1050
+  },
+  "er": {
+    "file": "relacionamento-banco.svg",
+    "w": 1732,
+    "h": 870
+  },
+  "classes": {
+    "file": "diagrama-classes.svg",
+    "w": 1732,
+    "h": 806
+  }
+}

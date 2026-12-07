@@ -140,11 +140,12 @@ export default function EmployeeProcessesScreen() {
     () => involved.filter((process) => processMatchesFilters(process, catFilter, scheduleFilter)),
     [involved, catFilter, scheduleFilter],
   );
+  // Processos em andamento, do mais urgente para o menos urgente.
   const activeProcesses = useMemo(
     () =>
-      filteredInvolved.filter(
-        (process) => !isCompletedProcess(process) && process.status !== 'cancelled',
-      ),
+      filteredInvolved
+        .filter((process) => !isCompletedProcess(process) && process.status !== 'cancelled')
+        .sort((a, b) => (b.urgency ?? 0) - (a.urgency ?? 0)),
     [filteredInvolved],
   );
   const cancelledProcesses = useMemo(

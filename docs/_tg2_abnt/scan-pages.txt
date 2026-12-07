@@ -1,0 +1,528 @@
+p01 #0003 [] FACULDADE DE TECNOLOGIA DE MOGI DAS CRUZES
+p01 #0004 [] CURSO SUPERIOR DE TECNOLOGIA EM ANÁLISE E DESENVOLVIMENTO DE SISTEMAS
+p01 #0008 [] BRENO OLIVEIRA DO PRADO
+p01 #0012 [] ASCENDRA - SOLUÇÃO DE GESTÃO
+p01 #0016 [] RELATÓRIO TÉCNICO-CIENTÍFICO
+p01 #0022 [] Mogi das Cruzes – SP
+p01 #0023 [] 2026
+p01 #0024 []   <<BREAK>>
+p02 #0025 [] BRENO OLIVEIRA DO PRADO
+p02 #0028 [] ASCENDRA - SOLUÇÃO DE GESTÃO
+p02 #0031 [] Relatório Técnico-Científico apresentado à FATEC de Mogi das Cruzes como parte das exigências do Curso Superior de Tecnologia em Análise e Desenvolvimento de Si
+p02 #0033 [] Área de Concentração: Engenharia de Software
+p02 #0034 [] Linha de pesquisa: Desenvolvimento Mobile e Sistemas de Informação Organizacional
+p02 #0035 [] Orientadora: Profª. Esp. Mariangela Ferreira Fuentes Molina
+p02 #0039 [] Mogi das Cruzes – SP
+p02 #0040 [] 2026
+p02 #0041 []   <<BREAK>>
+p03 #0042 [Heading1] RESUMO
+p03 #0043 [] A crescente pressão por produtividade nas organizações tem gerado um cenário recorrente de sobrecarga de colaboradores, distribuição desigual de tarefas e ausên
+p03 #0045 [] Palavras-chave: Gestão de tarefas. React Native. Fastify. PostgreSQL. Perfil profissional. Controle de sobrecarga. Capacidade de trabalho. Engenharia de Softwar
+p03 #0046 []   <<BREAK>>
+p04 #0047 [Heading1] ABSTRACT
+p04 #0048 [] The growing pressure for productivity in organizations has created a recurring scenario of employee overload, unequal task distribution and the absence of objec
+p04 #0050 [] Keywords: Task management. React Native. Fastify. PostgreSQL. Professional profile. Overload control. Work capacity. Software Engineering.
+p04 #0051 []   <<BREAK>>
+p05 #0052 [Heading1] LISTA DE ABREVIATURAS E SIGLAS
+p05 #0053 [] ADS – Análise e Desenvolvimento de Sistemas
+p05 #0054 [] API – Application Programming Interface
+p05 #0055 [] REST – Representational State Transfer
+p05 #0056 [] JSON – JavaScript Object Notation
+p05 #0057 [] JWT – JSON Web Token
+p05 #0058 [] LGPD – Lei Geral de Proteção de Dados
+p05 #0059 [] MVP – Minimum Viable Product
+p05 #0060 [] RF – Requisito Funcional
+p05 #0061 [] RNF – Requisito Não Funcional
+p05 #0062 [] RUP – Rational Unified Process
+p05 #0063 [] ASCENDRA - SOLUÇÃO DE GESTÃO
+p05 #0064 [] TG – Trabalho de Graduação
+p05 #0065 [] TI – Tecnologia da Informação
+p05 #0066 [] UML – Unified Modeling Language
+p05 #0067 [] UX/UI – User Experience / User Interface
+p05 #0068 [] ABNT – Associação Brasileira de Normas Técnicas
+p05 #0069 [] HMAC – Hash-based Message Authentication Code
+p05 #0070 [] HTTP – Hypertext Transfer Protocol
+p05 #0071 [] OMS – Organização Mundial da Saúde
+p05 #0072 [] RFC – Request for Comments
+p05 #0073 []   <<BREAK>>
+p06 #0074 [Heading1] SUMÁRIO
+p06 #0075 [] 1 INTRODUÇÃO
+p06 #0076 [] 1.1 Apresentação do problema em estudo
+p06 #0077 [] 1.2 Objetivos
+p06 #0078 [] 1.3 Justificativa
+p06 #0079 [] 1.4 Metodologia geral
+p06 #0080 [] 1.5 Estrutura do trabalho
+p06 #0081 [] 2 FUNDAMENTAÇÃO TEÓRICA
+p06 #0082 [] 2.1 Sistemas de informação organizacional
+p06 #0083 [] 2.2 Engenharia de software e processos de desenvolvimento
+p06 #0084 [] 2.3 Gestão de tarefas e prevenção de sobrecarga
+p06 #0085 [] 2.4 Categorização de tarefas: ativa, reativa e preventiva
+p06 #0086 [] 2.5 Perfil comportamental e eficiência profissional
+p06 #0087 [] 2.6 Desenvolvimento mobile com React Native e Expo
+p06 #0088 [] 2.7 Backend com Fastify, PostgreSQL e domínio compartilhado
+p06 #0089 [] 2.8 Notificações no aplicativo e concorrência otimista
+p06 #0090 [] 2.9 Exportação de dados e portabilidade de competências
+p06 #0091 [] 3 METODOLOGIA E PLANEJAMENTO DO PROJETO
+p06 #0092 [] 3.1 Ciclo de vida adotado
+p06 #0093 [] 3.2 Ferramentas e ambiente de desenvolvimento
+p06 #0094 [] 3.3 Procedimentos de análise técnica
+p06 #0095 [] 3.4 Cronograma de execução
+p06 #0096 [] 4 ANÁLISE, REQUISITOS E MODELAGEM
+p06 #0097 [] 4.1 Visão geral do produto
+p06 #0098 [] 4.2 Público-alvo e perfis de usuário
+p06 #0099 [] 4.3 Requisitos funcionais
+p06 #0100 [] 4.4 Requisitos não funcionais
+p06 #0101 [] 4.5 Regras de negócio
+p06 #0102 [] 4.6 Casos de uso
+p06 #0103 [] 4.7 Modelagem de dados
+p06 #0104 [] 5 DESENVOLVIMENTO DO SISTEMA
+p06 #0105 [] 5.1 Arquitetura geral
+p06 #0106 [] 5.2 Módulo de gestão de processos e etapas
+p06 #0107 [] 5.3 Motor de cálculo de peso e controle de sobrecarga
+p06 #0108 [] 5.4 Categorização de tarefas e geração de perfil
+p06 #0109 [] 5.5 Sistema de notificação de conflito de edição
+p06 #0110 [] 5.6 Histórico mensal de atribuições e atualizações
+p06 #0111 [] 5.7 Avaliação periódica do gestor
+p06 #0112 [] 5.8 Exportação de perfil de eficiência
+p06 #0113 [] 5.9 Segurança e controle de acesso
+p06 #0114 [] 6 RESULTADOS E DISCUSSÃO
+p06 #0115 [] 6.1 Funcionalidades implementadas
+p06 #0116 [] 6.2 Aderência aos objetivos
+p06 #0117 [] 6.3 Diferenciais do projeto
+p06 #0118 [] 6.4 Análise de riscos
+p06 #0119 [] 6.5 Benefícios para empresas implementadoras
+p06 #0120 [] 6.6 Limitações e melhorias propostas
+p06 #0121 [] 7 CONSIDERAÇÕES FINAIS
+p06 #0122 [] REFERÊNCIAS
+p06 #0123 [] APÊNDICES
+p06 #0124 []   <<BREAK>>
+p07 #0125 [Heading1] 1 INTRODUÇÃO
+p07 #0126 [] A gestão eficiente de pessoas e processos é um dos maiores desafios enfrentados por organizações de diferentes portes e segmentos. Em ambientes onde múltiplos c
+p07 #0127 [] As ferramentas de gestão de tarefas disponíveis no mercado — como Trello, Asana e Monday — concentram-se na organização visual das atividades, mas raramente ofe
+p07 #0128 [] O presente Trabalho de Graduação apresenta o desenvolvimento do ASCENDRA - SOLUÇÃO DE GESTÃO, uma aplicação mobile que aborda esse problema de forma integrada. 
+p07 #0129 [Heading2] 1.1 Apresentação do problema em estudo
+p07 #0130 [] Organizações de pequeno e médio porte frequentemente gerenciam equipes por meio de planilhas, aplicativos de mensagens ou ferramentas de gestão visual que não c
+p07 #0131 [] Adicionalmente, a maioria das ferramentas existentes trata todas as tarefas da mesma forma, sem distinguir se uma atividade demanda iniciativa própria do profis
+p07 #0132 [] A questão norteadora deste trabalho é: como um sistema mobile pode integrar controle de sobrecarga, categorização de tarefas, geração de perfil de eficiência e 
+p07 #0133 [Heading2] 1.2 Objetivos
+p07 #0134 [Heading3] 1.2.1 Objetivo geral
+p07 #0135 [] Desenvolver e documentar uma aplicação mobile para gestão inteligente de processos organizacionais, com controle rigoroso de sobrecarga funcional, categorização
+p07 #0136 [Heading3] 1.2.2 Objetivos específicos
+p07 #0137 [] Implementar gestão de usuários com papéis distintos de gestor e funcionário;
+p07 #0138 [] Criar e gerenciar processos organizacionais divididos em etapas, com peso numérico e urgência apenas quando a métrica da organização for por tempo;
+p07 #0139 [] Implementar motor de controle de carga com capacidade por dia, semana ou mês, que torne a sobrecarga visível e deixe a atribuição pendente de aceite acima de 95
+p07 #0140 [] Categorizar tarefas como ativas, reativas ou preventivas e registrar o desempenho em cada categoria;
+p07 #0141 [] Gerar perfil de eficiência percentual por categoria de tarefa para cada colaborador;
+p07 #0142 [] Implementar conflito otimista de edição (HTTP 409) e notificações no aplicativo para os envolvidos;
+p07 #0143 [] Registrar histórico mensal de atribuições e atualizações por colaborador;
+p07 #0144 [] Disponibilizar avaliação do gestor ao concluir o processo, com nota de 0 a 10 e atribuição de causa por etapa;
+p07 #0145 [] Permitir que o próprio usuário exporte seu perfil de eficiência em formato portátil;
+p07 #0146 [] Documentar o desenvolvimento conforme estrutura do Trabalho de Graduação e normas técnicas aplicáveis (ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS, 2011, 2018, 202
+p07 #0147 [Heading2] 1.3 Justificativa
+p07 #0148 [] A relevância deste trabalho está fundamentada em três dimensões complementares. Do ponto de vista organizacional, a distribuição desequilibrada de tarefas é cau
+p07 #0149 [] Do ponto de vista tecnológico, o projeto explora um conjunto de competências centrais do curso de Análise e Desenvolvimento de Sistemas: desenvolvimento mobile 
+p07 #0150 [] Do ponto de vista profissional, o mecanismo de exportação de perfil de eficiência representa um diferencial relevante para o mercado de trabalho. O profissional
+p07 #0151 [Heading2] 1.4 Metodologia geral
+p07 #0152 [] A metodologia adotada é iterativa e incremental, inspirada no Rational Unified Process (RUP) (KRUCHTEN, 2004). O sistema é composto por módulos com diferentes g
+p07 #0153 [] As fases consideradas foram: Concepção, para definição do problema, objetivos e escopo; Elaboração, para definição de requisitos, arquitetura e modelagem; Const
+p07 #0154 [Heading2] 1.5 Estrutura do trabalho
+p07 #0155 [] Este documento está organizado em sete capítulos, conforme a estrutura recomendada para trabalhos acadêmicos (ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS, 2011). O
+p07 #0156 []   <<BREAK>>
+p08 #0157 [Heading1] 2 FUNDAMENTAÇÃO TEÓRICA
+p08 #0158 [Heading2] 2.1 Sistemas de informação organizacional
+p08 #0159 [] Sistemas de Informação podem ser compreendidos como conjuntos organizados de pessoas, processos, dados e tecnologias destinados a coletar, processar, armazenar 
+p08 #0160 [] No contexto de gestão de pessoas e processos, sistemas de informação bem projetados permitem que gestores tomem decisões de alocação com base em dados objetivos
+p08 #0161 [Heading2] 2.2 Engenharia de software e processos de desenvolvimento
+p08 #0162 [] A Engenharia de Software estabelece métodos, técnicas e práticas para o desenvolvimento sistemático de software com qualidade, previsibilidade e manutenibilidad
+p08 #0163 [] No ASCENDRA - SOLUÇÃO DE GESTÃO, os princípios de Engenharia de Software se materializam na organização modular do sistema, na separação entre frontend e backen
+p08 #0164 [Heading2] 2.3 Gestão de tarefas e prevenção de sobrecarga
+p08 #0165 [] A sobrecarga de trabalho é reconhecida como fator de risco para saúde mental, redução de qualidade das entregas e aumento de rotatividade (SOMMERVILLE, 2011). A
+p08 #0166 [] O ASCENDRA - SOLUÇÃO DE GESTÃO aborda esse problema por meio de um motor de carga que soma o esforço das etapas ativas atribuídas a um colaborador. Quando a org
+p08 #0167 [Heading2] 2.4 Categorização de tarefas: ativa, reativa e preventiva
+p08 #0168 [] A literatura de gestão organizacional diferencia tipos de demanda conforme sua origem e natureza. Tarefas ativas correspondem à iniciativa planejada do profissi
+p08 #0169 [] Essa distinção é relevante para a gestão porque o desempenho em cada tipo de demanda pode ser acompanhado ao longo do tempo (CHIAVENATO, 2014). No ASCENDRA - SO
+p08 #0170 [Heading2] 2.5 Perfil comportamental e eficiência profissional
+p08 #0171 [] O conceito de perfil profissional refere-se ao conjunto de padrões de desempenho que um indivíduo demonstra ao longo do tempo em diferentes tipos de atividades 
+p08 #0172 [] Esse perfil, ao ser consolidado mensalmente, permite ao gestor identificar os tipos de tarefa para os quais cada colaborador é naturalmente mais eficiente, orie
+p08 #0173 [Heading2] 2.6 Desenvolvimento mobile com React Native e Expo
+p08 #0174 [] React Native é um framework de código aberto desenvolvido pela Meta que permite criar aplicações mobile nativas para Android e iOS a partir de uma única base de
+p08 #0175 [] O Expo é um conjunto de ferramentas e serviços construídos sobre o React Native que simplifica o ciclo de desenvolvimento, fornecendo abstrações para sistema de
+p08 #0176 [Heading2] 2.7 Backend com Fastify, PostgreSQL e domínio compartilhado
+p08 #0177 [] A API do ASCENDRA - SOLUÇÃO DE GESTÃO é um serviço HTTP em Fastify e TypeScript (FASTIFY, 2026; TYPESCRIPT, 2026). O Fastify oferece roteamento, validação e um 
+p08 #0178 [] No contexto do ASCENDRA - SOLUÇÃO DE GESTÃO, o PostgreSQL persiste organizações, usuários, processos, etapas, comentários, consentimentos, histórico mensal, fee
+p08 #0179 [Heading2] 2.8 Notificações no aplicativo e concorrência otimista
+p08 #0180 [] As notificações do ASCENDRA - SOLUÇÃO DE GESTÃO são registros persistidos na API e exibidos no painel do aplicativo, filtrados pelo destinatário. Há tipos para 
+p08 #0181 [Heading2] 2.9 Exportação de dados e portabilidade de competências
+p08 #0182 [] A portabilidade de dados pessoais é direito do titular previsto na Lei nº 13.709/2018, a Lei Geral de Proteção de Dados Pessoais (BRASIL, 2018). No mercado de t
+p08 #0183 [] Esse documento não contém avaliações internas do gestor nem informações organizacionais sensíveis, preservando tanto a privacidade da empresa quanto a autonomia
+p08 #0184 []   <<BREAK>>
+p09 #0185 [Heading1] 3 METODOLOGIA E PLANEJAMENTO DO PROJETO
+p09 #0186 [Heading2] 3.1 Ciclo de vida adotado
+p09 #0187 [] O ciclo de vida adotado é iterativo e incremental, inspirado no RUP (KRUCHTEN, 2004). O sistema possui módulos com dependências cruzadas — o perfil depende do h
+p09 #0189 [] Fase
+p09 #0190 [] Atividades realizadas
+p09 #0191 [] Situação
+p09 #0192 [] Concepção
+p09 #0193 [] Definição do problema, objetivos, escopo, público-alvo, requisitos iniciais e viabilidade técnica.
+p09 #0194 [] Concluída
+p09 #0195 [] Elaboração
+p09 #0196 [] Definição da arquitetura, stack tecnológica, módulos, modelagem de dados, regras de negócio e priorização do MVP.
+p09 #0197 [] Concluída
+p09 #0198 [] Construção
+p09 #0199 [] Implementação dos módulos: autenticação e organizações, convites com cargo e capacidade por dia, semana ou mês, gestão de processos, motor de sobrecarga (urgênc
+p09 #0200 [] Concluída
+p09 #0201 [] Transição/Testes
+p09 #0202 [] Validação dos fluxos, testes de integração, ajustes de segurança, revisão documental e preparação da entrega.
+p09 #0203 [] Em andamento
+p09 #0204 [] Quadro 1 – Fases de desenvolvimento do projeto
+p09 #0205 [] Fonte: Elaborado pelo autor (2026).
+p09 #0206 [Heading2] 3.2 Ferramentas e ambiente de desenvolvimento
+p09 #0207 [] A linguagem principal é TypeScript, adotada no aplicativo, na API e no pacote compartilhado, com tipagem estática e testes de domínio em Vitest (TYPESCRIPT, 202
+p09 #0208 [Heading2] 3.3 Procedimentos de análise técnica
+p09 #0209 [] Para elaboração deste trabalho, foram analisados os requisitos das fases de concepção e elaboração, as regras do motor de carga e do feedback, o tipo de métrica
+p09 #0210 [Heading2] 3.4 Cronograma de execução
+p09 #0212 [] Atividade
+p09 #0213 [] Período previsto
+p09 #0214 [] Situação
+p09 #0215 [] Levantamento de requisitos e definição do escopo
+p09 #0216 [] Fevereiro a abril de 2026
+p09 #0217 [] Concluído
+p09 #0218 [] Documentação inicial e DDA
+p09 #0219 [] Março a abril de 2026
+p09 #0220 [] Concluído
+p09 #0221 [] Definição de arquitetura, stack e organização dos módulos
+p09 #0222 [] Março a maio de 2026
+p09 #0223 [] Concluído
+p09 #0224 [] Modelagem de dados no PostgreSQL
+p09 #0225 [] Abril a junho de 2026
+p09 #0226 [] Concluído
+p09 #0227 [] Implementação: autenticação, gestão de usuários e papéis
+p09 #0228 [] Abril a junho de 2026
+p09 #0229 [] Concluído
+p09 #0230 [] Implementação: processos, etapas e motor de cálculo de peso
+p09 #0231 [] Maio a junho de 2026
+p09 #0232 [] Concluído
+p09 #0233 [] Implementação: categorização de tarefas e geração de perfil
+p09 #0234 [] Junho a julho de 2026
+p09 #0235 [] Concluído
+p09 #0236 [] Implementação: notificação de conflito e histórico mensal
+p09 #0237 [] Julho de 2026
+p09 #0238 [] Concluído
+p09 #0239 [] Implementação: avaliação do gestor e exportação de perfil
+p09 #0240 [] Julho a agosto de 2026
+p09 #0241 [] Concluído
+p09 #0242 [] Testes de integração e validação dos fluxos críticos
+p09 #0243 [] Agosto a setembro de 2026
+p09 #0244 [] Concluído
+p09 #0245 [] Revisão ABNT, ajustes finais e preparação para entrega
+p09 #0246 [] Setembro a novembro de 2026
+p09 #0247 [] Em andamento
+p09 #0248 [] Quadro 2 – Cronograma de execução
+p09 #0249 [] Fonte: Elaborado pelo autor (2026).
+p09 #0250 []   <<BREAK>>
+p10 #0251 [Heading1] 4 ANÁLISE, REQUISITOS E MODELAGEM
+p10 #0252 [Heading2] 4.1 Visão geral do produto
+p10 #0253 [] O ASCENDRA - SOLUÇÃO DE GESTÃO é uma aplicação mobile multi-organização destinada à gestão inteligente de processos. Seu diferencial central está no controle de
+p10 #0254 [Heading2] 4.2 Público-alvo e perfis de usuário
+p10 #0255 [] O público-alvo abrange pequenas e médias empresas, equipes de projetos e grupos acadêmicos. Há dois papéis: gestor e colaborador. O gestor cria e edita processo
+p10 #0256 [Heading2] 4.3 Requisitos funcionais
+p10 #0258 [] Código
+p10 #0259 [] Requisito funcional
+p10 #0260 [] Prioridade
+p10 #0261 [] RF01
+p10 #0262 [] Permitir cadastro e autenticação de usuários com papéis distintos (gestor/funcionário).
+p10 #0263 [] Alta
+p10 #0264 [] RF02
+p10 #0265 [] Permitir criação, edição, exclusão com restauração em 7 dias e listagem de processos organizacionais.
+p10 #0266 [] Alta
+p10 #0267 [] RF03
+p10 #0268 [] Permitir divisão de processos em etapas com tempo estimado, prazo e dependências.
+p10 #0269 [] Alta
+p10 #0270 [] RF04
+p10 #0271 [] Calcular o peso de cada processo; aplicar urgência a partir do prazo somente se a métrica da organização for Tempo.
+p10 #0272 [] Alta
+p10 #0273 [] RF05
+p10 #0274 [] Controlar a carga por usuário com capacidade por dia, semana ou mês; criar o processo mesmo em sobrecarga e deixar a atribuição pendente de aceite acima de 95%.
+p10 #0275 [] Alta — Diferencial Central
+p10 #0276 [] RF06
+p10 #0277 [] Atribuir etapas a colaboradores ou gestores, inclusive a si mesmo, com divisão de esforço entre responsáveis.
+p10 #0278 [] Alta
+p10 #0279 [] RF07
+p10 #0280 [] Categorizar o processo como ativo, reativo ou preventivo no momento da criação.
+p10 #0281 [] Alta
+p10 #0282 [] RF08
+p10 #0283 [] Registrar o desempenho do colaborador em cada categoria de tarefa após a conclusão.
+p10 #0284 [] Alta
+p10 #0285 [] RF09
+p10 #0286 [] Gerar perfil de eficiência por categoria no servidor, com mínimo de 10 etapas avaliadas.
+p10 #0287 [] Alta
+p10 #0288 [] RF10
+p10 #0289 [] Detectar conflito de edição simultânea (expectedUpdatedAt) e responder HTTP 409, com aviso no aplicativo.
+p10 #0290 [] Alta
+p10 #0291 [] RF11
+p10 #0292 [] Registrar histórico mensal de atribuições e atualizações por colaborador.
+p10 #0293 [] Alta
+p10 #0294 [] RF12
+p10 #0295 [] Permitir que o gestor avalie o processo concluído com nota de 0 a 10 e causa por etapa.
+p10 #0296 [] Alta
+p10 #0297 [] RF13
+p10 #0298 [] Permitir que o próprio usuário exporte seu perfil de eficiência em PDF.
+p10 #0299 [] Alta
+p10 #0300 [] RF14
+p10 #0301 [] Permitir comunicação por comentários em etapa, com expansão da linha do tempo na tela do processo.
+p10 #0302 [] Média
+p10 #0303 [] RF15
+p10 #0304 [] Permitir convite por e-mail com cargo e capacidade por dia, semana ou mês (12 h, uso único) e redefinição de senha por código de 6 dígitos.
+p10 #0305 [] Média
+p10 #0306 [] Quadro 3 – Requisitos funcionais do sistema
+p10 #0307 [] Fonte: Elaborado pelo autor (2026).
+p10 #0308 [Heading2] 4.4 Requisitos não funcionais
+p10 #0310 [] Código
+p10 #0311 [] Requisito não funcional
+p10 #0312 [] Avaliação
+p10 #0313 [] RNF01
+p10 #0314 [] Interface amigável, intuitiva e responsiva para dispositivos Android.
+p10 #0315 [] Atendido via React Native Paper
+p10 #0316 [] RNF02
+p10 #0317 [] Baixo tempo de resposta nas operações principais.
+p10 #0318 [] Atendido via API REST Fastify e persistência PostgreSQL
+p10 #0319 [] RNF03
+p10 #0320 [] Segurança com autenticação JWT e senha em hash scrypt.
+p10 #0321 [] Atendido
+p10 #0322 [] RNF04
+p10 #0323 [] Modo offline em consulta: sem rede o aplicativo não altera dados.
+p10 #0324 [] Atendido via faixa de aviso e bloqueio de mutações sem rede
+p10 #0325 [] RNF05
+p10 #0326 [] Conflito de edição com HTTP 409 e notificações no painel do aplicativo.
+p10 #0327 [] Atendido via expectedUpdatedAt e painel de notificações
+p10 #0328 [] RNF06
+p10 #0329 [] Exportação de perfil exclusivamente pelo próprio usuário.
+p10 #0330 [] Atendido via regra de negócio na API e JWT do solicitante
+p10 #0331 [] RNF07
+p10 #0332 [] Arquitetura modular e escalável.
+p10 #0333 [] Atendido via monorepo (mobile, backend, shared) e serviços da API
+p10 #0334 [] RNF08
+p10 #0335 [] Disponibilidade prioritária em Android; iOS como evolução futura.
+p10 #0336 [] Atendido via Expo
+p10 #0337 [] Quadro 4 – Requisitos não funcionais
+p10 #0338 [] Fonte: Elaborado pelo autor (2026).
+p10 #0339 [Heading2] 4.5 Regras de negócio
+p10 #0340 [] O usuário deve estar autenticado para acessar qualquer funcionalidade do sistema.
+p10 #0341 [] Gestores criam, editam e excluem processos; colaboradores só o fazem nos processos que criaram, se o gestor liberar as permissões.
+p10 #0342 [] Quando a métrica da organização é Tempo, a urgência do processo deriva do prazo e das horas restantes — convertidas pela capacidade do período cadastrado (dia, 
+p10 #0343 [] Atribuição que projete colaborador acima de 95% não impede a criação do processo: a etapa fica pendente e o colaborador aceita sem justificativa ou recusa com m
+p10 #0344 [] Gravações de processo, distribuição e conclusão enviam expectedUpdatedAt; divergência resulta em HTTP 409 e o cliente deve recarregar.
+p10 #0345 [] O perfil de eficiência é calculado somente após o colaborador ter concluído no mínimo 10 tarefas, garantindo relevância estatística da amostra (PRESSMAN; MAXIM,
+p10 #0346 [] A eficiência por categoria é a média ponderada das notas derivadas (0 a 10) pelo peso das etapas, convertida para percentual no servidor, com normalização por c
+p10 #0347 [] A avaliação de processo e a avaliação coletiva da gestão não entram no PDF exportável.
+p10 #0348 [] O perfil exportável contém faixas de eficiência em texto e cor (sem percentual), volume de processos por tipo, período em atividade e evolução mensal.
+p10 #0349 [] O histórico mensal é atualizado no servidor ao registrar avaliações (upsert do mês corrente) e serve ao dashboard e ao PDF.
+p10 #0350 [Heading2] 4.6 Casos de uso
+p10 #0351 [] A visão de casos de uso identifica as interações principais, conforme a técnica de modelagem de requisitos (SOMMERVILLE, 2011; PRESSMAN; MAXIM, 2016). O gestor 
+p10 #0352 [Heading2] 4.7 Modelagem de dados
+p10 #0353 [] A persistência utiliza PostgreSQL (POSTGRESQL, 2026). As tabelas de negócio têm organization_id; o payload de domínio é JSONB. As entidades principais são:
+p10 #0354 [] users: identidade, papel, organização, cargo, capacidade e período de medição (dia, semana ou mês, informados no convite), preferências de aparência e hash de s
+p10 #0355 [] processes: processos com categoria, prazos, status, criador, gestor e modo de exclusão;
+p10 #0356 [] steps: etapas com estimativa opcional, dependências, responsáveis (assigneeIds) e conclusões por pessoa;
+p10 #0357 [] organizations / invites: tenant, tipo de métrica (Tempo ou Outro), unidade de esforço, cores opcionais e convites com cargo, capacidade, período e hash de token
+p10 #0358 [] individual records: registros assinados (HMAC) por etapa avaliada, base da eficiência;
+p10 #0359 [] monthlyHistory: série mensal de eficiência por categoria, usada no dashboard e no PDF;
+p10 #0360 [] activityFeedback / managementReviews: avaliação de processo (nota e causa por etapa) e ciclo anônimo de avaliação da gestão;
+p10 #0361 [] notifications: avisos por destinatário (sobrecarga, comentário, proxy, feedback, exclusão);
+p10 #0362 [] stepComments: comentários de etapa; o autor edita ou apaga apenas nas 3 horas seguintes;
+p10 #0363 [] consents: aceite de sobrecarga, exclusão com desconsideração e conclusão em nome de outro responsável.
+p10 #0364 []   <<BREAK>>
+p11 #0365 [Heading1] 5 DESENVOLVIMENTO DO SISTEMA
+p11 #0366 [Heading2] 5.1 Arquitetura geral
+p11 #0367 [] A arquitetura do ASCENDRA - SOLUÇÃO DE GESTÃO é em camadas, em monorepo com três pacotes: mobile (Expo), backend (Fastify) e shared (TypeScript puro), conforme 
+p11 #0368 [Heading2] 5.2 Módulo de gestão de processos e etapas
+p11 #0369 [] O módulo de gestão permite criar, editar e excluir processos (restauração em sete dias). A categoria (ativa, reativa ou preventiva) é do processo, em linha com 
+p11 #0371 [] Módulo/Tela
+p11 #0372 [] Função
+p11 #0373 [] Lista de Processos
+p11 #0374 [] Agrupa em andamento, modelos reativos, histórico e excluídos (7 dias).
+p11 #0375 [] Detalhe do Processo
+p11 #0376 [] Exibe etapas, responsáveis, comentários e, para o gestor, estimativas.
+p11 #0377 [] Criação de Etapa
+p11 #0378 [] Formulário com título, categoria do processo, etapas, estimativa opcional, prazo e dependências.
+p11 #0379 [] Painel de Carga
+p11 #0380 [] Exibe a carga atual de cada colaborador em relação à capacidade cadastrada no período (dia, semana ou mês).
+p11 #0381 [] Atribuição de Etapa
+p11 #0382 [] Atribui um ou mais responsáveis; acima de 95% a atribuição fica pendente de aceite do colaborador.
+p11 #0383 [] Quadro 5 – Módulos e telas do sistema
+p11 #0384 [] Fonte: Elaborado pelo autor (2026).
+p11 #0385 [Heading2] 5.3 Motor de cálculo de peso e controle de sobrecarga
+p11 #0386 [] O motor de carga é o diferencial central do ASCENDRA - SOLUÇÃO DE GESTÃO. Para cada colaborador, o sistema mantém o somatório do esforço das etapas ativas. Se a
+p11 #0387 [] Quando a distribuição projeta um colaborador acima de 95%, o processo é gravado e a etapa fica pendente de aceite. O colaborador aceita sem informar motivo ou r
+p11 #0388 [Heading2] 5.4 Categorização de tarefas e geração de perfil
+p11 #0389 [] Todo processo recebe uma categoria: ativa (iniciativa planejada), reativa (resposta a demanda externa) ou preventiva (antecipação) (COVEY, 2017; SLACK; CHAMBERS
+p11 #0390 [] Ao concluir, cada responsável informa a quantidade realizada na unidade da organização. A etapa só fica concluída quando todos os assignees registram conclusão;
+p11 #0391 [Heading2] 5.5 Sistema de notificação de conflito de edição
+p11 #0392 [] O sistema detecta edições simultâneas por concorrência otimista (KUNG; ROBINSON, 1981; FOWLER, 2003). O cliente envia expectedUpdatedAt nas mutações de processo
+p11 #0393 [] O painel de notificações informa atribuições, comentários, impedimentos, exclusões, feedbacks e conclusões em nome de outrem. Quem dispara a ação não recebe o a
+p11 #0394 [Heading2] 5.6 Histórico mensal de atribuições e atualizações
+p11 #0395 [] Ao registrar avaliações, o servidor atualiza o histórico do mês corrente por colaborador e categoria. O dashboard do gestor exibe barras da equipe no mês e a ev
+p11 #0396 [Heading2] 5.7 Avaliação periódica do gestor
+p11 #0397 [] O módulo de avaliação registra o feedback do gestor quando o processo é concluído (ou quando se avalia o que já foi feito após exclusão). A nota geral (0 a 10) 
+p11 #0398 [] Comentários internos e justificativas ficam cifrados em repouso (AES-256-GCM), em observância à proteção de dados pessoais (BRASIL, 2018; OWASP, 2023). O colabo
+p11 #0399 [Heading2] 5.8 Exportação de perfil de eficiência
+p11 #0400 [] A exportação é acessível pelo próprio usuário, no perfil, em alinhamento ao direito de portabilidade (BRASIL, 2018). O PDF contém símbolo do ASCENDRA - SOLUÇÃO 
+p11 #0401 [] O documento não contém notas de avaliação do gestor, informações organizacionais internas, detalhes de processos específicos ou qualquer dado que possa comprome
+p11 #0402 [Heading2] 5.9 Segurança e controle de acesso
+p11 #0403 [] A autenticação é JWT HMAC-SHA256 emitido pela API (JONES; BRADLEY; SAKIMURA, 2015); a senha é armazenada com scrypt (PERCIVAL; JOSEFSSON, 2016), em linha com a 
+p11 #0404 []   <<BREAK>>
+p12 #0405 [Heading1] 6 RESULTADOS E DISCUSSÃO
+p12 #0406 [Heading2] 6.1 Funcionalidades implementadas
+p12 #0407 [] Os resultados indicam que o escopo definido foi implementado no monorepo ASCENDRA - SOLUÇÃO DE GESTÃO. Estão operacionais autenticação e organizações, convites 
+p12 #0408 [Heading2] 6.2 Aderência aos objetivos
+p12 #0410 [] Objetivo específico
+p12 #0411 [] Evidência de atendimento
+p12 #0412 [] Avaliação
+p12 #0413 [] Gestão de usuários com papéis distintos
+p12 #0414 [] JWT, papéis manager/employee e permissões por colaborador.
+p12 #0415 [] Atendido
+p12 #0416 [] Processos e etapas com cálculo de peso
+p12 #0417 [] Processos e etapas na API; urgência (somente métrica Tempo) e carga em @ascendra/shared.
+p12 #0418 [] Atendido
+p12 #0419 [] Motor de controle de sobrecarga
+p12 #0420 [] Capacidade por dia, semana ou mês; processo criado e atribuição pendente acima de 95%; gestores sem aceite.
+p12 #0421 [] Atendido — Diferencial Central
+p12 #0422 [] Categorização de tarefas
+p12 #0423 [] Campo category no processo (ativa/reativa/preventiva).
+p12 #0424 [] Atendido
+p12 #0425 [] Perfil de eficiência por categoria
+p12 #0426 [] Registros individuais assinados + monthlyHistory no servidor.
+p12 #0427 [] Atendido
+p12 #0428 [] Notificação de conflito de edição
+p12 #0429 [] expectedUpdatedAt e resposta HTTP 409 na API.
+p12 #0430 [] Atendido
+p12 #0431 [] Histórico mensal
+p12 #0432 [] Upsert do mês corrente ao avaliar; gráficos no dashboard.
+p12 #0433 [] Atendido
+p12 #0434 [] Avaliação do gestor (0–10 por critério)
+p12 #0435 [] ActivityFeedback (0–10) e ciclo anônimo de avaliação da gestão.
+p12 #0436 [] Atendido
+p12 #0437 [] Exportação de perfil pelo próprio usuário
+p12 #0438 [] expo-print no app; a API só devolve dados do próprio usuário.
+p12 #0439 [] Atendido
+p12 #0440 [] Comunicação por comentários
+p12 #0441 [] Comentários de etapa com janela de 3 h para editar ou apagar.
+p12 #0442 [] Atendido
+p12 #0443 [] Convites e redefinição de senha
+p12 #0444 [] SMTP (convite com cargo e capacidade por período; código de 6 dígitos, 15 min).
+p12 #0445 [] Atendido
+p12 #0446 [] Quadro 6 – Aderência entre objetivos e implementação
+p12 #0447 [] Fonte: Elaborado pelo autor (2026).
+p12 #0448 [Heading2] 6.3 Diferenciais do projeto
+p12 #0449 [] Controle de sobrecarga com capacidade por dia, semana ou mês, alerta e aceite acima de 95%, sem bloquear a criação do processo — diferencial central do sistema 
+p12 #0450 [] Categorização de processos em ativos, reativos e preventivos, com eficiência segmentada por categoria (COVEY, 2017; SLACK; CHAMBERS; JOHNSTON, 2009).
+p12 #0451 [] Perfil de eficiência recalculado no servidor após no mínimo 10 etapas avaliadas (CHIAVENATO, 2014; PRESSMAN; MAXIM, 2016).
+p12 #0452 [] Distribuição pelo gestor, com múltiplos responsáveis por etapa e conclusão compartilhada.
+p12 #0453 [] Conflito otimista (HTTP 409) e painel de notificações por destinatário (KUNG; ROBINSON, 1981; FIELDING et al., 2022).
+p12 #0454 [] Histórico mensal imutável de atribuições e desempenho por colaborador (FOWLER, 2003; CHIAVENATO, 2014).
+p12 #0455 [] Avaliação de processo (0–10) com causa por etapa e avaliação coletiva anônima da gestão (CHIAVENATO, 2014).
+p12 #0456 [] Exportação de perfil de eficiência pelo próprio usuário, com portabilidade para outros contextos de trabalho (BRASIL, 2018).
+p12 #0457 [] Torna a sobrecarga visível e negociável antes de se tornar rotina, diferentemente de ferramentas que apenas registram o excesso (GALLUP, 2020; WORLD HEALTH ORGA
+p12 #0458 [Heading2] 6.4 Análise de riscos
+p12 #0460 [] Risco
+p12 #0461 [] Probabilidade
+p12 #0462 [] Impacto
+p12 #0463 [] Mitigação
+p12 #0464 [] Conflito de edição ignorado pelo cliente
+p12 #0465 [] Média
+p12 #0466 [] Alto
+p12 #0467 [] Exigir expectedUpdatedAt nas mutações; exibir 409 e recarregar o processo.
+p12 #0468 [] Perfil impreciso por volume insuficiente de dados
+p12 #0469 [] Alta (início)
+p12 #0470 [] Médio
+p12 #0471 [] Exibir perfil somente após 10+ tarefas concluídas; indicar tarefas restantes.
+p12 #0472 [] Indisponibilidade do PostgreSQL ou da API
+p12 #0473 [] Baixa
+p12 #0474 [] Alto
+p12 #0475 [] Docker Compose local; health check; volume persistente; secrets fora do repositório.
+p12 #0476 [] Resistência dos funcionários ao monitoramento de perfil
+p12 #0477 [] Alta
+p12 #0478 [] Alto
+p12 #0479 [] Comunicar que o perfil é ferramenta de desenvolvimento, não punição (CHIAVENATO, 2014).
+p12 #0480 [] Gestor não avaliar processos concluídos
+p12 #0481 [] Alta
+p12 #0482 [] Médio
+p12 #0483 [] Fila de feedback pendente e avisos no painel ao concluir o processo.
+p12 #0484 [] Perfil exportado usado de forma prejudicial ao funcionário
+p12 #0485 [] Baixa
+p12 #0486 [] Alto
+p12 #0487 [] O perfil exportado mostra apenas eficiência; sem notas ou críticas internas (BRASIL, 2018).
+p12 #0488 [] Adoção baixa em empresas sem cultura de dados
+p12 #0489 [] Média
+p12 #0490 [] Alto
+p12 #0491 [] Interface simples, onboarding guiado, valor visível desde o primeiro uso.
+p12 #0492 [] Quadro 7 – Análise de riscos e mitigações
+p12 #0493 [] Fonte: Elaborado pelo autor (2026).
+p12 #0494 [Heading2] 6.5 Benefícios para empresas implementadoras
+p12 #0495 [Heading3] 6.5.1 Benefícios operacionais
+p12 #0496 [] Distribuição justa e objetiva de carga de trabalho, eliminando sobrecarga silenciosa e ociosidade (GALLUP, 2020; BRUGGEN, 2015).
+p12 #0497 [] Decisões de alocação baseadas em dados de perfil e eficiência real, não em percepção subjetiva (LAUDON; LAUDON, 2014; CHIAVENATO, 2014; BLOOM et al., 2012).
+p12 #0498 [] Rastreabilidade completa de atribuições com histórico mensal auditável (FOWLER, 2003).
+p12 #0499 [] Visibilidade imediata de conflitos de edição antes que causem inconsistências (KUNG; ROBINSON, 1981; FIELDING et al., 2022).
+p12 #0500 [Heading3] 6.5.2 Benefícios estratégicos
+p12 #0501 [] Onboarding acelerado de novos colaboradores: o perfil exportável permite alocação assertiva desde o primeiro dia (CHIAVENATO, 2014; BRASIL, 2018).
+p12 #0502 [] Retenção de talentos: colaboradores alocados em tarefas compatíveis com seu perfil natural têm maior satisfação e menor desgaste (CHIAVENATO, 2014; GALLUP, 2020
+p12 #0503 [] Gestão de riscos humanos: identifica precocemente tendências de sobrecarga ou queda de desempenho antes de se tornarem problemas críticos (WORLD HEALTH ORGANIZA
+p12 #0504 [] Base objetiva para decisões de promoção, remanejamento e desenvolvimento profissional (CHIAVENATO, 2014; BLOOM et al., 2011).
+p12 #0505 [Heading3] 6.5.3 Benefícios para o colaborador
+p12 #0506 [] Reconhecimento objetivo baseado em dados de desempenho real, não em percepção subjetiva do gestor (CHIAVENATO, 2014).
+p12 #0507 [] Proteção contra sobrecarga silenciosa: acima de 95% o colaborador aceita sem justificativa ou recusa com registro do motivo (GALLUP, 2020; WORLD HEALTH ORGANIZA
+p12 #0508 [] Portabilidade de carreira: perfil exportável com eficiência comprovada por categoria funciona como diferencial em processos seletivos (BRASIL, 2018).
+p12 #0509 [] Desenvolvimento direcionado: clareza sobre pontos fortes e oportunidades de melhoria com base em métricas concretas (CHIAVENATO, 2014).
+p12 #0510 [Heading2] 6.6 Limitações e melhorias propostas
+p12 #0511 [] Como limitações da fase atual, destacam-se: a persistência ainda acoplada a um working set em memória (o PostgreSQL guarda o snapshot); a necessidade de validar
+p12 #0512 [] Como melhorias futuras, propõe-se: testes end-to-end de interface; normalizar o esquema PostgreSQL além do snapshot JSONB, para múltiplas instâncias da API; e p
+p12 #0513 []   <<BREAK>>
+p13 #0514 [Heading1] 7 CONSIDERAÇÕES FINAIS
+p13 #0515 [] Este Trabalho de Graduação apresentou o desenvolvimento do ASCENDRA - SOLUÇÃO DE GESTÃO, uma aplicação mobile voltada à gestão organizacional com foco na preven
+p13 #0516 [] O projeto partiu da constatação de que as ferramentas existentes organizam tarefas sem considerar a capacidade real dos colaboradores, sem distinguir tipos de d
+p13 #0517 [] A solução demonstra aderência ao objetivo geral e aos objetivos específicos, após o ajuste da especificação inicial ao que foi efetivamente construído (API próp
+p13 #0518 [] Do ponto de vista acadêmico, o projeto integra conhecimentos de Engenharia de Software, desenvolvimento mobile, API REST, banco de dados relacional, domínio com
+p13 #0519 [] Como trabalhos futuros, propõe-se validar o sistema com equipes reais, ampliar testes de interface, evoluir o esquema do PostgreSQL para operação com várias ins
+p13 #0520 []   <<BREAK>>
+p14 #0521 [Heading1] REFERÊNCIAS
+p14 #0522 [] APPLE. Human Interface Guidelines. Cupertino: Apple, 2024. Disponível em: https://developer.apple.com/design/human-interface-guidelines/. Acesso em: 6 nov. 2026
+p14 #0523 [] ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. ABNT NBR 10520: informação e documentação – citações em documentos. Rio de Janeiro: ABNT, 2023.
+p14 #0524 [] ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. ABNT NBR 14724: informação e documentação – trabalhos acadêmicos – apresentação. Rio de Janeiro: ABNT, 2011.
+p14 #0525 [] ASSOCIAÇÃO BRASILEIRA DE NORMAS TÉCNICAS. ABNT NBR 6023: informação e documentação – referências – elaboração. Rio de Janeiro: ABNT, 2018.
+p14 #0526 [] BLOOM, N. et al. Does management matter? Evidence from India. The Quarterly Journal of Economics, Oxford, v. 126, n. 1, p. 1-51, 2011.
+p14 #0527 [] BLOOM, N. et al. Management practices across firms and countries. Academy of Management Perspectives, Briarcliff Manor, v. 26, n. 1, p. 12-33, 2012.
+p14 #0528 [] BRASIL. Lei nº 13.709, de 14 de agosto de 2018. Lei Geral de Proteção de Dados Pessoais (LGPD). Diário Oficial da União: seção 1, Brasília, DF, 15 ago. 2018.
+p14 #0529 [] BRUGGEN, A. An empirical investigation of the relationship between workload and performance. Management Decision, Bingley, v. 53, n. 10, p. 2377-2389, 2015.
+p14 #0530 [] CHIAVENATO, I. Gestão de pessoas: o novo papel dos recursos humanos nas organizações. 4. ed. Barueri: Manole, 2014.
+p14 #0531 [] COVEY, S. R. Os 7 hábitos das pessoas altamente eficazes. 48. ed. Rio de Janeiro: BestSeller, 2017.
+p14 #0532 [] DOCKER. Docker documentation. [S. l.]: Docker, 2026. Disponível em: https://docs.docker.com/. Acesso em: 6 nov. 2026.
+p14 #0533 [] EVANS, E. Domain-driven design: tackling complexity in the heart of software. Boston: Addison-Wesley, 2004.
+p14 #0534 [] EXPO. Expo documentation (SDK 56). [S. l.]: Expo, 2026. Disponível em: https://docs.expo.dev/versions/v56.0.0/. Acesso em: 6 nov. 2026.
+p14 #0535 [] FASTIFY. Fastify documentation. [S. l.]: Fastify, 2026. Disponível em: https://fastify.dev/docs/latest/. Acesso em: 6 nov. 2026.
+p14 #0536 [] FIELDING, R. T. Architectural styles and the design of network-based software architectures. 2000. Thesis (Ph.D.) – University of California, Irvine, 2000.
+p14 #0537 [] FIELDING, R. T. et al. HTTP semantics. RFC 9110. [S. l.]: IETF, 2022. Disponível em: https://www.rfc-editor.org/rfc/rfc9110. Acesso em: 6 nov. 2026.
+p14 #0538 [] FOWLER, M. Patterns of enterprise application architecture. Boston: Addison-Wesley, 2003.
+p14 #0539 [] GALLUP. Employee burnout: causes and cures. Washington, DC: Gallup, 2020. Disponível em: https://www.gallup.com/workplace/288539/employee-burnout-biggest-myth.a
+p14 #0540 [] GIT. Git documentation. [S. l.]: Software Freedom Conservancy, 2026. Disponível em: https://git-scm.com/doc. Acesso em: 6 nov. 2026.
+p14 #0541 [] JONES, M.; BRADLEY, J.; SAKIMURA, N. JSON Web Token (JWT). RFC 7519. [S. l.]: IETF, 2015. Disponível em: https://www.rfc-editor.org/rfc/rfc7519. Acesso em: 6 no
+p14 #0542 [] KRUCHTEN, P. The rational unified process: an introduction. 3. ed. Boston: Addison-Wesley, 2004.
+p14 #0543 [] KUNG, H. T.; ROBINSON, J. T. On optimistic methods for concurrency control. ACM Transactions on Database Systems, New York, v. 6, n. 2, p. 213-226, 1981.
+p14 #0544 [] LAUDON, K. C.; LAUDON, J. P. Sistemas de informação gerenciais. 11. ed. São Paulo: Pearson Prentice Hall, 2014.
+p14 #0545 [] NIELSEN, J. Usability engineering. Boston: Academic Press, 1993.
+p14 #0546 [] OWASP. Password storage cheat sheet. [S. l.]: OWASP, 2023. Disponível em: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html. Aces
+p14 #0547 [] PERCIVAL, C.; JOSEFSSON, S. The scrypt password-based key derivation function. RFC 7914. [S. l.]: IETF, 2016. Disponível em: https://www.rfc-editor.org/rfc/rfc7
+p14 #0548 [] POSTGRESQL. PostgreSQL documentation. [S. l.]: The PostgreSQL Global Development Group, 2026. Disponível em: https://www.postgresql.org/docs/. Acesso em: 6 nov.
+p14 #0549 [] PRESSMAN, R. S.; MAXIM, B. R. Engenharia de software: uma abordagem profissional. 8. ed. Porto Alegre: AMGH, 2016.
+p14 #0550 [] REACT NATIVE. React Native documentation. [S. l.]: Meta, 2026. Disponível em: https://reactnative.dev/docs/getting-started. Acesso em: 6 nov. 2026.
+p14 #0551 [] SLACK, N.; CHAMBERS, S.; JOHNSTON, R. Administração da produção. 3. ed. São Paulo: Atlas, 2009.
+p14 #0552 [] SOMMERVILLE, I. Engenharia de software. 9. ed. São Paulo: Pearson Prentice Hall, 2011.
+p14 #0553 [] TYPESCRIPT. TypeScript documentation. [S. l.]: Microsoft, 2026. Disponível em: https://www.typescriptlang.org/docs/. Acesso em: 6 nov. 2026.
+p14 #0554 [] WORLD HEALTH ORGANIZATION. Burn-out an “occupational phenomenon”: International Classification of Diseases. Geneva: WHO, 2019. Disponível em: https://www.who.in
+p14 #0555 [] ZUSTAND. Zustand documentation. [S. l.]: Poimandres, 2026. Disponível em: https://docs.pmnd.rs/zustand. Acesso em: 6 nov. 2026.
+p14 #0556 [Heading1] APÊNDICE A – TERMO DE ASSINATURA DA ORIENTADORA
+p14 #0557 [] Declaro, para fins de entrega do Trabalho de Graduação, que acompanhei o desenvolvimento deste Relatório Técnico-Científico e estou ciente do conteúdo apresenta
+p14 #0560 [] ______________________________________________
+p14 #0561 [] Orientadora: Profª. Esp. Mariangela Ferreira Fuentes Molina
+p14 #0563 [] Mogi das Cruzes – SP, 05 de Novembro de 2026.
+p14 #0564 []   <<BREAK>>

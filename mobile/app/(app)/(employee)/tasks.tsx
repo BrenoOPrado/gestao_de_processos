@@ -78,7 +78,11 @@ export default function EmployeeTasksScreen() {
     [user?.id, version],
   );
   const { data: processLoads = [] } = useAsyncData(
-    () => (user ? getUserWorkloadByProcess(user.id) : Promise.resolve([])),
+    async () => {
+      if (!user) return [];
+      const loads = await getUserWorkloadByProcess(user.id);
+      return [...loads].sort((a, b) => b.urgency - a.urgency);
+    },
     [user?.id, version],
   );
   const { data: allProcesses = [] } = useAsyncData(
@@ -115,6 +119,33 @@ export default function EmployeeTasksScreen() {
     });
     return { available: availableList, waiting: waitingList };
   }, [steps, processById]);
+
+  const processGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { processId: string; process?: ProcessWithSteps; available: Array<{ step: Step; process?: ProcessWithSteps }>; waiting: Array<{ step: Step; process?: ProcessWithSteps }> }
+    >();
+    const ensure = (processId: string, process?: ProcessWithSteps) => {
+      let group = groups.get(processId);
+      if (!group) {
+        group = { processId, process, available: [], waiting: [] };
+        groups.set(processId, group);
+      }
+      return group;
+    };
+    available.forEach((item) => ensure(item.step.processId, item.process).available.push(item));
+    waiting.forEach((item) => ensure(item.step.processId, item.process).waiting.push(item));
+    // Processos do mais urgente para o menos urgente; empates pelo nome.
+    return Array.from(groups.values()).sort((a, b) => {
+      const byUrgency = (b.process?.urgency ?? 0) - (a.process?.urgency ?? 0);
+      if (byUrgency !== 0) return byUrgency;
+      return (a.process?.title ?? a.processId).localeCompare(b.process?.title ?? b.processId);
+    });
+  }, [available, waiting]);
+
+  // Só um processo fica aberto por vez, como na lista de processos. Por padrão, o mais urgente.
+  const [expandedGroupId, setExpandedGroupId] = useState<string | null | undefined>(undefined);
+  const activeGroupId = expandedGroupId === undefined ? (processGroups[0]?.processId ?? null) : expandedGroupId;
 
   const [completeStep, setCompleteStep] = useState<Step | null>(null);
   const [consentTarget, setConsentTarget] = useState<OverloadAssignmentConsentView | null>(null);
@@ -332,32 +363,58 @@ export default function EmployeeTasksScreen() {
         </View>
       ) : null}
 
-      <View style={styles.group}>
-        <Text style={styles.groupTitle}>{t('tasks.availableGroup')}</Text>
-        {available.length === 0 ? (
-          <Card>
-            <Text style={styles.emptyText}>{t('tasks.emptyAvailable')}</Text>
-          </Card>
-        ) : (
-          available.map(({ step, process }) => (
-            <AvailableTaskCard
-              key={step.id}
-              step={step}
-              process={process}
-              onComplete={() => setCompleteStep(step)}
-            />
-          ))
-        )}
-      </View>
-
-      {waiting.length > 0 && (
-        <View style={styles.group}>
-          <Text style={styles.groupTitle}>{t('tasks.waitingGroup')}</Text>
-          <Text style={styles.groupSubtitle}>{t('tasks.waitingHint')}</Text>
-          {waiting.map(({ step, process }) => (
-            <WaitingTaskCard key={step.id} step={step} process={process} />
-          ))}
-        </View>
+      {processGroups.length === 0 ? (
+        <Card>
+          <Text style={styles.emptyText}>{t('tasks.emptyAvailable')}</Text>
+        </Card>
+      ) : (
+        processGroups.map((group) => {
+          const expanded = activeGroupId === group.processId;
+          const total = group.available.length + group.waiting.length;
+          return (
+          <View key={group.processId} style={styles.group}>
+            <Pressable
+              onPress={() => setExpandedGroupId(expanded ? null : group.processId)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.groupTitle} numberOfLines={2}>
+                  {group.process?.title ?? t('tasks.processFallback')}
+                </Text>
+                <Text style={styles.groupSubtitle}>
+                  {effort.usesTimeMetric
+                    ? `${total} · ${t('processes.urgency', { pct: Math.round(group.process?.urgency ?? 0) })}`
+                    : String(total)}
+                </Text>
+              </View>
+              <MaterialCommunityIcons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+            </Pressable>
+            {expanded && group.available.length > 0 ? (
+              <>
+                <Text style={styles.groupSubtitle}>{t('tasks.availableGroup')}</Text>
+                {group.available.map(({ step, process }) => (
+                  <AvailableTaskCard
+                    key={step.id}
+                    step={step}
+                    process={process}
+                    onComplete={() => setCompleteStep(step)}
+                  />
+                ))}
+              </>
+            ) : null}
+            {expanded && group.waiting.length > 0 ? (
+              <>
+                <Text style={styles.groupSubtitle}>{t('tasks.waitingGroup')}</Text>
+                {group.waiting.map(({ step, process }) => (
+                  <WaitingTaskCard key={step.id} step={step} process={process} />
+                ))}
+              </>
+            ) : null}
+          </View>
+          );
+        })
       )}
 
       {user && (

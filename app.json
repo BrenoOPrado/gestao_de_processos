@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "da780ffa-ef9c-4862-850a-37276f55aa46"
+      }
+    },
+    "android": {
+      "package": "com.brenooprado.ascendramonorepo"
+    }
+  }
+}

@@ -20,6 +20,7 @@ function organizationAppliesTimeUrgency(organizationId: string): boolean {
 // ---------------------------------------------------------------------------
 
 export function getProcessWithSteps(id: string, organizationId: string) {
+  reconcileOverloadConsents();
   const data = db.findProcessWithSteps(id);
   if (!data || data.organizationId !== organizationId) throw notFound('Processo não encontrado.');
   return data;
@@ -30,6 +31,7 @@ export function listProcessesWithProgress(
   actor?: { id: string; role: string },
 ) {
   db.expireDeletionConsents();
+  reconcileOverloadConsents();
   const all = db.listProcessesWithSteps().filter((process) => process.organizationId === organizationId);
   if (!actor || actor.role === 'manager') return all;
   return all.filter((process) => (process.createdBy ?? process.managerId) === actor.id);
@@ -234,6 +236,32 @@ function syncOverloadConsents(input: {
   return consentUserIds;
 }
 
+/**
+ * Um pedido de aceite de sobrecarga só vale enquanto a etapa continua com a
+ * pessoa, a etapa não foi concluída, o processo segue ativo e a pessoa continua
+ * acima do limite de sobrecarga.
+ */
+function isOverloadConsentStillValid(consent: OverloadAssignmentConsent): boolean {
+  const member = db.findUserById(consent.userId);
+  const process = db.findProcessById(consent.processId);
+  const step = db.listSteps(consent.processId).find((item) => item.id === consent.stepId);
+  if (!member || !process || !step) return false;
+  if (step.status === 'completed' || step.status === 'completed_with_caveat') return false;
+  if (!isUserAssignedToStep(step, consent.userId)) return false;
+  if (!isProcessInWorkload(process)) return false;
+  const pct = calculateCapacityPercentage(member.currentLoadHours, member.maxCapacityHours);
+  return assignmentRequiresOverloadConsent(pct);
+}
+
+/** Cancela os pedidos pendentes que deixaram de valer. Chamada antes de qualquer leitura de pedidos. */
+export function reconcileOverloadConsents(): void {
+  db.listAllPendingOverloadConsents().forEach((consent) => {
+    if (!isOverloadConsentStillValid(consent)) {
+      db.cancelPendingOverloadConsent(consent.processId, consent.stepId, consent.userId);
+    }
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Carga de trabalho
 // ---------------------------------------------------------------------------
@@ -244,6 +272,7 @@ function isStepInActiveWorkload(step: Step): boolean {
 }
 
 export function listActiveStepsForUser(userId: string): Step[] {
+  reconcileOverloadConsents();
   const pendingStepIds = new Set(
     db.listPendingOverloadConsentsForUser(userId).map((consent) => consent.stepId),
   );
@@ -1161,6 +1190,7 @@ export function listDeletionConsentsForUser(userId: string) {
 }
 
 export function listOverloadConsentsForUser(userId: string): OverloadAssignmentConsentView[] {
+  reconcileOverloadConsents();
   return db
     .listPendingOverloadConsentsForUser(userId)
     .map((consent) => toOverloadConsentView(consent));
@@ -1184,6 +1214,10 @@ export function respondOverloadConsent(
 ) {
   const messageError = validateOverloadConsentMessage(message, decision === 'declined');
   if (messageError) throw badRequest(messageError);
+  reconcileOverloadConsents();
+  if (!db.listPendingOverloadConsentsForUser(userId).some((item) => item.id === consentId)) {
+    throw badRequest('Este pedido de aceite não está mais disponível.');
+  }
 
   try {
     const consent = db.respondOverloadConsent(consentId, userId, decision, message.trim());

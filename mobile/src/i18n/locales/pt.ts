@@ -477,6 +477,7 @@ export const pt = {
   },
   tasks: {
     title: 'Minhas Tarefas',
+    processFallback: 'Processo',
     subtitle: '%{available} · %{waiting} aguardando',
     availableOne: '1 disponível',
     availableMany: '%{count} disponíveis',

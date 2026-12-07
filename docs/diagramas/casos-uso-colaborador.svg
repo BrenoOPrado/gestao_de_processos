@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="1050" viewBox="0 0 980 1050">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <rect x="250" y="24" width="700" height="1002" rx="8" fill="#F7FBFE" stroke="#1F4E79" stroke-width="2.4"/>
+  <text x="600" y="52" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#1F4E79">ASCENDRA</text>
+  <g transform="translate(90 455)" stroke="#1F4E79" fill="none" stroke-width="2.4" stroke-linecap="round">
+    <circle cx="0" cy="18" r="16" fill="#E8F1FA"/>
+    <line x1="0" y1="34" x2="0" y2="78"/>
+    <line x1="-26" y1="52" x2="26" y2="52"/>
+    <line x1="0" y1="78" x2="-20" y2="112"/>
+    <line x1="0" y1="78" x2="20" y2="112"/>
+  </g>
+  <text x="90" y="591" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#1F4E79">Colaborador</text>
+  
+      <line x1="150" y1="505" x2="430" y2="108" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="108" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="108" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="6">Aceitar convite</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="186" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="186" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="186" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="6">Autenticar-se</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="264" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="264" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="264" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="-6">Consultar etapas</tspan><tspan x="610" dy="22">atribuídas</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="342" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="342" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="6">Concluir etapa</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="420" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="420" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="420" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="6">Reportar impedimento</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="498" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="498" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="498" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="6">Comentar na etapa</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="576" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="576" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="576" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="-6">Responder pedido de</tspan><tspan x="610" dy="22">sobrecarga</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="654" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="654" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="654" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="-6">Responder conclusão em seu</tspan><tspan x="610" dy="22">nome</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="732" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="732" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="732" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="-6">Consultar perfil de</tspan><tspan x="610" dy="22">eficiência</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="810" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="810" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="810" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="6">Exportar perfil em PDF</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="888" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="888" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="888" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="6">Avaliar a gestão</tspan></text>
+
+      <line x1="150" y1="505" x2="430" y2="966" stroke="#1F4E79" stroke-width="1.6"/>
+      <ellipse cx="610" cy="966" rx="210" ry="30" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+      <text x="610" y="966" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#16324F"><tspan x="610" dy="-6">Cadastrar processo, se</tspan><tspan x="610" dy="22">autorizado</tspan></text>
+</svg>

@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1732" height="870" viewBox="0 0 1732 870">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="866" y="36" text-anchor="middle" font-family="Arial" font-size="24" font-weight="700" fill="#1F4E79">Modelo relacional PostgreSQL</text>
+  
+        <line x1="328" y1="171" x2="372" y2="171" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="337.68" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="362.32" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="328" y1="171" x2="716" y2="171" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="413.36" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="630.64" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="328" y1="171" x2="1060" y2="171" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="489.03999999999996" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="898.96" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1360" y1="171" x2="1404" y2="171" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="1369.68" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="1394.32" y="165" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1404" y1="201.74127906976744" x2="328" y2="422.2587209302326" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="1167.28" y="244.25511627906977" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="564.72" y="367.74488372093026" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1404" y1="211.98837209302326" x2="672" y2="412.01162790697674" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="1242.96" y="249.99348837209303" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="833.04" y="362.006511627907" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="672" y1="211.98837209302326" x2="1404" y2="412.01162790697674" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="833.04" y="249.99348837209303" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="1242.96" y="362.006511627907" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="672" y1="232.4825581395349" x2="1060" y2="391.5174418604651" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="757.36" y="261.4702325581395" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="974.64" y="350.5297674418605" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1060" y1="252.97674418604652" x2="328" y2="653.0232558139535" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="898.96" y="334.98697674418605" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="489.03999999999996" y="559.013023255814" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1079.4751773049645" y1="278" x2="652.5248226950355" y2="628" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="985.5460992907801" y="349" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="746.4539007092199" y="545" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1144.7375886524824" y1="278" x2="931.2624113475177" y2="628" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="1097.77304964539" y="349" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="978.2269503546099" y="545" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1079.4751773049645" y1="278" x2="996.5248226950355" y2="346" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="1061.2260992907802" y="286.96" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="1014.7739007092199" y="325.04" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+        <line x1="1360" y1="735" x2="1404" y2="735" stroke="#4A6A86" stroke-width="1.6"/>
+        <text x="1369.68" y="729" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">1</text>
+        <text x="1394.32" y="729" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">N</text>
+  
+        <rect x="28" y="64" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="28" y="64" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="178" y="86" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">organizations</text>
+        <text x="40" y="120" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="40" y="142" font-family="Arial" font-size="16" fill="#1A1A1A">name</text><text x="40" y="164" font-family="Arial" font-size="16" fill="#1A1A1A">effort_metric_kind</text><text x="40" y="186" font-family="Arial" font-size="16" fill="#1A1A1A">effort_unit_label</text><text x="40" y="208" font-family="Arial" font-size="16" fill="#1A1A1A">created_by</text>
+        
+        
+        <rect x="372" y="64" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="372" y="64" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="522" y="86" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">users</text>
+        <text x="384" y="120" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="384" y="142" font-family="Arial" font-size="16" fill="#1A1A1A">organization_id FK</text><text x="384" y="164" font-family="Arial" font-size="16" fill="#1A1A1A">email UK</text><text x="384" y="186" font-family="Arial" font-size="16" fill="#1A1A1A">role</text><text x="384" y="208" font-family="Arial" font-size="16" fill="#1A1A1A">job_title</text><text x="384" y="230" font-family="Arial" font-size="16" fill="#1A1A1A">max_capacity_hours</text>
+        
+        
+        <rect x="716" y="64" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="716" y="64" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="866" y="86" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">invites</text>
+        <text x="728" y="120" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="728" y="142" font-family="Arial" font-size="16" fill="#1A1A1A">organization_id FK</text><text x="728" y="164" font-family="Arial" font-size="16" fill="#1A1A1A">email</text><text x="728" y="186" font-family="Arial" font-size="16" fill="#1A1A1A">role</text><text x="728" y="208" font-family="Arial" font-size="16" fill="#1A1A1A">token_hash UK</text><text x="728" y="230" font-family="Arial" font-size="16" fill="#1A1A1A">capacity_period</text>
+        
+        
+        <rect x="1060" y="64" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="1060" y="64" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="1210" y="86" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">processes</text>
+        <text x="1072" y="120" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="1072" y="142" font-family="Arial" font-size="16" fill="#1A1A1A">organization_id FK</text><text x="1072" y="164" font-family="Arial" font-size="16" fill="#1A1A1A">manager_id FK</text><text x="1072" y="186" font-family="Arial" font-size="16" fill="#1A1A1A">category</text><text x="1072" y="208" font-family="Arial" font-size="16" fill="#1A1A1A">status</text><text x="1072" y="230" font-family="Arial" font-size="16" fill="#1A1A1A">deadline</text>
+        
+        
+        <rect x="1404" y="64" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="1404" y="64" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="1554" y="86" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">steps</text>
+        <text x="1416" y="120" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="1416" y="142" font-family="Arial" font-size="16" fill="#1A1A1A">process_id FK</text><text x="1416" y="164" font-family="Arial" font-size="16" fill="#1A1A1A">title</text><text x="1416" y="186" font-family="Arial" font-size="16" fill="#1A1A1A">estimated_hours</text><text x="1416" y="208" font-family="Arial" font-size="16" fill="#1A1A1A">status</text><text x="1416" y="230" font-family="Arial" font-size="16" fill="#1A1A1A">weight</text>
+        
+        
+        <rect x="28" y="346" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="28" y="346" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="178" y="368" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">step_assignees</text>
+        <text x="40" y="402" font-family="Arial" font-size="16" fill="#1A1A1A">step_id FK</text><text x="40" y="424" font-family="Arial" font-size="16" fill="#1A1A1A">value (user id)</text><text x="40" y="446" font-family="Arial" font-size="16" fill="#1A1A1A"></text><text x="40" y="468" font-family="Arial" font-size="16" fill="#1A1A1A">N:N etapa e usuário</text>
+        
+        
+        <rect x="372" y="346" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="372" y="346" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="522" y="368" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">step_completions</text>
+        <text x="384" y="402" font-family="Arial" font-size="16" fill="#1A1A1A">step_id FK</text><text x="384" y="424" font-family="Arial" font-size="16" fill="#1A1A1A">user_id</text><text x="384" y="446" font-family="Arial" font-size="16" fill="#1A1A1A">actual_hours</text><text x="384" y="468" font-family="Arial" font-size="16" fill="#1A1A1A">completed_at</text><text x="384" y="490" font-family="Arial" font-size="16" fill="#1A1A1A">on_behalf</text>
+        
+        
+        <rect x="716" y="346" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="716" y="346" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="866" y="368" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">individual_records</text>
+        <text x="728" y="402" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="728" y="424" font-family="Arial" font-size="16" fill="#1A1A1A">user_id FK</text><text x="728" y="446" font-family="Arial" font-size="16" fill="#1A1A1A">process_id FK</text><text x="728" y="468" font-family="Arial" font-size="16" fill="#1A1A1A">step_id FK</text><text x="728" y="490" font-family="Arial" font-size="16" fill="#1A1A1A">evaluation_score</text><text x="728" y="512" font-family="Arial" font-size="16" fill="#1A1A1A">integrity</text>
+        
+        
+        <rect x="1060" y="346" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="1060" y="346" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="1210" y="368" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">monthly_history</text>
+        <text x="1072" y="402" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="1072" y="424" font-family="Arial" font-size="16" fill="#1A1A1A">user_id FK</text><text x="1072" y="446" font-family="Arial" font-size="16" fill="#1A1A1A">month</text><text x="1072" y="468" font-family="Arial" font-size="16" fill="#1A1A1A">active_efficiency</text><text x="1072" y="490" font-family="Arial" font-size="16" fill="#1A1A1A">reactive_efficiency</text><text x="1072" y="512" font-family="Arial" font-size="16" fill="#1A1A1A">preventive_efficiency</text>
+        
+        
+        <rect x="1404" y="346" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="1404" y="346" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="1554" y="368" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">notifications</text>
+        <text x="1416" y="402" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="1416" y="424" font-family="Arial" font-size="16" fill="#1A1A1A">recipient_id FK</text><text x="1416" y="446" font-family="Arial" font-size="16" fill="#1A1A1A">type</text><text x="1416" y="468" font-family="Arial" font-size="16" fill="#1A1A1A">title</text><text x="1416" y="490" font-family="Arial" font-size="16" fill="#1A1A1A">read</text><text x="1416" y="512" font-family="Arial" font-size="16" fill="#1A1A1A">created_at</text>
+        
+        
+        <rect x="28" y="628" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="28" y="628" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="178" y="650" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">step_comments</text>
+        <text x="40" y="684" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="40" y="706" font-family="Arial" font-size="16" fill="#1A1A1A">process_id FK</text><text x="40" y="728" font-family="Arial" font-size="16" fill="#1A1A1A">step_id FK</text><text x="40" y="750" font-family="Arial" font-size="16" fill="#1A1A1A">author_id FK</text><text x="40" y="772" font-family="Arial" font-size="16" fill="#1A1A1A">content cifrado</text><text x="40" y="794" font-family="Arial" font-size="16" fill="#1A1A1A">created_at</text>
+        
+        
+        <rect x="372" y="628" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="372" y="628" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="522" y="650" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">activity_feedbacks</text>
+        <text x="384" y="684" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="384" y="706" font-family="Arial" font-size="16" fill="#1A1A1A">process_id FK</text><text x="384" y="728" font-family="Arial" font-size="16" fill="#1A1A1A">manager_id FK</text><text x="384" y="750" font-family="Arial" font-size="16" fill="#1A1A1A">overall_score</text><text x="384" y="772" font-family="Arial" font-size="16" fill="#1A1A1A">category</text><text x="384" y="794" font-family="Arial" font-size="16" fill="#1A1A1A">created_at</text>
+        
+        
+        <rect x="716" y="628" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="716" y="628" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="866" y="650" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">overload_consents</text>
+        <text x="728" y="684" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="728" y="706" font-family="Arial" font-size="16" fill="#1A1A1A">process_id FK</text><text x="728" y="728" font-family="Arial" font-size="16" fill="#1A1A1A">step_id FK</text><text x="728" y="750" font-family="Arial" font-size="16" fill="#1A1A1A">user_id FK</text><text x="728" y="772" font-family="Arial" font-size="16" fill="#1A1A1A">decision</text><text x="728" y="794" font-family="Arial" font-size="16" fill="#1A1A1A">projected_percentage</text>
+        
+        
+        <rect x="1060" y="628" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="1060" y="628" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="1210" y="650" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">review_cycles</text>
+        <text x="1072" y="684" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="1072" y="706" font-family="Arial" font-size="16" fill="#1A1A1A">organization_id FK</text><text x="1072" y="728" font-family="Arial" font-size="16" fill="#1A1A1A">manager_id FK</text><text x="1072" y="750" font-family="Arial" font-size="16" fill="#1A1A1A">status</text><text x="1072" y="772" font-family="Arial" font-size="16" fill="#1A1A1A">opened_at</text><text x="1072" y="794" font-family="Arial" font-size="16" fill="#1A1A1A">closed_at</text>
+        
+        
+        <rect x="1404" y="628" width="300" height="214" rx="4" fill="#ffffff" stroke="#1F4E79" stroke-width="2"/>
+        <rect x="1404" y="628" width="300" height="32" fill="#E8F1FA" stroke="#1F4E79" stroke-width="2"/>
+        <text x="1554" y="650" text-anchor="middle" font-family="Arial" font-size="16" font-weight="700" fill="#1F4E79">review_responses</text>
+        <text x="1416" y="684" font-family="Arial" font-size="16" fill="#1A1A1A">id PK</text><text x="1416" y="706" font-family="Arial" font-size="16" fill="#1A1A1A">cycle_id FK</text><text x="1416" y="728" font-family="Arial" font-size="16" fill="#1A1A1A">respondent_id FK</text><text x="1416" y="750" font-family="Arial" font-size="16" fill="#1A1A1A">submitted_at</text><text x="1416" y="772" font-family="Arial" font-size="16" fill="#1A1A1A"></text><text x="1416" y="794" font-family="Arial" font-size="16" fill="#1A1A1A">UK ciclo + respondente</text>
+        
+        
+</svg>
